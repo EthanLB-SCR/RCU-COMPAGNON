@@ -1,12 +1,13 @@
--- RGPD · ACCÈS AUX DONNÉES PERSONNELLES (26/11/2026) — à coller dans Supabase → SQL Editor → Run. Ré-exécutable. Ne supprime AUCUNE donnée.
+-- RGPD · ACCÈS AUX DONNÉES PERSONNELLES (26/11/2026, complété le 27/11) — à coller dans Supabase → SQL Editor → Run. Ré-exécutable. Ne supprime AUCUNE donnée.
 -- ⚠️ À passer APRÈS avoir poussé l'appli du 26/11 (elle sait lire la partie « annuaire » des fiches par people_pub) et après retours_2411.sql.
 --    Une appli plus ancienne continue de marcher : l'encadrement voit tout comme avant ; un compagnon ne verrait plus l'avatar / le téléphone de ses collègues
 --    tant que son téléphone n'a pas rechargé la nouvelle version.
 --
 -- AVANT (constat du 25/11, lecture des règles du serveur) : tout compte actif — intérimaires et VISITEURS (client, MOE) compris — pouvait lire par l'API, même si
 -- l'écran le cachait : les fiches de tout le monde (contact d'urgence, téléphone, contrat, compteurs, adresse, lien Outlook…), les pointages de tout le monde
--- (heures ET positions), les documents de l'entreprise (RIB compris), les signatures, les déclarations d'accident, les agendas ; et TOUS les chantiers.
--- Un visiteur pouvait aussi écrire (soudures, parties partagées des chantiers, registre) par l'API.
+-- (heures ET positions), les documents de l'entreprise (RIB compris), les signatures, les déclarations d'accident, les agendas ; TOUS les chantiers ; la liste
+-- des comptes et des invitations, le planning de tout le monde ; et TOUS les fichiers déposés (photos d'accident, justificatifs, PDF de l'entreprise…).
+-- Un visiteur pouvait aussi écrire (soudures, parties partagées des chantiers, registre, fichiers) par l'API.
 --
 -- APRÈS :
 --  · pointages : la personne (les siens) ; l'encadrement / bureau (rôle serveur chef ou bureau) ; la RH (droits rh.*) ; l'administrateur.
@@ -15,8 +16,12 @@
 --  · registre : documents de l'entreprise (entdoc, RIB compris) = encadrement / bureau ; signatures (docsig, qhsig) = la personne + encadrement / bureau / RH ;
 --    accidents = la personne qui déclare, les personnes concernées + encadrement / bureau / RH ; agendas et débours = la personne + encadrement / bureau ;
 --    cas de déplacement forcé (gdx force|…) = la personne + encadrement / bureau / RH ; visiteurs : seulement les constats photo et contrôles des chantiers.
---  · chantiers (sites, versions, soudures) : un VISITEUR ne lit que ses « chantiers autorisés » (rien de changé pour les comptes de l'entreprise).
---  · visiteurs en LECTURE SEULE côté serveur : toute écriture d'un compte visiteur est refusée (chantiers, soudures, événements, registre, fiches, pointages).
+--  · chantiers (sites, versions, soudures, journal des soudures, états des lignes, avancement) : un VISITEUR ne lit que ses « chantiers autorisés »
+--    (rien de changé pour les comptes de l'entreprise).
+--  · comptes, invitations, planning, liens de partage : un visiteur ne voit que son propre compte (rien de changé pour les comptes de l'entreprise).
+--  · fichiers déposés (photos, PDF) : encadrement / bureau / RH / administrateur = tout ; les autres comptes de l'entreprise = les dossiers des chantiers et
+--    leurs propres fichiers ; un visiteur = les dossiers de ses chantiers. Les liens déjà enregistrés dans les fiches et le registre marchent comme avant.
+--  · visiteurs en LECTURE SEULE côté serveur : toute écriture d'un compte visiteur est refusée (chantiers, soudures, événements, registre, fiches, pointages, fichiers).
 -- Rien ne change pour l'administrateur, l'encadrement, le bureau et la RH.
 
 -- ═════════ 1 · Fonctions d'aide ═════════
@@ -51,7 +56,12 @@ create or replace function public.mon_acces() returns jsonb language sql stable 
   select jsonb_build_object('v', 1, 'key', coalesce(public.my_key(), ''), 'admin', public.is_admin(), 'mgr', public.is_mgr(), 'rh', public.can_rh_any(),
     'staff', public.is_staff(), 'visiteur', public.is_visitor());
 $$;
-grant execute on function public.is_staff(), public.is_visitor(), public.is_mgr(), public.can_rh_any(), public.site_lisible(text), public.my_sites(), public.mon_acces() to authenticated;
+-- fichiers déposés (27/11) : tout lire = administrateur, encadrement / bureau, RH
+create or replace function public.fichiers_tout() returns boolean language sql stable security definer set search_path = public as $$
+  select public.is_admin() or (public.is_active() and not public.is_visitor() and (coalesce(public.my_role(), '') in ('chef', 'bureau') or public.can_rh_any()));
+$$;
+grant execute on function public.is_staff(), public.is_visitor(), public.is_mgr(), public.can_rh_any(), public.site_lisible(text), public.my_sites(), public.mon_acces(),
+  public.fichiers_tout() to authenticated;
 
 -- ═════════ 2 · Pointages ═════════
 drop policy if exists pointages_read on public.pointages;
@@ -110,15 +120,65 @@ create policy sites_read on public.sites for select to authenticated using ((sel
 do $$ begin
   if to_regclass('public.site_versions') is not null then
     execute 'drop policy if exists site_versions_read on public.site_versions';
+    execute 'drop policy if exists sv_read on public.site_versions'; -- 27/11 : ancienne règle (tools/supabase_versions.sql) qui laissait tout compte actif lire toutes les versions
     execute 'create policy site_versions_read on public.site_versions for select using (((select public.is_active()) or (select public.is_admin())) and ((select public.is_staff()) or (select public.is_admin()) or (select public.my_sites()) is null or site_id = any(coalesce((select public.my_sites()), array[]::text[]))))';
   end if;
   if to_regclass('public.welds') is not null and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'welds' and column_name = 'site_id') then
     execute 'drop policy if exists welds_read on public.welds';
     execute 'create policy welds_read on public.welds for select to authenticated using ((select public.is_active()) and ((select public.is_staff()) or (select public.is_admin()) or (select public.my_sites()) is null or site_id = any(coalesce((select public.my_sites()), array[]::text[]))))';
   end if;
+  -- 27/11 : journal des soudures (qui a fait quoi) et états des lignes — même règle que les soudures
+  if to_regclass('public.events') is not null and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'events' and column_name = 'site_id') then
+    execute 'drop policy if exists ev_read on public.events';
+    execute 'create policy ev_read on public.events for select to authenticated using ((select public.is_active()) and ((select public.is_staff()) or (select public.is_admin()) or (select public.my_sites()) is null or site_id = any(coalesce((select public.my_sites()), array[]::text[]))))';
+  end if;
+  if to_regclass('public.line_state') is not null and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'line_state' and column_name = 'site_id') then
+    execute 'drop policy if exists ls_read on public.line_state';
+    execute 'create policy ls_read on public.line_state for select to authenticated using ((select public.is_active()) and ((select public.is_staff()) or (select public.is_admin()) or (select public.my_sites()) is null or site_id = any(coalesce((select public.my_sites()), array[]::text[]))))';
+  end if;
 end $$;
+-- 27/11 : avancement des chantiers (accueil) — même fonction que retours_ia_1111.sql, un visiteur ne reçoit que ses chantiers
+create or replace function public.site_stats()
+returns table(site_id text, total int, soud int, manch int, last timestamptz)
+language sql stable security definer set search_path=public as $$
+  select w.site_id, count(*)::int,
+         count(*) filter (where w.status in ('soudee','controlee','manchonnee'))::int,
+         count(*) filter (where w.status = 'manchonnee')::int,
+         max(w.updated_at)
+  from public.welds w
+  where public.is_active() and coalesce(w.line_id, '') <> 'attente'
+    and ((select public.my_sites()) is null or w.site_id = any(coalesce((select public.my_sites()), array[]::text[])))
+  group by w.site_id
+$$;
+grant execute on function public.site_stats() to authenticated;
 
--- ═════════ 6 · Visiteurs en lecture seule côté serveur ═════════
+-- ═════════ 6 · Comptes, invitations, planning, liens de partage : rien pour un visiteur (27/11) ═════════
+drop policy if exists profiles_read on public.profiles;
+create policy profiles_read on public.profiles for select using (id = auth.uid() or ((select public.is_active()) and not (select public.is_visitor())) or (select public.is_admin()));
+do $do$ begin
+  -- annuaire des personnes invitées (pas encore connectées) : même fonction que retours_14-10a.sql, plus rien pour un visiteur
+  if to_regclass('public.invites') is not null then
+    execute $f$create or replace function public.annuaire_invites()
+      returns table (email text, nom text, prenom text, poste text, type text)
+      language sql stable security definer set search_path = public as $b$
+        select i.email, coalesce(i.nom, ''), coalesce(i.prenom, ''), i.poste, i.type
+        from public.invites i
+        where i.used_at is null and ((public.is_active() and not public.is_visitor()) or public.is_admin())
+        order by i.nom, i.prenom;
+      $b$ $f$;
+    execute 'grant execute on function public.annuaire_invites() to authenticated';
+  end if;
+  if to_regclass('public.planning') is not null then
+    execute 'drop policy if exists planning_read on public.planning';
+    execute 'create policy planning_read on public.planning for select using (((select public.is_active()) and not (select public.is_visitor())) or (select public.is_admin()))';
+  end if;
+  if to_regclass('public.partages') is not null then
+    execute 'drop policy if exists partages_rw on public.partages';
+    execute 'create policy partages_rw on public.partages for all to authenticated using (public.is_active() and not public.is_visitor()) with check (public.is_active() and not public.is_visitor())';
+  end if;
+end $do$;
+
+-- ═════════ 7 · Visiteurs en lecture seule côté serveur ═════════
 -- (a) tables écrites directement par l'appli : soudures et événements = comptes de l'entreprise
 do $$ begin
   if to_regclass('public.welds') is not null then
@@ -132,7 +192,7 @@ do $$ begin
     execute 'create policy ev_ins on public.events for insert to authenticated with check (public.is_active() and not public.is_visitor())';
   end if;
 end $$;
--- (b) tout ce qui passe par les fonctions du serveur (parties de chantier, registre, fiches, pointages) : un déclencheur refuse l'écriture d'un visiteur
+-- (b) tout ce qui passe par les fonctions du serveur (parties de chantier, registre, fiches, pointages…) : un déclencheur refuse l'écriture d'un visiteur
 create or replace function public.trace_lecture_seule_visiteur() returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if public.is_visitor() then raise exception 'compte visiteur : lecture seule'; end if;
@@ -140,7 +200,7 @@ begin
   return new;
 end $$;
 do $$ declare t text; begin
-  foreach t in array array['sites','registre','people','pointages','welds','events'] loop
+  foreach t in array array['sites','registre','people','pointages','welds','events','site_versions','line_state','planning','partages'] loop
     if to_regclass('public.' || t) is not null then
       execute format('drop trigger if exists trace_lecture_seule_visiteur on public.%I', t);
       execute format('create trigger trace_lecture_seule_visiteur before insert or update or delete on public.%I for each row execute function public.trace_lecture_seule_visiteur()', t);
@@ -148,11 +208,43 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
--- ═════════ 7 · Vérification (lecture seule) ═════════
-select 'fonctions' as objet, count(*)::text as valeur from pg_proc where proname in ('is_staff','is_visitor','is_mgr','can_rh_any','site_lisible','my_sites','mon_acces','people_pub','trace_lecture_seule_visiteur')
+-- ═════════ 8 · Fichiers déposés (photos, PDF : stockage « photos ») (27/11) ═════════
+-- Chemins de l'appli : <chantier>/<soudure ou dossier>/… ; entreprise/… (documents, accidents, justificatifs, véhicules) ; aff_<n°>/… (affaires) ; bureau3d/<personne>/…
+-- Lire (lister, créer un lien) : encadrement / bureau / RH / administrateur = tout ; les autres comptes de l'entreprise = dossiers des chantiers + leurs propres
+-- fichiers ; un visiteur = les dossiers de ses chantiers. Les liens déjà enregistrés dans les fiches et le registre restent valables (rien n'est cassé).
+-- Envoyer : comptes de l'entreprise seulement (un visiteur ne peut plus rien envoyer). Effacer : inchangé (chef).
+do $$ declare col text; begin
+  if to_regclass('storage.objects') is null then raise notice 'stockage absent : rien à faire'; return; end if;
+  -- qui a envoyé le fichier : owner_id (texte) sur les versions récentes du stockage, owner (uuid) sur les anciennes ; les deux sont lus quand ils existent
+  col := case when exists (select 1 from information_schema.columns where table_schema = 'storage' and table_name = 'objects' and column_name = 'owner_id')
+              then case when exists (select 1 from information_schema.columns where table_schema = 'storage' and table_name = 'objects' and column_name = 'owner')
+                        then 'coalesce(owner_id, owner::text)' else 'owner_id' end
+              else 'owner::text' end;
+  execute 'drop policy if exists trace_photos_read on storage.objects';
+  -- (select f()) : évalué une fois par requête ; par fichier, seulement « est-ce le mien ? » et « est-ce un dossier de chantier que je peux lire ? »
+  execute format($p$create policy trace_photos_read on storage.objects for select to authenticated using (bucket_id = 'photos' and ((select public.fichiers_tout())
+    or ((select public.is_active()) and ((%1$s = (select auth.uid())::text and not (select public.is_visitor()))
+      or exists (select 1 from public.sites s where s.id = split_part(objects.name, '/', 1) -- objects.name : le nom du fichier (sites a aussi une colonne name)
+                 and ((select public.my_sites()) is null or s.id = any(coalesce((select public.my_sites()), array[]::text[]))))))))$p$, col);
+  execute 'drop policy if exists trace_photos_write on storage.objects';
+  execute 'create policy trace_photos_write on storage.objects for insert to authenticated with check (bucket_id = ''photos'' and public.is_active() and not public.is_visitor())';
+exception when insufficient_privilege then
+  raise notice 'stockage : droits insuffisants pour changer les règles des fichiers — le reste du script est appliqué';
+end $$;
+
+-- ═════════ 9 · Vérification (lecture seule) ═════════
+select 'fonctions (attendu : 10)' as objet, count(*)::text as valeur from pg_proc where pronamespace = 'public'::regnamespace and proname in ('is_staff','is_visitor','is_mgr','can_rh_any','site_lisible','my_sites','mon_acces','people_pub','trace_lecture_seule_visiteur','fichiers_tout')
 union all select 'politique pointages_read (26/11)', (position('can_rh_any' in pg_get_expr(polqual, polrelid)) > 0)::text from pg_policy where polname = 'pointages_read'
 union all select 'politique people_read (26/11)', (position('can_rh_any' in pg_get_expr(polqual, polrelid)) > 0)::text from pg_policy where polname = 'people_read'
 union all select 'politique registre_read (26/11)', (position('entdoc' in pg_get_expr(polqual, polrelid)) > 0)::text from pg_policy where polname = 'registre_read'
 union all select 'politique sites_read (26/11)', (position('my_sites' in pg_get_expr(polqual, polrelid)) > 0)::text from pg_policy where polname = 'sites_read'
-union all select 'déclencheurs visiteur', count(*)::text from pg_trigger where tgname = 'trace_lecture_seule_visiteur'
+union all select 'politique profiles_read (27/11)', (position('is_visitor' in pg_get_expr(polqual, polrelid)) > 0)::text from pg_policy where polname = 'profiles_read'
+union all select 'règle des fichiers trace_photos_read (27/11)', coalesce((select (position('fichiers_tout' in qual) > 0)::text from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'trace_photos_read'), 'absente')
+union all select 'dossier de fichiers « photos » public ? (attendu : false)', coalesce((select public::text from storage.buckets where id = 'photos'), 'introuvable')
+union all select 'déclencheurs visiteur (tables)', coalesce(string_agg(tgrelid::regclass::text, ', ' order by tgrelid::regclass::text), 'aucun') from pg_trigger where tgname = 'trace_lecture_seule_visiteur'
+union all select 'autres règles de lecture sur ces tables (attendu : aucune)', coalesce(string_agg(tablename || '.' || policyname, ', '), 'aucune') from pg_policies
+  where schemaname = 'public' and cmd in ('SELECT', 'ALL') and tablename in ('people','pointages','registre','sites','site_versions','welds','events','line_state','planning','partages','profiles')
+    and policyname not in ('people_read','pointages_read','registre_read','sites_read','site_versions_read','welds_read','ev_read','ls_read','planning_read','partages_rw','profiles_read')
+union all select 'règles des fichiers (attendu : trace_photos_del, trace_photos_read, trace_photos_write)', coalesce(string_agg(policyname, ', ' order by policyname), 'aucune') from pg_policies where schemaname = 'storage' and tablename = 'objects'
+union all select 'tables sans protection RLS (attendu : aucune)', coalesce(string_agg(relname, ', '), 'aucune') from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity
 union all select 'comptes visiteurs actifs sans chantier coché (voient tous les chantiers)', count(*)::text from public.profiles where coalesce(type,'') = 'visiteur' and active and (sites is null or cardinality(sites) = 0);
