@@ -14,7 +14,8 @@ await page.click('#bSave');await wait(200);await page.fill('#svName','Prod test'
 const info=await page.evaluate(()=>{const T=window.TRACE;const A=T.state.lines.L1.cond.A.joints;return {sid:T.state.siteId,w:[A[1].weldId,A[2].weldId]};});
 const P=await page.evaluate(()=>window.TRACE.espace.prod().personnes.find(p=>p.prenom&&p.nom)||null);
 const who=P?P.prenom+' '+P.nom:'?';
-const day='2026-11-05';
+const day='2025-11-05'; /* 03/12/2026 : un jour que la démo ne touche jamais — le chantier démo « bain », ouvert au démarrage, date ses soudures (Karim B.) dans les
+   41 derniers jours (seedStatuses) : le 05/11/2026 y tombait le 03/12 → 16 soudures de démo comptées en plus, r1 et r2 faux sans que l'appli soit en cause */
 const count=()=>page.evaluate(([id,day])=>{const pr=window.TRACE.espace.prod().productions;const t=(pr[id]||{})[day]||{};return {s:t.soudures||0,r:t.retractions||0};},[P&&P.id,day]);
 /* r2 d'abord : appli redémarrée, aucune copie → 0 */
 await page.reload();await wait(2500);let o={sid:info.sid,who,opened:await page.evaluate(()=>window.TRACE.state.siteId||null)};

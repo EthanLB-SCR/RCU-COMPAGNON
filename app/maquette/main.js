@@ -434,7 +434,8 @@ document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.
   if((e.ctrlKey||e.metaKey)&&(e.key==='y'||e.key==='Y'||((e.key==='z'||e.key==='Z')&&e.shiftKey))){e.preventDefault();redo();return;} /* 14/10 soir (lot T1) : rétablir (Ctrl+Y, Ctrl+Maj+Z) */
   if((e.ctrlKey||e.metaKey)&&(e.key==='z'||e.key==='Z')){e.preventDefault();undo();return;}
   if((e.key==='g'||e.key==='G')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){if(state.snap>0){state.lastSnap=state.snap;state.snap=0;}else state.snap=state.lastSnap||15;save();renderTraceForm();if(state.tracing)renderDraft();flash(state.snap?`Aimant d'angle ${state.snap}° — G : tracé libre`:'Tracé libre — G : aimant d\'angle '+(state.lastSnap||15)+'°');return;} /* 30/10 (Ethan) : G = libre ↔ guidé, sans lâcher la souris */
-  if(e.key==='t'||e.key==='T')setMode('trace');if(e.key==='s'||e.key==='S')setMode('select');if(e.key==='a'||e.key==='A')setMode('add');
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='s'||e.key==='S')){e.preventDefault();const b=document.getElementById('bSave');if(b&&!b.disabled&&b.offsetParent!==null)b.click();return;} /* 03/12/2026 : Ctrl+S = Enregistrer (avant : « enregistrer la page » du navigateur + passage en Sélection) */
+  if(!e.ctrlKey&&!e.metaKey&&!e.altKey){if(e.key==='t'||e.key==='T')setMode('trace');if(e.key==='s'||e.key==='S')setMode('select');if(e.key==='a'||e.key==='A')setMode('add');} /* 03/12/2026 : sans Ctrl / Cmd / Alt (avant : Ctrl+A passait en « Pièce ») */
   if(e.key==='Delete'){const sv=(state.selV||[])[0];if(sv){const l=state.lines.find(x=>x.id===sv.line);if(l)delVertex(l,sv.i);return;} /* 14/10 : même chemin que ✕ sommet (pièces recalées) */
     if(state.sel&&state.sel.kind==='line'&&confirm('Supprimer cette ligne ?'))delLine(state.sel.id);}});
 const dedupePts=pts=>pts.filter((p,i)=>i===0||Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1])>0.05);
