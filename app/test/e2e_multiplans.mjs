@@ -12,6 +12,7 @@
 import { chromium } from 'playwright';
 import {tfApply,tfInverse,tfCompose,planSimilarity,fuseDxfPlans,splitFusedDrawing,legacyImageOfPlan,imagePlanFromLegacy} from '../src/plans.js';
 import {rebaseSite} from '../src/rebase.js';
+const ouvreFond=async p=>{if(!(await p.isVisible('#popFond.show').catch(()=>false))&&await p.isVisible('#tbFond').catch(()=>false))await p.click('#tbFond');}; /* 03/12/2026 : les outils de fond sont rangés dans le menu « Fond » de la barre (traceur allégé) */
 const BASE=process.env.BASE||'http://localhost:8765';
 const C={};const near=(a,b,t=1e-6)=>Math.abs(a-b)<=t;
 // ── 0) unités Node
@@ -54,7 +55,7 @@ await page.evaluate(id=>{window.MAQ.bg.setActive(id);window.MAQ.bg.fitAll();},ID
 const bbA=await page.evaluate(id=>window.MAQ.bg.bbox(id),IDS[0]);
 const p1=[bbA[0]+(bbA[2]-bbA[0])*.25,bbA[1]+(bbA[3]-bbA[1])*.5],p2=[bbA[0]+(bbA[2]-bbA[0])*.75,p1[1]];
 const kA0=await page.evaluate(id=>window.MAQ.bg.get(id).transform.k,IDS[0]);const l1=await page.evaluate(([id,p])=>{const t=window.MAQ.bg.get(id).transform;return [(p[0]-t.tx)/t.k,(p[1]-t.ty)/t.k];},[IDS[0],p1]); /* point du plan (pixels) sous le 1er clic */
-await page.click('#bgScale');await wait(100);
+await ouvreFond(page);await page.click('#bgScale');await wait(100);
 {const s1=await toScreen(p1[0],p1[1]),s2=await toScreen(p2[0],p2[1]);await page.mouse.click(s1[0],s1[1]);await wait(80);await page.mouse.click(s2[0],s2[1]);await wait(300);}
 out=await page.evaluate(([id,l1])=>{const M=window.MAQ;const p=M.bg.get(id);const t=p.transform;const w1=M.bg.toWorld(id,l1);return {k:t.k,w1,geo:p.geo,mode:M.state.mode,mmpx:document.getElementById('panel').textContent.includes((t.k*1000).toFixed(1).replace('.',',')+' mm/px')||document.getElementById('panel').textContent.includes(Math.round(t.k*1000)+' mm/px')};},[IDS[0],l1]);
 console.log('2a) échelle par 2 points + distance (dialogue 50 m) :',JSON.stringify({...out,kAttendu:kA0*50/Math.hypot(p2[0]-p1[0],p2[1]-p1[1])}),'dialogues :',dialogs.length);
@@ -67,7 +68,7 @@ out=await page.evaluate(([id,c0])=>{const M=window.MAQ;const p=M.bg.get(id);cons
 console.log('2b) rotation 90° :',JSON.stringify(out));
 C.c2b=near(out.rot,90)&&near(out.c[0],0,1e-6)&&near(out.c[1],0,1e-6)&&out.portrait&&/rotate\(90\)/.test(out.g||'');
 // c) déplacement de l'image B à la souris (✥ Déplacer) : glisser de 120 px à droite, 40 px en bas → tx/ty bougent de 120/k, 40/k
-await page.evaluate(id=>{window.MAQ.bg.setActive(id);},IDS[1]);await page.click('#bgMove');await wait(80);
+await page.evaluate(id=>{window.MAQ.bg.setActive(id);},IDS[1]);await ouvreFond(page);await page.click('#bgMove');await wait(80);
 const tB0=await page.evaluate(id=>({...window.MAQ.bg.get(id).transform}),IDS[1]);
 {const b=await page.evaluate(id=>window.MAQ.bg.bbox(id),IDS[1]);const s=await toScreen((b[0]+b[2])/2,(b[1]+b[3])/2);await page.mouse.move(s[0],s[1]);await page.mouse.down();await page.mouse.move(s[0]+60,s[1]+20);await page.mouse.move(s[0]+120,s[1]+40);await page.mouse.up();await wait(200);}
 out=await page.evaluate(([id,t0])=>{const M=window.MAQ;const t=M.bg.get(id).transform;const k=M.state.view.k;return {dx:(t.tx-t0.tx)*k,dy:(t.ty-t0.ty)*k,rot:t.rot,k:t.k===t0.k,geo:M.bg.get(id).geo,mode:M.state.mode,summary:JSON.parse(localStorage.getItem('trace:bg:v1')).plans[1].transform.tx===t.tx};},[IDS[1],tB0]);
@@ -161,7 +162,7 @@ await page.evaluate(async()=>{const M=window.MAQ;M.state.lines=[{id:'L1',name:'L
   const c=document.createElement('canvas');c.width=240;c.height=60;const g=c.getContext('2d');g.fillStyle='#ddddff';g.fillRect(0,0,240,60);const f=await new Promise(r=>c.toBlob(b=>r(new File([b],'calage.png',{type:'image/png'})),'image/png'));await M.bg.addFiles([f]);M.bg.fitAll();});
 await wait(150);
 {const id=await page.evaluate(()=>window.MAQ.bg.plans()[0].id);const w1=await page.evaluate(id=>window.MAQ.bg.toWorld(id,[0,0]),id),w2=await page.evaluate(id=>window.MAQ.bg.toWorld(id,[240,0]),id);
-  await page.click('#bgCal2');await wait(80);const hints=[await page.evaluate(()=>document.getElementById('hint').textContent)];
+  await ouvreFond(page);await page.click('#bgCal2');await wait(80);const hints=[await page.evaluate(()=>document.getElementById('hint').textContent)];
   for(const q of [w1,w2,[100.3,100.4],[159.6,99.7]]){const sc=await toScreen(q[0],q[1]);await page.mouse.click(sc[0],sc[1]);await wait(120);hints.push(await page.evaluate(()=>document.getElementById('hint').textContent));}
   out=await page.evaluate(id=>{const M=window.MAQ;const a=M.bg.toWorld(id,[0,0]),b=M.bg.toWorld(id,[240,0]);const t=M.bg.get(id).transform;return {a,b,k:t.k,rot:t.rot,mode:M.state.mode,geo:M.bg.get(id).geo,draft:document.getElementById('draft').innerHTML.length};},id);
   console.log('7) ⟲ 2 points par clics :',JSON.stringify({...out,hints:hints.map(h=>h.slice(0,70))}));

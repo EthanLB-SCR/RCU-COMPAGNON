@@ -70,7 +70,7 @@ export const TUTOS={
   {titre:'Tracé Concepteur',texte:'Ici on dessine le réseau : lignes, pièces, plans de fond. « Enregistrer dans Tracé » l\'envoie dans le chantier.'},
   {sel:'#mTrace',titre:'Tracer une ligne',texte:'Clique les sommets un à un, Entrée pour finir. Les soudures se placent toutes seules.'},
   {sel:'#mAdd',titre:'Les pièces',texte:'Té, vanne, réduction, lyre : choisis, puis touche la ligne à l\'endroit voulu.'},
-  {sel:'#bAer, #bgFit',titre:'Fond de plan',texte:'＋ Plan pour un DXF, un PDF ou une image ; 📍 Vue aérienne pour caler sur la rue.'},
+  {sel:'#bAer, #tbFond',titre:'Fond de plan',texte:'Menu « Fond » : ＋ Plan pour un DXF, un PDF ou une image ; 📍 Vue aérienne pour caler sur la rue.'},
   {sel:'#bSave',titre:'Enregistrer dans Tracé',texte:'Le réseau part dans le chantier, soudures numérotées. Les versions précédentes sont gardées.'},
   {sel:'#bUndo',titre:'Annuler',texte:'↶ annule la dernière retouche (Ctrl+Z), ↷ la rétablit.'}
  ],
@@ -116,11 +116,16 @@ export const tutoOpen=()=>cur?{k:cur.k,i:cur.i,n:cur.st.length}:null;
 function onTop(el,r){const root=document.getElementById('tuto');const pe=root?root.style.pointerEvents:'';if(root)root.style.pointerEvents='none';let ok=true;try{const x=(Math.max(0,r.left)+Math.min(innerWidth,r.right))/2,y=Math.max(0,r.top)+Math.min(8,r.height/2);const h=document.elementFromPoint(Math.min(innerWidth-1,Math.max(0,x)),Math.min(innerHeight-1,Math.max(0,y)));ok=!h||h===el||el.contains(h)||h.contains(el);}catch(e){}if(root)root.style.pointerEvents=pe;return ok;}
 /* 24/11 nuit : la cible est-elle coupée par un cadre qui défile (liste, barre d'onglets, corps de l'écran sous le bandeau) ? onTop ne le voit pas quand le point testé tombe sur le cadre lui-même */
 function clipped(el,r){let p=el.parentElement;while(p&&p!==document.body&&p!==document.documentElement){const cs=getComputedStyle(p);if(/(auto|scroll|hidden|clip)/.test(cs.overflowY+' '+cs.overflowX)){const pr=p.getBoundingClientRect();const vy=Math.min(r.bottom,pr.bottom)-Math.max(r.top,pr.top),vx=Math.min(r.right,pr.right)-Math.max(r.left,pr.left);if(vy<0.6*Math.min(r.height,pr.height)||vx<0.6*Math.min(r.width,pr.width))return true;}p=p.parentElement;}return false;}
-function target(s){if(!s||!s.sel)return null;for(const q of String(s.sel).split(',')){let el=null;try{el=document.querySelector(q.trim());}catch(e){}if(!el)continue;let r=el.getBoundingClientRect();if(r.width<4||r.height<4)continue;
-  const cs=getComputedStyle(el);if(cs.visibility==='hidden'||cs.display==='none')continue;
+function target(s){if(!s||!s.sel)return null;for(const q of String(s.sel).split(',')){let el=null;try{el=document.querySelector(q.trim());}catch(e){}if(!el)continue;
+  /* 03/12 (traceur allégé) : cible rangée dans un menu « Fond » / « ⋯ » fermé → le menu s'ouvre pour la montrer (puis se referme si la cible n'y est pas visible) */
+  const pp=window.TUTO_OPEN_POP&&el.closest?el.closest('.pop'):null;let ouv=false;if(pp&&!pp.classList.contains('show')){try{window.TUTO_OPEN_POP(pp);ouv=true;}catch(e){}}
+  const ferme=()=>{if(ouv&&window.TUTO_CLOSE_POP)try{window.TUTO_CLOSE_POP();}catch(e){}};
+  let r=el.getBoundingClientRect();if(r.width<4||r.height<4){ferme();continue;}
+  const cs=getComputedStyle(el);if(cs.visibility==='hidden'||cs.display==='none'){ferme();continue;}
   const horsX=r.left>innerWidth-8||r.right<8||r.right>innerWidth+1||r.left<-1,visY=Math.max(0,Math.min(r.bottom,innerHeight)-Math.max(r.top,0)),coupe=r.top>innerHeight*0.5&&visY<0.6*Math.min(r.height,innerHeight); /* 24/11 nuit : + une cible dans une barre qui défile de côté (onglets RH, Technique…) et une cible à cheval sur le bas de l'écran (moins de 60 % visibles) */
   if(cur&&cur.scrolled!==cur.i&&(r.bottom<0||r.top>innerHeight||!onTop(el,r)||horsX||coupe||clipped(el,r))){cur.scrolled=cur.i;const ap=document.getElementById('app'),y0=ap?ap.scrollTop:0;try{el.scrollIntoView({block:'center',inline:horsX?'center':'nearest'});}catch(e){}if(ap&&ap.scrollTop!==y0)ap.scrollTop=y0;r=el.getBoundingClientRect();} /* plus bas dans la page, ou cachée sous un bandeau / la barre d'onglets : on la fait venir, une fois (31/10, lot ch : sans faire défiler #app — sinon le bandeau restait coupé de 27 px après le tuto) */
-  if(r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth)continue;return el;}return null;}
+  if(r.bottom<0||r.top>innerHeight||r.right<0||r.left>innerWidth){ferme();continue;}if(!pp&&window.TUTO_CLOSE_POP)try{window.TUTO_CLOSE_POP();}catch(e){}return el;} /* cible hors menu : un menu resté ouvert (étape d'avant) se ferme */
+  if(window.TUTO_CLOSE_POP)try{window.TUTO_CLOSE_POP();}catch(e){}return null;}
 function paint(){let root=document.getElementById('tuto');if(!root){root=document.createElement('div');root.id='tuto';root.setAttribute('role','dialog');root.setAttribute('aria-modal','false');document.body.appendChild(root);
     root.addEventListener('click',e=>{const b=e.target.closest('[data-tuto]');if(b){e.stopPropagation();const v=b.dataset.tuto;if(v==='next'){if(cur.i<cur.st.length-1){cur.i++;paint();}else tutoClose('fait');}else if(v==='prev'){if(cur.i>0){cur.i--;paint();}}else tutoClose('passe');return;}
       if(!e.target.closest('.tutoCard')){e.stopPropagation();tutoClose('passe');}});}

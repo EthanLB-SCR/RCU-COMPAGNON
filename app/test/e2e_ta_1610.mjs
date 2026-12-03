@@ -16,6 +16,7 @@
 // c6  téléphone 390 px : panneau des planches, zones du chiffrage, fiche de dilatation (pied de page touché) — rien ne déborde, boutons ≥ 34 px ; c7 console vide
 import { chromium } from 'playwright';
 import fs from 'fs';import path from 'path';import zlib from 'zlib';import {fileURLToPath} from 'url';
+const ouvreFond=async p=>{if(!(await p.isVisible('#popFond.show').catch(()=>false))&&await p.isVisible('#tbFond').catch(()=>false))await p.click('#tbFond');}; /* 03/12/2026 : les outils de fond sont rangés dans le menu « Fond » de la barre (traceur allégé) */
 const HERE=path.dirname(fileURLToPath(import.meta.url));
 const BASE=process.env.BASE||'http://localhost:8765';const SHOTS=process.env.SHOTS||'';
 const C={};const OPS=[];const J=x=>JSON.stringify(x);const near=(a,b,t=1e-6)=>Math.abs(a-b)<=t;
@@ -67,8 +68,8 @@ await op('importer 2 fichiers d\'un coup (une étape)',async()=>{await page.setI
 const P1=await plId('planche_1.png'),P2=await plId('planche_2.png'),P3=await plId('planche_3.png');
 await page.evaluate(([a,b,c])=>{const M=window.MAQ;M.bg.setTransform(a,{tx:-10,ty:-20,rot:0,k:0.5});M.bg.setTransform(b,{tx:95,ty:-20,rot:0,k:0.5});M.bg.setTransform(c,{tx:210,ty:-20,rot:0,k:0.5});M.state.view={k:3,tx:80,ty:360};M.rebuild();},[P1,P2,P3]);await wait(300);
 await page.evaluate(()=>window.MAQ.t1.hist.flush());
-await op('✥ déplacer un plan (glisser)',async()=>{await page.evaluate(id=>window.MAQ.bg.setActive(id),P1);await page.click('#bgMove');const a=await toScreen(20,20),b=await toScreen(32,26);await page.mouse.move(a[0],a[1]);await page.mouse.down();for(let i=1;i<=6;i++){await page.mouse.move(a[0]+(b[0]-a[0])*i/6,a[1]+(b[1]-a[1])*i/6);await wait(30);}await page.mouse.up();await wait(150);await page.keyboard.press('Escape');},/^déplacement du plan « planche_1\.png »$/);
-await op('📏 échelle d\'un plan (2 points + distance)',async()=>{await page.evaluate(id=>window.MAQ.bg.setActive(id),P2);await page.click('#bgScale');await clickW(100,0);await clickW(140,0);await wait(200);},/^échelle du plan « planche_2\.png » \(×1,25\)$/);
+await op('✥ déplacer un plan (glisser)',async()=>{await page.evaluate(id=>window.MAQ.bg.setActive(id),P1);await ouvreFond(page);await page.click('#bgMove');const a=await toScreen(20,20),b=await toScreen(32,26);await page.mouse.move(a[0],a[1]);await page.mouse.down();for(let i=1;i<=6;i++){await page.mouse.move(a[0]+(b[0]-a[0])*i/6,a[1]+(b[1]-a[1])*i/6);await wait(30);}await page.mouse.up();await wait(150);await page.keyboard.press('Escape');},/^déplacement du plan « planche_1\.png »$/);
+await op('📏 échelle d\'un plan (2 points + distance)',async()=>{await page.evaluate(id=>window.MAQ.bg.setActive(id),P2);await ouvreFond(page);await page.click('#bgScale');await clickW(100,0);await clickW(140,0);await wait(200);},/^échelle du plan « planche_2\.png » \(×1,25\)$/);
 await fondTab();
 await op('échelle 1/N (onglet Fond)',async()=>{await page.fill(`#panel .t2ech[data-plan="${P3}"] [data-t2="echN"]`,'500');await page.click(`#panel [data-t2="echGo"][data-plan="${P3}"]`);},/^échelle 1\/500 du plan « planche_3\.png »$/);
 await fondTab();
@@ -79,7 +80,7 @@ await fondTab();
 await op('masquer un plan (œil)',async()=>{await page.click(`#panel .plEye[data-plan="${P3}"]`);},/^plan « planche_3\.png » masqué$/,{after:async()=>{await fondTab();await page.click(`#panel .plEye[data-plan="${P3}"]`);await wait(300);}});
 await fondTab();
 await op('ordre des plans (▲)',async()=>{await page.click(`#panel [data-t2="plUp"][data-plan="${P1}"]`);},/^ordre des plans \(« planche_1\.png » au-dessus\)$/);
-await op('⟲ caler un plan par 2 points',async()=>{await page.evaluate(id=>window.MAQ.bg.setActive(id),P3);await page.click('#bgCal2');await clickW(215,-15);await clickW(240,-15);await clickW(60,0);await clickW(60,30);await wait(150);},/^calage du plan « planche_3\.png » \(échelle, rotation, position\)$/);
+await op('⟲ caler un plan par 2 points',async()=>{await page.evaluate(id=>window.MAQ.bg.setActive(id),P3);await ouvreFond(page);await page.click('#bgCal2');await clickW(215,-15);await clickW(240,-15);await clickW(60,0);await clickW(60,30);await wait(150);},/^calage du plan « planche_3\.png » \(échelle, rotation, position\)$/);
 await fondTab();
 await op('retirer un plan (✕) — ↶ le remet avec son image',async()=>{await page.click(`#panel [data-act="delPlan"][data-plan="${P3}"]`);await wait(200);},/^retrait du plan « planche_3\.png »$/,{after:async()=>{await page.click('#bUndo');await wait(250);}});
 // panneau « 🔗 Planches et lignes »
@@ -102,7 +103,7 @@ await op('ajouter un plan DXF',async()=>{await page.evaluate(t=>window.MAQ.bg.ad
 const PD=await plId('reseau_essai.dxf');await page.evaluate(id=>{window.__dx=window.MAQ.bg.get(id).drawing;},PD);await fondTab();
 await op('⚙ calques d\'un DXF refaits',async()=>{await page.click(`#panel [data-act="plLayers"][data-plan="${PD}"]`);await wait(200);await page.selectOption('#dxfCtx','all');await page.click('#dxfOk');await wait(900);},/^calques du DXF « reseau_essai\.dxf »$/,{wait:400,snap:()=>page.evaluate(id=>String(window.MAQ.bg.get(id).drawing===window.__dx),PD)});
 // vue aérienne, calages
-await op('📍 vue aérienne par adresse',async()=>{await page.click('#bAer');await wait(150);await page.fill('#modalBody [data-t2="aerAddr"]','rue Fictive Ville-Essai');await page.click('#modalBody [data-t2="aerGo"]');await wait(500);},/^vue aérienne « 1 rue Fictive, 49000 Ville-Essai »$/);
+await op('📍 vue aérienne par adresse',async()=>{await ouvreFond(page);await page.click('#bAer');await wait(150);await page.fill('#modalBody [data-t2="aerAddr"]','rue Fictive Ville-Essai');await page.click('#modalBody [data-t2="aerGo"]');await wait(500);},/^vue aérienne « 1 rue Fictive, 49000 Ville-Essai »$/);
 await page.evaluate(()=>{const M=window.MAQ;M.state.view={k:3,tx:80,ty:360};M.state.sel={kind:'line',id:'L1'};M.state.tab='sel';M.rebuild();});await wait(150);
 await op('⌖ caler une ligne sur la vue aérienne',async()=>{await page.evaluate(()=>window.MAQ.fond.openCal());await wait(150);await page.check('#modalBody input[name="t2w"][value="line"]');await page.check('#modalBody input[name="t2n"][value="1"]');await page.click('#modalBody [data-t2="calGo"]');await wait(120);await clickW(0,0);await clickW(5,5);await wait(200);},/^calage de « Ligne L1 »( et de son plan)? sur la vue aérienne$/);
 const bbD=await page.evaluate(id=>window.MAQ.bg.tight(id),PD);
@@ -166,7 +167,7 @@ C.c5=J(out.hlG.lines.sort())===J(['L1','L2'])&&out.hlG.out===4&&out.hlG.col&&out
   &&out.pickAdd.includes(IDS.ISO)&&!out.pickDel.includes(IDS.ISO)&&out.label.includes('Antenne gare')&&J(out.selOut)===J([IDS.NO,IDS.NE])&&/P_NO\.png \(▦ Plan assemblé Nord\)/.test(out.fiche)&&/P_NE\.png/.test(out.fiche);
 // c4 : ⌖ « un plan et toutes ses lignes » = le groupe entier
 const c4a=J(out.links.map(l=>[l.id,l.plans,l.plan]))===J([['L1',[IDS.NO,IDS.NE],IDS.NO],['L2',[IDS.SO],IDS.SO],['L3',[IDS.ISO],IDS.ISO]])&&J(out.groupes)===J([{nom:'Plan assemblé Nord',n:4}]);
-await page.click('#bAer');await wait(150);await page.fill('#modalBody [data-t2="aerAddr"]','rue Fictive');await page.click('#modalBody [data-t2="aerGo"]');await wait(500);
+await ouvreFond(page);await page.click('#bAer');await wait(150);await page.fill('#modalBody [data-t2="aerAddr"]','rue Fictive');await page.click('#modalBody [data-t2="aerGo"]');await wait(500);
 await page.evaluate(()=>{const M=window.MAQ;M.state.sel=null;M.state.view={k:5,tx:40,ty:200};M.rebuild();});await wait(100);
 const B0=await page.evaluate(()=>({P:window.MAQ.bg.plans().map(p=>[p.id,{...p.transform}]),L:window.MAQ.state.lines.map(l=>[l.id,l.pts.map(q=>q.slice())])}));
 await page.evaluate(()=>window.MAQ.fond.openCal());await wait(200);await page.check('#modalBody input[name="t2w"][value="plan"]');await page.selectOption('#modalBody [data-t2="calPlan"]',{index:0});await wait(250);

@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+const ouvreFond=async p=>{if(!(await p.isVisible('#popFond.show').catch(()=>false))&&await p.isVisible('#tbFond').catch(()=>false))await p.click('#tbFond');}; /* 03/12/2026 : les outils de fond sont rangés dans le menu « Fond » de la barre (traceur allégé) */
 const BASE='http://localhost:8765';const FILE=process.argv[2]||'/root/plans/bain_reseau.dxf';
 const browser=await chromium.launch({headless:true, executablePath: process.env.CHROMIUM_PATH||undefined, args:['--js-flags=--max-old-space-size=4096']});
 const page=await browser.newPage({viewport:{width:1400,height:900}});const logs=[];page.on('pageerror',e=>logs.push('PAGEERROR: '+e.message.slice(0,300)));page.on('dialog',d=>{logs.push('DIALOG: '+d.message().slice(0,200));d.accept();});
@@ -9,7 +10,7 @@ await page.waitForFunction(()=>window.MAQ.state.bg&&window.MAQ.state.bg.drawing&
 let out=await page.evaluate(()=>{const b=window.MAQ.state.bg;return {traits:b&&b.drawing&&b.drawing.length,net:b&&b.drawing&&b.drawing.filter(d=>d.net).length,bbox:b&&b.bbox&&b.bbox.map(v=>Math.round(v)),origin:b&&b.origin,paths:document.querySelectorAll('#bg path').length,hint:document.querySelector('#hint').textContent.slice(0,160)};});
 console.log('fond auto',((Date.now()-t0)/1000).toFixed(1),'s',JSON.stringify(out));
 // options : la modale s'ouvre et se ferme
-await page.click('#bgLayers');await page.waitForSelector('#dxfOk',{timeout:5000});out=await page.evaluate(()=>{const rows=[...document.querySelectorAll('.dxfLay')];return {layers:rows.length,checked:rows.filter(c=>c.checked).map(c=>c.closest('tr').children[1].textContent).slice(0,6)};});console.log('options',JSON.stringify(out));await page.click('#dxfCancel');
+await ouvreFond(page);await page.click('#bgLayers');await page.waitForSelector('#dxfOk',{timeout:5000});out=await page.evaluate(()=>{const rows=[...document.querySelectorAll('.dxfLay')];return {layers:rows.length,checked:rows.filter(c=>c.checked).map(c=>c.closest('tr').children[1].textContent).slice(0,6)};});console.log('options',JSON.stringify(out));await page.click('#dxfCancel');
 await page.screenshot({path:'e2e_dxf_bg.png'});
 // F5 : le fond revient depuis IndexedDB
 await page.reload();await page.waitForTimeout(2500);

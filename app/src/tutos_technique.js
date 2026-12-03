@@ -122,11 +122,11 @@ export default {
   {sel:'#mTrace',titre:'✎ Tracer une ligne',texte:'Clique les sommets de l\'axe un à un, puis Entrée (ou « Terminer ») ; ou saisis longueur et angle, puis « Ajouter ». Les soudures se placent toutes seules.'},
   {sel:'#supplier',titre:'Fournisseur, série, DN, barre',texte:'À régler avant ou pendant le tracé : la ligne prend ces valeurs quand tu la valides. « prof. » = profondeur de pose par défaut, modifiable ligne par ligne.'}, /* « Tracer une ligne » reste la 2e étape (e2e_mo_3110 c6) */
   {sel:'#mSelect',titre:'☝ Sélection',texte:'Touche une ligne, une soudure ou une pièce pour sa fiche ; glisse un sommet pour retoucher. « ◐ Un seul côté » ne bouge qu\'une conduite.'},
-  {sel:'#mAdd',titre:'Les pièces',texte:'« ＋ Té / vanne / réduction / lyre / drapeau » : choisis la pièce et son DN, puis touche la ligne à l\'endroit voulu.'},
+  {sel:'#mAdd',titre:'Les pièces',texte:'Le bouton « Pièce » : té, vanne, réduction, lyre ou drapeau ; choisis la pièce et son DN, puis touche la ligne à l\'endroit voulu.'},
   {sel:'#bUndo',titre:'Annuler, rétablir',texte:'↶ annule la dernière retouche (Ctrl+Z), ↷ la rétablit (Ctrl+Y), plans de fond compris.'},
-  {sel:'label:has(> #bgAdd)',titre:'＋ Plan (DXF, PDF, image)',texte:'Ajoute un ou plusieurs plans de fond : DXF du bureau d\'études, PDF (une page = un plan), image ou scan. Chaque plan se cale ensuite.'},
+  {sel:'label:has(> #bgAdd), #tbFond',titre:'＋ Plan (DXF, PDF, image)',texte:'Dans le menu « Fond » : ajoute un ou plusieurs plans de fond, DXF du bureau d\'études, PDF (une page = un plan), image ou scan. Chaque plan se cale ensuite.'},
   {sel:'#bgTools #bgCal2, #bgTools #bgScale, aside .tabs [data-tab="fond"]',titre:'Caler un plan',texte:'« 📏 Échelle » : deux points de distance connue ; « 1/N » pour un PDF ; « ✥ Déplacer » ; « ⟲ 2 points » le cale d\'un coup sur le tracé. Sur ordinateur : onglet Fond.'},
-  {sel:'#bAer',titre:'📍 Vue aérienne',texte:'Tape une adresse : la photo IGN se met en fond, derrière les plans. Puis « ⌖ Caler sur la vue aérienne » : 1 point pour placer, 2 pour tourner aussi.'},
+  {sel:'#bAer, #tbFond',titre:'📍 Vue aérienne',texte:'Menu « Fond » : tape une adresse, la photo IGN se met en fond, derrière les plans. Puis « ⌖ Caler sur la vue aérienne » : 1 point pour placer, 2 pour tourner aussi.'},
   {sel:'#t1Zones',titre:'▦ Zones de chiffrage',texte:'« ▭ Sélection » : entoure des lignes d\'un rectangle, puis « Mettre dans la zone… ». « ▦ Zones » liste chaque zone avec son nom, ses lignes et ses ml.'},
   {sel:'#tbVers',titre:'🕑 Versions',texte:'Dans une étude (Commerce), « 🕑 Versions » montre ce qui a été ajouté, modifié ou supprimé à chaque version ; touche une version pour voir ses changements.'},
   {sel:'#bSave',titre:'💾 Enregistrer dans Tracé',texte:'Donne le nom du chantier, ou mets à jour l\'existant (soudures déjà faites gardées). Le réseau part dans le chantier, soudures numérotées, et au serveur si tu es connecté.'}

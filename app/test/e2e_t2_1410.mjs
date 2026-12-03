@@ -18,6 +18,7 @@ import zlib from 'zlib';
 import {planFileKind,imageDpi,planScaleK,planScaleN,tfScaleAbout,tfApply,paperName} from '../src/plans.js';
 import {CRS,geoNorthUp,geoOfOrigin,geoMapPoint,planToLonLat,lonLatToPlan} from '../src/geo.js';
 import {siteFromTraceur} from '../maquette/bridge.js';
+const ouvreFond=async p=>{if(!(await p.isVisible('#popFond.show').catch(()=>false))&&await p.isVisible('#tbFond').catch(()=>false))await p.click('#tbFond');}; /* 03/12/2026 : les outils de fond sont rangés dans le menu « Fond » de la barre (traceur allégé) */
 const BASE=process.env.BASE||'http://localhost:8765';
 const C={};const near=(a,b,t=1e-6)=>Math.abs(a-b)<=t;const R4=v=>+(+v).toFixed(4);
 // ── fixtures fictives
@@ -132,7 +133,7 @@ C.c4=r4.from==='image'&&r4.dpi===300&&r4.src==='PNG'&&r4.srcW===600&&r4.pw===600
 // ── 5) 📍 vue aérienne par adresse (pas encore de géoréférencement → créé, adresse au centre de la vue)
 const tiles0=net.tiles;await page.evaluate(()=>window.MAQ.bg.fitAll());await wait(150);
 const vc=await page.evaluate(()=>{const v=window.MAQ.state.view;const s=document.getElementById('svg');return [(s.clientWidth/2-v.tx)/v.k,(s.clientHeight/2-v.ty)/v.k];});
-await page.click('#bAer');await wait(200);await page.fill('#modalBody [data-t2="aerAddr"]','12 rue Fictive Ville-Test');await page.click('#modalBody [data-t2="aerGo"]');
+await ouvreFond(page);await page.click('#bAer');await wait(200);await page.fill('#modalBody [data-t2="aerAddr"]','12 rue Fictive Ville-Test');await page.click('#modalBody [data-t2="aerGo"]');
 await until(()=>window.MAQ.fond.geo()&&document.querySelectorAll('#aerial image').length>0);await wait(300);
 out=await page.evaluate(([ll])=>{const M=window.MAQ;const g=M.fond.geo();const w=document.getElementById('world');const kids=[...w.children].map(c=>c.id);const imgs=[...document.querySelectorAll('#aerial image')];const v=M.state.view;const s=document.getElementById('svg');
   return {crs:g.crs,aff:g.aff,src:g.src,kids,n:imgs.length,layer:(imgs[0].getAttribute('href').match(/LAYER=([^&]+)/)||[])[1],credit:getComputedStyle(document.getElementById('aerCredit')).display!=='none'?document.getElementById('aerCredit').textContent:'',modal:document.getElementById('modal').classList.contains('show'),btn:document.getElementById('bAer').textContent,
@@ -283,7 +284,7 @@ console.log('9d) chantier, tracé marché qui suit :',JSON.stringify({ids:out.id
 C.c9d=out.ids.length===2&&out.n===2&&out.changed&&out.mv.every(x=>near(x[1],0,1e-6)&&near(x[2],0,1e-6))&&out.ecart===0&&back9.m===out.m0&&back9.L===out.L0;
 // ── 10) hors connexion : la recherche d'adresse le dit, rien ne casse ; puis téléphone 390 px
 await ctx.setOffline(true);const g0=net.geocode;
-await page.click('#bAer');await wait(200);await page.fill('#modalBody [data-t2="aerAddr"]','rue Fictive Ville-Test');await page.click('#modalBody [data-t2="aerGo"]');await wait(500);
+await ouvreFond(page);await page.click('#bAer');await wait(200);await page.fill('#modalBody [data-t2="aerAddr"]','rue Fictive Ville-Test');await page.click('#modalBody [data-t2="aerGo"]');await wait(500);
 out=await page.evaluate(()=>({msg:document.querySelector('#modalBody .t2msg').textContent,modal:document.getElementById('modal').classList.contains('show'),tiles:document.querySelectorAll('#aerial image').length,credit:document.getElementById('aerCredit').textContent,geo:!!window.MAQ.fond.geo()}));
 await page.click('#modalBody [data-t2="close"]');await ctx.setOffline(false);
 console.log('10) hors connexion :',JSON.stringify(out));
@@ -293,12 +294,12 @@ await ctxP.route(/^https?:\/\//,route=>{const u=route.request().url();if(u.start
 const pg=await ctxP.newPage();pg.on('pageerror',e=>logs.push('PAGEERROR (tél.): '+e.message.slice(0,300)));pg.on('console',m=>{if(m.type()==='error')logs.push('(tél.) '+m.text().slice(0,200));});pg.on('dialog',d=>d.accept().catch(()=>{}));
 await pg.goto(BASE+'/traceur.html?pdfjs=/pdfjs/');await pg.waitForTimeout(800);
 const phone=[];const ph=async lab=>phone.push({lab,...await pg.evaluate(()=>{const vis=el=>el&&el.offsetParent!==null&&getComputedStyle(el).display!=='none';const bs=[...document.querySelectorAll('#bAer,#bgEch,#modalBody .btn,.t2calbar .btn')].filter(vis);return {sw:document.documentElement.scrollWidth,mw:Math.round((document.getElementById('modalBody').getBoundingClientRect()||{}).right||0),minH:bs.length?Math.min(...bs.map(b=>Math.round(b.getBoundingClientRect().height))):0,nb:bs.length};})});
-await ph('bandeau');await pg.tap('#bAer');await pg.waitForTimeout(200);await ph('fenêtre adresse');
+await ph('bandeau');await ouvreFond(pg);await pg.tap('#bAer');await pg.waitForTimeout(200);await ph('fenêtre adresse');
 await pg.fill('#modalBody [data-t2="aerAddr"]','12 rue Fictive');await pg.tap('#modalBody [data-t2="aerGo"]');await pg.waitForTimeout(700);
 await pg.evaluate(async()=>{const S=window.MAQ.state;S.lines=[{id:'L1',name:'Ligne essai',dn:100,bar:12,pts:[[0,0],[30,0]],specials:[],parent:null}];S.seq=2;window.MAQ.rebuild();
   const c=document.createElement('canvas');c.width=120;c.height=90;const f=await new Promise(r=>c.toBlob(b=>r(new File([b],'planche_tel.png',{type:'image/png'})),'image/png'));await window.MAQ.bg.addFiles([f]);}); /* un plan : la barre d'outils du fond apparaît (elle passe à la ligne) */
-await pg.waitForTimeout(200);await ph('bandeau avec un plan');await pg.tap('#bgEch');await pg.waitForTimeout(200);await ph('fenêtre 1/N');await pg.tap('#modalBody [data-t2="close"]');await pg.waitForTimeout(150);
-await pg.tap('#bAer');await pg.waitForTimeout(200);await ph('fenêtre géoréférencée');await pg.tap('#modalBody [data-t2="calOpen"]');await pg.waitForTimeout(200);await ph('fenêtre calage');
+await pg.waitForTimeout(200);await ph('bandeau avec un plan');await ouvreFond(pg);await pg.tap('#bgEch');await pg.waitForTimeout(200);await ph('fenêtre 1/N');await pg.tap('#modalBody [data-t2="close"]');await pg.waitForTimeout(150);
+await ouvreFond(pg);await pg.tap('#bAer');await pg.waitForTimeout(200);await ph('fenêtre géoréférencée');await pg.tap('#modalBody [data-t2="calOpen"]');await pg.waitForTimeout(200);await ph('fenêtre calage');
 await pg.check('#modalBody input[name="t2w"][value="all"]');await pg.tap('#modalBody [data-t2="calGo"]');await pg.waitForTimeout(200);await ph('calage en cours');
 await pg.tap('.t2calbar .btn');await pg.waitForTimeout(150);const pm=await pg.evaluate(()=>({mode:window.MAQ.state.mode,tiles:window.MAQ.fond.tiles(),px:window.MAQ.fond.pdfMaxSide()}));
 console.log('10b) téléphone :',JSON.stringify({phone,pm}));

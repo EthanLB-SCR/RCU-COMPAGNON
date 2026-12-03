@@ -1,5 +1,6 @@
 // Lecteur DXF universel : le DXF de test (toutes familles d'objets, règles de couleur/calque) rendu par le traceur, à comparer à test/dxf/fidelite_ref.png (ezdxf)
 import { chromium } from 'playwright';
+const ouvreFond=async p=>{if(!(await p.isVisible('#popFond.show').catch(()=>false))&&await p.isVisible('#tbFond').catch(()=>false))await p.click('#tbFond');}; /* 03/12/2026 : les outils de fond sont rangés dans le menu « Fond » de la barre (traceur allégé) */
 const BASE='http://localhost:8765';const FILE=process.argv[2]||new URL('./dxf/fidelite.dxf',import.meta.url).pathname;
 const browser=await chromium.launch({headless:true, executablePath: process.env.CHROMIUM_PATH||undefined});
 const page=await browser.newPage({viewport:{width:1300,height:1000}});const logs=[];page.on('pageerror',e=>logs.push('PAGEERROR: '+e.message.slice(0,300)));page.on('dialog',d=>{logs.push('DIALOG: '+d.message().slice(0,200));d.accept();});
@@ -13,5 +14,5 @@ await page.evaluate(()=>{const S=window.MAQ.state;S.show.grille=false;document.q
 await page.evaluate(()=>{document.querySelector('.hint')&&(document.querySelector('.hint').style.display='none');});
 await page.screenshot({path:new URL('./dxf/fidelite_traceur.png',import.meta.url).pathname,clip:{x:0,y:80,width:920,height:900}});
 // rapport ⓘ
-await page.click('#bgInfo');await page.waitForTimeout(200);console.log('rapport:',await page.evaluate(()=>document.querySelector('#modalBody').innerText.replace(/\s+/g,' ').slice(0,700)));
+await ouvreFond(page);await page.click('#bgInfo');await page.waitForTimeout(200);console.log('rapport:',await page.evaluate(()=>document.querySelector('#modalBody').innerText.replace(/\s+/g,' ').slice(0,700)));
 console.log(logs);await browser.close();
