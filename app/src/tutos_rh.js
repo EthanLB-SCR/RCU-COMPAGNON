@@ -46,7 +46,7 @@ export default {
  ],
  'rh:abs':[
   {si:ABSE,sel:K('demandes-de-conge-a-traiter'),titre:"📨 Demandes à traiter",texte:"Les demandes signées par les salariés. « Traiter » : accorde et signe (l'absence est posée), ou refuse avec un motif qu'il verra."},
-  {sel:'#eq-app [data-v="rh|demnew"]',titre:"＋ Demander un congé",texte:"Type, dates (les jours ouvrés se calculent), la part sur ton compteur d'heures si tu veux, puis ta signature au doigt."},
+  {sel:'#eq-app [data-v="rh|demnew"]',titre:"＋ Demander un congé",texte:"Type, dates (les deux jours inclus ; jours ouvrés calculés, fériés déduits), la part sur ton compteur d'heures si tu veux (ton solde s'affiche), puis ta signature au doigt."},
   {sel:K('mes-demandes-de-conge'),titre:"Suivre sa demande",texte:"⏳ En attente, ✓ Accordée ou ✗ Refusée avec le motif. Tant qu'elle attend, rien au planning ni sur la navette ; « Annuler » reste possible."},
   {sel:K('a-signer')+', '+K('mes-demandes-de-conge'),titre:"✍ À signer",texte:"Une absence posée par le bureau avec « À faire signer par le salarié » : la personne la signe ici, au doigt. Le bureau voit « signée par le salarié »."},
   {si:ABSE,sel:'#eq-app [data-v="rh|new|rhabs"]',titre:"＋ Absence",texte:"Maladie, accident, formation… déclarée par le bureau. Coche « À faire signer par le salarié » si sa signature est attendue."},

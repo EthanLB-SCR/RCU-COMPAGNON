@@ -81,8 +81,8 @@
   /* ═══ 03/12/2026 — MISE EN PAGE ALLÉGÉE (Ethan : « alléger le traceur quand l'écran n'est pas grand, l'espace de travail prend trop peu de place… moderne, ventilé »).
      Une seule barre d'outils : produit · outils · ↶ ↷ · Fond ▾ · ↗ ? ⋯ · Enregistrer. Les outils rares sont RANGÉS (menus « Fond » et « ⋯ »), rien n'est retiré :
      mêmes boutons, mêmes identifiants, mêmes actions. Panneau de droite et légende repliables, barre d'état sur une ligne, bandeau plus bas sur les petits écrans. */
-  :root{--lav:#EEEAF8;--lav2:#F5F3FB;--sh1:0 1px 2px rgba(23,16,48,.07);--sh2:0 10px 30px rgba(23,16,48,.14),0 2px 6px rgba(23,16,48,.08);--asideW:380px}
-  @media (max-width:1440px){:root{--asideW:360px}}
+  :root{--lav:#EEEAF8;--lav2:#F5F3FB;--sh1:0 1px 2px rgba(23,16,48,.07);--sh2:0 10px 30px rgba(23,16,48,.14),0 2px 6px rgba(23,16,48,.08);--asideW:336px} /* 03/12 (Ethan) : panneau de droite un peu moins large (380 → 336) */
+  @media (max-width:1440px){:root{--asideW:320px}}
   .app{grid-template-columns:minmax(0,1fr) var(--asideW);height:100vh;height:100dvh}
   .app.aside-off{grid-template-columns:minmax(0,1fr) 0}.app.aside-off aside{display:none}
   /* barre d'outils */

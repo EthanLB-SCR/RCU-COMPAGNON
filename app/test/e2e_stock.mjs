@@ -145,7 +145,7 @@ const c11=out.sel&&out.mousse&&+out.mousse[1]>0&&/^Mousse PU \(A\+B\) DN100/.tes
 // 12) mousse choisie AU MOUSSAGE (étape 4 du manchon), pas au manchon — on met de la mousse en stock dans Z1
 await page.evaluate(()=>{const s=window.TRACE.net.stock;s.lots.push({id:'PU1',liv:null,zone:'Z1',key:'pu',label:'Mousse PU (A+B)',kind:'pu',qty:24});
   const L=Object.values(window.TRACE.lines).find(l=>!l.parent);const j=L.cond.A.joints[1];const now=new Date().toISOString();
-  j.steps=j.steps||{};j.steps[2]={done:true,by:'t',at:now,photos:[]};j.steps[3]={done:true,by:'t',at:now,photos:[],type:'retracte',press:true};}); // étapes 1-3 faites : l'étape 4 (moussage) est la suivante
+  j.steps=j.steps||{};j.steps[2]={done:true,by:'t',at:now,photos:[]};j.steps[3]={done:true,by:'t',at:now,photos:[],type:'retracte',press:true};j.steps[4]={photos:['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==']};}); // étapes 1-3 faites : l'étape 4 (moussage) est la suivante — 03/12 : ses 2 photos (avant / après bouchons)
 await page.evaluate(()=>{const T=window.TRACE;const L=Object.values(T.lines).find(l=>!l.parent);T.openJoint(L.id,'A',1);});await page.waitForTimeout(400);
 out=await page.evaluate(()=>{const sh=document.querySelector('#sheet');const st4=[...sh.querySelectorAll('.dstep')][3];
   return {titre:/Moussage/.test(st4.textContent),pick:!!st4.querySelector('[data-stkneed="pu"]'),pasAuManchon:![...sh.querySelectorAll('.dstep')][2]||!sh.querySelectorAll('.dstep')[2].querySelector('[data-stkneed="pu"]')};});

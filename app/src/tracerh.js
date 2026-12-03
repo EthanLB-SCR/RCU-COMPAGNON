@@ -4,7 +4,7 @@
 // Droits : RH / direction / administrateur (rh.voir, rh.edit) voient et modifient tout ; chacun voit SON dossier (lecture). Serveur : sql/rh_1011.sql (à passer par Ethan).
 import {regAll,regGet,regSet,regDelete,regLoad,regMissing} from './reg.js';
 import {vehAll} from './flotte.js';
-import {HAB_TYPES,cTableHabs,habsDe,espaceNavMois,espaceNavRegler,espaceNavChoisir,espaceNavRegle,espaceNavRegleSet,espaceRhControle,espaceRhAFaire,espaceGdBareme} from './espace.js';
+import {HAB_TYPES,cTableHabs,habsDe,espaceNavMois,espaceNavRegler,espaceNavChoisir,espaceNavRegle,espaceNavRegleSet,espaceRhControle,espaceRhAFaire,espaceGdBareme,espaceCptSoldes} from './espace.js';
 import {isFerie,GD_CAS} from './rh.js'; /* 19/11 nuit : les fériés (règle de la semaine, contrôle global) */
 import {lisserSemaine,navWeeks,isoWeekNum} from './navette.js';
 import {sigPadHTML,sigPadInit} from './docs.js'; /* 24/11 : signature au doigt des demandes de congé (la même que les documents et l'accueil) */ /* 19/11 nuit : aperçu en direct d'une semaine réglée à la main (le même calcul que la navette) */
@@ -72,7 +72,7 @@ let CSS2=false;function css2(){if(CSS2||typeof document==='undefined')return;CSS
 .rh2 td.rh-dd.pt{color:var(--rh-ok);font-size:8px}.rh2 td.rh-dd.fer,.rh2 td.rh-dd.pont{background:repeating-linear-gradient(135deg,#f3f1ea 0 5px,#e6e3da 5px 10px);color:#5b574e}
 .rh2 td.rh-dd.trou{background:var(--rh-bl);color:#8f1d16;font-size:12px}.rh2 td.rh-dd.repos{color:var(--muted)}.rh2 td.rh-dd.hors{background:#faf9f6;cursor:default}
 .rh2 .a-cp{background:#dbe8fb;color:#173f7d}.rh2 .a-rtt{background:#d7f0ee;color:#0d5a55}.rh2 .a-mal{background:#ece2f8;color:#55308f}.rh2 .a-at{background:#ffe1cf;color:#8a3a08}
-.rh2 .a-ss{background:#ece7dc;color:#5c5136}.rh2 .a-inj{background:#f6c9c4;color:#7c1610}.rh2 .a-form{background:#dcf2dc;color:#1d5c1d}.rh2 .a-evt{background:#fbdcec;color:#8a1f58}.rh2 .a-autre,.rh2 .a-pont{background:#e4e7ec;color:#3b4a5c}.rh2 .a-rec{background:#fff1c9;color:#7a5200}
+.rh2 .a-ss{background:#ece7dc;color:#5c5136}.rh2 .a-inj{background:#f6c9c4;color:#7c1610}.rh2 .a-form{background:#dcf2dc;color:#1d5c1d}.rh2 .a-evt,.rh2 .a-pat,.rh2 .a-mat{background:#fbdcec;color:#8a1f58}.rh2 .a-autre,.rh2 .a-pont{background:#e4e7ec;color:#3b4a5c}.rh2 .a-rec{background:#fff1c9;color:#7a5200}
 .rh2 .rh-sig{display:block;max-width:220px;max-height:72px;border:1px solid var(--line);border-radius:8px;background:#fff;margin:4px 0}.rh2 .rh-chip{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700;background:var(--rh-vl);color:var(--rh-n)}.rh2 .rh-chip.ok{background:var(--rh-okl);color:var(--rh-ok)}.rh2 .rh-chip.w{background:var(--rh-wl);color:var(--rh-w)}.rh2 .rh-chip.b{background:var(--rh-bl);color:var(--rh-b)}
 .rh2 .rh-mt td{vertical-align:middle}.rh2 .rh-mt .sans{color:#A3221F;font-weight:700}
 .rh2 .rh-leg{display:flex;flex-wrap:wrap;gap:6px 12px;margin:8px 2px 0;font-size:11.5px;color:var(--ink2)}.rh2 .rh-leg span{display:inline-flex;align-items:center;gap:5px}
@@ -93,14 +93,16 @@ let CSS2=false;function css2(){if(CSS2||typeof document==='undefined')return;CSS
 @media(max-width:640px){.rh2 table.rh-cal th:first-child{width:120px}.rh2 .rh-head{padding:12px;border-radius:16px}.rh2 .rh-head h2.vt{font-size:17px}.rh2 table.rh-t th:first-child,.rh2 table.rh-t td:first-child{min-width:118px;max-width:140px}.rh2 .rh-av{display:none}.rh2 .rh-c{min-width:78px}}`;
   document.head.appendChild(st);}
 /* ── registres ── */
-export const ABS_TYPES=[['cp','Congés payés'],['rtt','RTT'],['rec','Récupération (compteur d\'heures)'],['mal','Maladie'],['at','Arrêt accident du travail'],['ss','Sans solde'],['inj','Absence injustifiée'],['form','Formation'],['evt','Événement familial'],['autre','Autre']];
+export const ABS_TYPES=[['cp','Congés payés'],['rtt','RTT'],['rec','Récupération (compteur d\'heures)'],['mal','Maladie'],['at','Arrêt accident du travail'],['ss','Sans solde'],['inj','Absence injustifiée'],['form','Formation'],['evt','Événement familial'],['pat','Congé paternité'],['mat','Congé maternité'],['autre','Autre']]; /* 03/12 (Ethan, L28) : paternité, maternité */
 export const PV_STATUTS=[['recue','Reçue'],['designee','Conducteur désigné'],['payee_sal','Payée par le salarié'],['payee_ent','Payée par l\'entreprise'],['payee','Payée'],['contestee','Contestée'],['classee','Classée']]; /* 24/11 (Ethan, L31 : « suivi de statut : reçue, désignée, payée par l'entreprise, par le gars… ») — « Payée » (sans précision) reste pour les lignes d'avant */
 export const FORM_STATUTS=[['prevu','Prévue'],['fait','Faite'],['annule','Annulée']];
 export const MUT_STATUTS=[['affilie','Affilié'],['dispense','Dispensé'],['attente','En attente de pièces'],['sortie','Sorti']];
 export const MUT_REGIMES=[['isole','Isolé'],['duo','Duo'],['famille','Famille']];
 export const MUT_MOTIFS=[['cdd','CDD / mission courte'],['conjoint','Couvert par le conjoint'],['autre','Autre couverture obligatoire'],['apprenti','Apprenti / temps très partiel'],['']];
-/** nombre de jours ouvrés entre deux dates (lun → ven), fériés non déduits — la RH ajuste la valeur si besoin */
-export function joursOuvres(d1,d2){if(!d1)return 0;const a=new Date(d1+'T12:00:00'),b=new Date((d2||d1)+'T12:00:00');if(isNaN(a)||isNaN(b)||b<a)return 0;let n=0;for(let t=new Date(a);t<=b;t.setDate(t.getDate()+1)){const w=t.getDay();if(w>=1&&w<=5)n++;}return n;}
+/** nombre de jours ouvrés entre deux dates incluses (lun → ven), fériés déduits (03/12, Ethan, L28 : « le calcul doit enlever les jours fériés ») — la RH ajuste la valeur si besoin */
+const isoL=t=>t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+export function feriesOuvres(d1,d2){if(!d1)return [];const a=new Date(d1+'T12:00:00'),b=new Date((d2||d1)+'T12:00:00');if(isNaN(a)||isNaN(b)||b<a)return [];const out=[];for(let t=new Date(a);t<=b&&out.length<40;t.setDate(t.getDate()+1)){const w=t.getDay();if(w>=1&&w<=5&&isFerie(isoL(t)))out.push(isoL(t));}return out;}
+export function joursOuvres(d1,d2){if(!d1)return 0;const a=new Date(d1+'T12:00:00'),b=new Date((d2||d1)+'T12:00:00');if(isNaN(a)||isNaN(b)||b<a)return 0;let n=0;for(let t=new Date(a);t<=b;t.setDate(t.getDate()+1)){const w=t.getDay();if(w>=1&&w<=5&&!isFerie(isoL(t)))n++;}return n;}
 /** échéance de désignation du conducteur d'une contravention : 45 jours après réception */
 export function pvEcheance(pv){if(!pv||!pv.recu)return null;const d=new Date(pv.recu+'T12:00:00');d.setDate(d.getDate()+45);return d.toISOString().slice(0,10);}
 const DEF={
@@ -115,7 +117,7 @@ const DEF={
 };
 const KINDS=Object.keys(DEF);
 let loaded=false;function hook(ctx){if(ctx&&ctx.api)A=ctx.api;css2();if(!loaded){loaded=true;regLoad(KINDS.concat(['accident','cpth','vehicule','rhdem'])).catch(()=>{}); /* 24/11 : + demandes de congé et signatures (rhdem) */}
-  try{if(typeof window!=='undefined'&&window.TRACE&&!window.TRACE.rh)window.TRACE.rh={rows:kind=>rows(kind),jours:joursOuvres,pvEch:pvEcheance,def:()=>DEF,controle:(ym,liss)=>espaceRhControle(ym,liss?{liss:true}:undefined),bareme:()=>espaceGdBareme(),regle:mon=>espaceNavRegle(mon),pop:v=>{if(v)POP=v;return POP;},provTest:(id,o)=>regSet('prov',id,Object.assign({status:'a_finaliser',demo:true},o),{local:true}) /* tests : une personne provisoire (intérimaire) sur l'appareil seulement */,testSet:(k,id,o)=>{if(!(typeof navigator!=='undefined'&&navigator.webdriver)||!/^rh[a-z]+$/.test(String(k)))return false;regSet(k,id,o,{local:true});return true;} /* 24/11 nuit (tutoriels) : robots de test seulement — une ligne RH fictive sur l'appareil */,dem:()=>regAll('rhdem'),pvSuivi:r=>pvSuiviTxt(r)};}catch(e){}}
+  try{if(typeof window!=='undefined'&&window.TRACE&&!window.TRACE.rh)window.TRACE.rh={rows:kind=>rows(kind),jours:joursOuvres,pvEch:pvEcheance,def:()=>DEF,controle:(ym,liss)=>espaceRhControle(ym,liss?{liss:true}:undefined),bareme:()=>espaceGdBareme(),regle:mon=>espaceNavRegle(mon),pop:v=>{if(v)POP=v;return POP;},provTest:(id,o)=>regSet('prov',id,Object.assign({status:'a_finaliser',demo:true},o),{local:true}) /* tests : une personne provisoire (intérimaire) sur l'appareil seulement */,testSet:(k,id,o)=>{if(!(typeof navigator!=='undefined'&&navigator.webdriver)||!/^(rh[a-z]+|cpth)$/.test(String(k)))return false;regSet(k,id,o,{local:true});return true;} /* 24/11 nuit (tutoriels) : robots de test seulement — une ligne RH fictive sur l'appareil */,dem:()=>regAll('rhdem'),pvSuivi:r=>pvSuiviTxt(r)};}catch(e){}}
 const rows=kind=>regAll(kind).filter(r=>r&&!r.deleted).sort(DEF[kind].sort);
 const persOf=(ctx,id)=>(ctx.people||[]).find(p=>p.id===id)||null;
 const activePeople=ctx=>(ctx.people||[]).filter(p=>p.active!==false&&!p.invite).sort((a,b)=>nomDe(a).localeCompare(nomDe(b),'fr'));
@@ -377,7 +379,7 @@ function navRegleModal(mon,me,ctx,scope){const api=ctx.api||A;if(!/^\d{4}-\d{2}-
    Vert = des heures · bleu = absence déclarée · hachuré = férié / pont · ROUGE « ? » = jour de semaine passé sans heures ni absence. ── */
 let CTLW=null;
 const J7=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];const J7L=['dim','lun','mar','mer','jeu','ven','sam'];
-const ABS_CODE={cp:'CP',rtt:'RTT',rec:'REC',mal:'MAL',at:'AT',ss:'SS',inj:'INJ',form:'FOR',evt:'EVT',pont:'PT',autre:'ABS'};
+const ABS_CODE={cp:'CP',rtt:'RTT',rec:'REC',mal:'MAL',at:'AT',ss:'SS',inj:'INJ',form:'FOR',evt:'EVT',pat:'PAT',mat:'MAT',pont:'PT',autre:'ABS'};
 const frJ=d=>String(d).slice(8,10)+'/'+String(d).slice(5,7);
 const jourTxt=d=>J7L[new Date(d+'T12:00:00').getDay()]+' '+frJ(d);
 const lundiDe=d=>{const t=new Date(d+'T12:00:00');return addDays(d,-((t.getDay()+6)%7));};
@@ -544,7 +546,7 @@ function navWeekModal(pid,mon,me,ctx,ymF){const api=ctx.api||A;const ym=ymF||NAV
    Registre « rhdem » : une DEMANDE (id = <clé>|d|<uid>, t:'dem') — le salarié la crée et la signe ; le responsable d'exploitation, la RH ou l'assistante RH (droit rh.abs)
    l'accorde en signant (l'absence est alors créée dans rhabs, avec les deux signatures) ou la refuse avec un motif. Une SIGNATURE d'absence déclarée par le bureau
    (id = <clé>|s|<absence>, t:'sig'). Tant que la demande n'est pas accordée, elle ne touche ni le planning ni la navette. Serveur : sql/retours_2411.sql. ── */
-const DEM_TYPES=[['cp','Congés payés'],['rtt','RTT'],['rec','Récupération (compteur d\'heures)'],['ss','Sans solde'],['evt','Événement familial'],['autre','Autre']];
+const DEM_TYPES=[['cp','Congés payés'],['rtt','RTT'],['rec','Récupération (compteur d\'heures)'],['ss','Sans solde'],['pat','Congé paternité'],['mat','Congé maternité'],['autre','Autre']]; /* 03/12 (Ethan, L28 : « événement familial ne veut rien dire : congé paternité ou maternité ») — « Événement familial » reste pour les absences posées par le bureau */
 const DEM_ST={demande:['⏳ En attente','w'],accorde:['✓ Accordée','ok'],refuse:['✗ Refusée','b'],annulee:['Annulée','']};
 const demAll=()=>regAll('rhdem');
 const demsDe=(me,ctx)=>{const k=keyOf(me,ctx);return demAll().filter(r=>r.t==='dem'&&(r.p===me.id||String(r.id||'').split('|')[0]===k)).sort((a,b)=>String(b.at||'').localeCompare(String(a.at||'')));};
@@ -563,19 +565,37 @@ function demConflit(pid,du,au,sauf){const a=rows('rhabs').find(x=>x.p===pid&&x.d
 function demModal(me,ctx){const api=ctx.api||A;const t0=todayIso();
   api.openModal(`<h3 style="margin-top:0">🏖 Demander un congé</h3><div class="eq-s" style="margin-bottom:4px">Ta demande part à ton responsable d'exploitation (ou à la RH). Rien n'est posé sur le planning tant qu'elle n'est pas accordée.</div>
     <label class="f">Type</label>${sel('dm-type',DEM_TYPES,'cp')}
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><div style="flex:1 1 140px"><label class="f">Du</label><input class="f" id="dm-du" type="date" value="${t0}" min="${addDays(t0,-60)}"></div><div style="flex:1 1 140px"><label class="f">Au (inclus)</label><input class="f" id="dm-au" type="date" value="${t0}"></div></div>
-    <label class="f">Jours ouvrés</label><input class="f" id="dm-j" type="number" step="0.5" min="0.5" max="60" inputmode="decimal">
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><div style="flex:1 1 140px"><label class="f">Du (inclus)</label><input class="f" id="dm-du" type="date" value="${t0}" min="${addDays(t0,-60)}"></div><div style="flex:1 1 140px"><label class="f">Au (inclus)</label><input class="f" id="dm-au" type="date" value="${t0}"></div></div>
+    <div class="eq-s" id="dm-sum" style="margin:6px 0 0"></div>
+    <label class="f">Jours ouvrés <span class="dim">(fériés déduits)</span></label><input class="f" id="dm-j" type="number" step="0.5" min="0.5" max="60" inputmode="decimal">
     <div id="dm-cptw"><label class="f">Dont sur mon compteur d'heures (jours)</label><input class="f" id="dm-cpt" type="number" step="0.5" min="0" value="0" inputmode="decimal"><div class="hint">Par exemple moitié compteur, moitié congés : sur 5 jours, mets 2,5.</div></div>
-    <label class="f">Message pour ton responsable <span class="dim">(facultatif)</span></label><input class="f" id="dm-note" maxlength="300" placeholder="ex. mariage de ma sœur">
+    <div class="okbox" id="dm-sold" style="margin-top:8px;font-size:12.5px;line-height:1.45"></div>
     <label class="f" style="margin-top:8px">Ta signature</label>${sigPadHTML('dm-pad','Signe au doigt dans le cadre : ta signature vaut demande de congé.')}<div class="eq-acts" style="margin:4px 0 0"><button class="btn sm" id="dm-clr" type="button">Effacer la signature</button></div>
     <div class="warnbox" id="dm-err" style="margin-top:8px" hidden></div>
     <div class="actions" style="margin-top:10px"><button class="btn primary block" id="dm-ok">Envoyer la demande</button><button class="btn block" data-close>Annuler</button></div>`);
   const g=k=>document.getElementById(k);const pad=sigPadInit('dm-pad');g('dm-clr').onclick=()=>pad.clear();let jTouch=false;
-  const rec=()=>{const du=g('dm-du').value,au0=g('dm-au').value;if(du&&(!au0||au0<du))g('dm-au').value=du;if(!jTouch)g('dm-j').value=joursOuvres(du,g('dm-au').value||du)||'';};
-  const typ=()=>{const r=g('dm-type').value==='rec';g('dm-cptw').hidden=r;};
-  g('dm-du').addEventListener('change',rec);g('dm-au').addEventListener('change',rec);g('dm-j').addEventListener('input',()=>{jTouch=true;});g('dm-type').addEventListener('change',typ);rec();typ();
+  /* 03/12 (Ethan, L28) : la fourchette écrite en clair (les deux jours inclus, fériés déduits) et les soldes en direct : compteur d'heures en heures et en jours de congé,
+     ce que la demande en prend, ce qu'il reste ; les autres compteurs suivis par la RH ; congés payés et RTT : sur la fiche de paie tant qu'ils ne sont pas suivis ici */
+  const S0=(()=>{try{return espaceCptSoldes(me.id);}catch(e){return null;}})();
+  const jl=d=>{try{return new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});}catch(e){return fDate(d);}};
+  const hT=h=>{const m=Math.round(Math.abs(+h||0)*60);return (h<0?'− ':'')+Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStart(2,'0'):'');};
+  const num=id=>{const v=+String((g(id)||{}).value||'0').replace(',','.');return isFinite(v)?v:0;};
+  const sum=()=>{const du=g('dm-du').value,au=g('dm-au').value||du;const el=g('dm-sum');if(!el)return;if(!du){el.textContent='';return;}const n=joursOuvres(du,au),fe=feriesOuvres(du,au);
+    el.innerHTML=`Du <b>${esc(jl(du))}</b> (inclus) au <b>${esc(jl(au))}</b> (inclus) : <b>${n} jour${n>1?'s':''} ouvré${n>1?'s':''}</b>${fe.length?' · férié déduit : '+fe.map(x=>esc(jl(x))).join(', '):''}`;};
+  const sold=()=>{const el=g('dm-sold');if(!el)return;const type=g('dm-type').value;const j=num('dm-j');const jc=type==='rec'?j:num('dm-cpt');const out=[];
+    const R=S0&&S0.list.find(x=>x.k==='recup'&&x.h!==null);const hj=S0&&S0.hj>0?S0.hj:7;
+    if(R){out.push(`⏱ <b>Ton compteur d'heures : ${hT(R.h)}</b> ≈ <b>${nj(Math.floor(R.h/hj*2)/2)} j</b> de congé <span class="dim">(1 jour = ${hT(hj)}, contrat ${String(S0.contrat).replace('.',',')} h)</span>`);
+      if(jc>0){const h=jc*hj,rest=R.h-h;out.push(rest>=-0.001?`→ ta demande en prend <b>${nj(jc)} j = ${hT(h)}</b> : il resterait <b>${hT(rest)}</b> ≈ <b>${nj(Math.floor(rest/hj*2)/2)} j</b>`:`<span style="color:#9b2c22">⚠ ta demande prend ${nj(jc)} j = ${hT(h)} : ${hT(h-R.h)} de plus que ton compteur. Vois-le avec ton responsable.</span>`);}}
+    else out.push(jc>0||type==='rec'?'<span style="color:#7a5200">⏱ Pas de compteur d\'heures suivi pour toi dans Tracé : vois avec la RH avant de poser des jours dessus.</span>':'⏱ Pas de compteur d\'heures suivi pour toi dans Tracé.');
+    (S0?S0.list.filter(x=>x.custom&&x.h!==null):[]).forEach(x=>out.push(`• ${esc(x.label)} : <b>${hT(x.h)}</b>${x.at?' <span class="dim">(au '+fDate(String(x.at).slice(0,10))+')</span>':''}`));
+    const suivi=re=>S0&&S0.list.some(x=>x.custom&&re.test(x.label));
+    if((type==='cp'&&!suivi(/cong|\bcp\b/i))||(type==='rtt'&&!suivi(/rtt/i)))out.push(`🏖 ${type==='cp'?'Congés payés':'RTT'} : ton solde est sur ta fiche de paie (pas encore suivi dans Tracé).`);
+    el.innerHTML=out.join('<br>');};
+  const rec=()=>{const du=g('dm-du').value,au0=g('dm-au').value;if(du&&(!au0||au0<du))g('dm-au').value=du;if(!jTouch)g('dm-j').value=joursOuvres(du,g('dm-au').value||du)||'';sum();sold();};
+  const typ=()=>{const r=g('dm-type').value==='rec';g('dm-cptw').hidden=r;sold();};
+  g('dm-du').addEventListener('change',rec);g('dm-au').addEventListener('change',rec);g('dm-j').addEventListener('input',()=>{jTouch=true;sold();});g('dm-cpt').addEventListener('input',sold);g('dm-type').addEventListener('change',typ);rec();typ();
   const err=t=>{const e=g('dm-err');e.hidden=!t;e.textContent=t||'';if(t)try{e.scrollIntoView({block:'nearest'});}catch(x){}};
-  g('dm-ok').onclick=()=>{const type=g('dm-type').value,du=g('dm-du').value,au=g('dm-au').value||du,j=+String(g('dm-j').value).replace(',','.'),c0=g('dm-cptw').hidden?j:+String(g('dm-cpt').value||'0').replace(',','.');const note=String(g('dm-note').value||'').trim().slice(0,300);
+  g('dm-ok').onclick=()=>{const type=g('dm-type').value,du=g('dm-du').value,au=g('dm-au').value||du,j=+String(g('dm-j').value).replace(',','.'),c0=g('dm-cptw').hidden?j:+String(g('dm-cpt').value||'0').replace(',','.');const note=''; /* 03/12 (Ethan : « pas de message pour le responsable ») — les anciennes demandes gardent le leur */
     if(!/^\d{4}-\d{2}-\d{2}$/.test(du)||!/^\d{4}-\d{2}-\d{2}$/.test(au)){err('Donne les dates du congé.');return;}
     if(au<du){err('La date de fin est avant la date de début.');return;}
     if(joursOuvres(du,au)>60){err('Plus de 60 jours ouvrés : vois directement avec la RH.');return;}
@@ -630,7 +650,7 @@ function vAbs(me,ctx){const voir=absVoir(me,ctx);const L=popRows(visible('rhabs'
   const tot=P.map(p=>{const m=L.filter(a=>a.p===p.id&&String(a.du||'').slice(0,4)===y);const byT={};m.forEach(a=>{byT[a.type]=(byT[a.type]||0)+(+a.jours||0);});return {p,byT,n:m.reduce((s,a)=>s+(+a.jours||0),0)};}).filter(x=>voir?x.n>0:true);
   const T=ABS_TYPES.filter(t=>tot.some(x=>x.byT[t[0]]));
   let dc='';try{dc=demCards(me,ctx);}catch(e){console.warn('rh : demandes',e);}
-  return `${warnSrv()}${dc}${addBtn('rhabs',me,ctx)}${cal}${card('Jours d\'absence en '+y,`<div class="eq-s" style="margin-bottom:6px">Le compte (jours ouvrés du lundi au vendredi, corrigeable à la saisie) sert au planning et à la navette ; les soldes de congés restent dans le logiciel de paie.</div>
+  return `${warnSrv()}${dc}${addBtn('rhabs',me,ctx)}${cal}${card('Jours d\'absence en '+y,`<div class="eq-s" style="margin-bottom:6px">Le compte (jours ouvrés du lundi au vendredi, fériés déduits, corrigeable à la saisie) sert au planning et à la navette ; les soldes de congés restent dans le logiciel de paie.</div>
     ${tot.length?`<div style="overflow:auto"><table class="rc ch-tab"><tr><th>Personne</th>${T.map(t=>`<th class="r">${esc(t[1])}</th>`).join('')}<th class="r">Total</th></tr>${tot.map(x=>`<tr><td>${esc(nomDe(x.p))}${tagInt(x.p)}</td>${T.map(t=>`<td class="r">${x.byT[t[0]]||''}</td>`).join('')}<td class="r"><b>${x.n}</b></td></tr>`).join('')}</table></div>`:'<div class="eq-s">Aucune absence enregistrée cette année.</div>'}`)}
     ${card('Absences enregistrées',list('rhabs',me,ctx,L,absExtra))}`;}
 const absExtra=r=>r.dem?'✍ demandée et signée par le salarié · accordée'+(r.sigResp&&r.sigResp.par?' par '+r.sigResp.par:''):r.aSigner?(absSig(r)?'✍ signée par le salarié':'⏳ à signer par le salarié'):''; /* 24/11 (L28) */

@@ -74,7 +74,7 @@ out=await page.evaluate(()=>{const t=document.querySelector('#stock').textConten
 console.log('5a) récap : mousse par DN + ligne générique à part:',JSON.stringify(out));
 const c5a=out.dn&&out.gen;
 await page.evaluate(({L,PNG})=>{const T=window.TRACE;const j=T.lines[L].cond.A.joints[1];const now=new Date().toISOString();
-  j.steps={1:{done:true,by:'t',at:now,photos:[PNG]},2:{done:true,by:'t',at:now,photos:[]},3:{done:true,by:'t',at:now,photos:[PNG],press:true,type:'retracte'}};j.status='manchonnee';
+  j.steps={1:{done:true,by:'t',at:now,photos:[PNG]},2:{done:true,by:'t',at:now,photos:[]},3:{done:true,by:'t',at:now,photos:[PNG],press:true,type:'retracte'},4:{photos:[PNG,PNG]}};j.status='manchonnee'; /* 03/12 : 2 photos à l'étape 4 */
   T.openJoint(L,'A',1);setTimeout(()=>document.querySelectorAll('#sheet details').forEach(d=>d.open=true),60);},{L,PNG});
 await page.waitForTimeout(500);
 out=await page.evaluate(()=>{const ds=[...document.querySelectorAll('#sheet .dstep')][3];

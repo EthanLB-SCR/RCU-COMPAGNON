@@ -27,6 +27,7 @@
 @font-face{font-family:'Barlow Semi Condensed';font-style:normal;font-weight:600;font-display:swap;src:url(./assets/fonts/barlow-sc-600.woff2) format('woff2')}
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:#e3e2dc;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);font-size:15px;line-height:1.35}
+  html{touch-action:manipulation} /* 03/12 (Ethan, iPhone : « quand je clique deux fois ça zoome encore ») : plus de zoom au double toucher ; le zoom à deux doigts reste. Plan, 3D, cartes gardent leur touch-action propre. */
   button,input,select,textarea{font:inherit;color:inherit} button{cursor:pointer}
   .app{position:relative;margin:0 auto;max-width:430px;height:100dvh;display:flex;flex-direction:column;background:var(--page);overflow:hidden;box-shadow:0 0 0 1px var(--line),0 12px 40px rgba(0,0,0,.12)}
   .app.wide{max-width:none;width:100%} /* 09/10 (Ethan) : l'affichage large prend vraiment tout l'écran */
@@ -914,7 +915,7 @@ table.pg th.pg-who .pg-n{display:block;font-weight:700;white-space:nowrap;overfl
 table.pg th.pg-auj{color:#1f55a8}
 .pg-cell{width:100%;min-height:44px;border:1.5px dashed #cfd3db;border-radius:10px;background:transparent;display:flex;flex-direction:column;gap:2px;align-items:stretch;justify-content:center;padding:3px;cursor:pointer;font:inherit}
 .pg-cell.ok{border-style:solid;border-color:transparent}.pg-cell.fer{background:repeating-linear-gradient(135deg,#f6f4ee 0 6px,#ece9e0 6px 12px)}.pg-cell:focus-visible{outline:2px solid #1f55a8;outline-offset:1px}
-.pg-v{color:#9aa1ad;font-size:12px}.pg-s{display:block;border-radius:7px;padding:3px 4px;font-weight:700;font-size:11.5px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pg-s b{font-weight:800;opacity:.75}
+.pg-v{color:#9aa1ad;font-size:12px}.pg-cell.pg-abs{background:#eaf1fc;border-color:#c7d8f3}.pg-cell.pg-abs .pg-v{color:#173f7d;font-weight:600}.pg-s{display:block;border-radius:7px;padding:3px 4px;font-weight:700;font-size:11.5px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pg-s b{font-weight:800;opacity:.75}
 .pg-c0{background:#dbe8fb;color:#173f7d}.pg-c1{background:#d7f0ee;color:#0d5a55}.pg-c2{background:#ffe1cf;color:#8a3a08}.pg-c3{background:#ece2f8;color:#55308f}.pg-c4{background:#fbdcec;color:#8a1f58}.pg-c5{background:#dcf2dc;color:#1d5c1d}.pg-c6{background:#fff1c9;color:#7a5200}.pg-c7{background:#e4e7ec;color:#3b4a5c}
 .pg-leg{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--ink2,#555)}.pg-li{display:inline-flex;align-items:center;gap:6px}.pg-leg .pg-s{display:inline-block}
 .pg-choix .btn.block{margin-top:6px;text-align:left}

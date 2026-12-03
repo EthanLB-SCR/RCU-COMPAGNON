@@ -16,7 +16,7 @@ export function rgpdHTML(ctx){
   ${sec('📋','Ce que Tracé garde sur toi',ul([
     'Ton compte : nom, prénom, e-mail, poste, type de contrat (salarié, intérimaire), ton avatar.',
     'Tes pointages : début et fin de journée, pauses, trajets entre chantiers, chantier du jour.',
-    '📍 Ta <b>position, seulement au moment où tu pointes</b> (début et fin de journée, départ et arrivée d\'un trajet), <b>arrondie à 100 m environ</b>. Jamais de suivi en continu. Si tu refuses la localisation, le pointage marche quand même.',
+    '📍 Ta <b>position, seulement au moment où tu pointes</b> (début et fin de journée, départ et arrivée d\'un trajet), <b>arrondie à 100 m environ</b>. Jamais de suivi en continu. Elle sert à confirmer le chantier et les trajets de ta journée.' /* 03/12 (Ethan) : ne pas inciter à refuser la localisation */,
     'Ton travail : soudures et étapes que tu déclares (avec leurs photos), problèmes signalés, signatures (quart d\'heure sécurité, documents).',
     'Ton dossier RH, saisi par la RH : contrat, habilitations, formations, absences et congés, compteurs d\'heures, navettes et grands déplacements, contraventions (pour désigner le conducteur), mutuelle.',
     'Les véhicules qui te sont confiés : états des lieux, kilométrages.',

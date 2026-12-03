@@ -28,6 +28,8 @@ SCR-PRIVE/
 !/docs/index.html
 !/docs/traceur.html
 !/docs/.nojekyll
+# 03/12/2026 : version.json (posé par le build à côté de index.html) — l'appli le lit pour proposer « Nouvelle version — Mettre à jour »
+!/docs/version.json
 
 # 14/10/2026 (nuit) : export PDF du mémoire — moteur (pdfmake, licence MIT) et police (Carlito, licence OFL) servis À CÔTÉ de l'appli, publiés aussi dans docs/
 !/docs/vendor/

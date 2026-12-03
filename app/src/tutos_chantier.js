@@ -49,7 +49,7 @@ export default {
  ],
  /* ── VUE D'ENSEMBLE d'un chantier ouvert : bandeau, 2e ligne, familles, puis une étape par onglet ── */
  chantier:[
-  {sel:'#shName, #canvas',titre:"Bienvenue dans Tracé Chantier",texte:"Le chantier ouvert. Ici, toute l'équipe, du terrain au bureau, trouve le plan, la vie du chantier (sécurité, conversation, dossier) et la technique."}, /* 01/11 soir (lot 0111n) : le plan d'ensemble n'a plus le bandeau nom + % (le nom est sur la 2e ligne) → l'étape montre le plan */
+  {sel:'#shName, #siteSel, #canvas',titre:"Bienvenue dans Tracé Chantier",texte:"Le chantier ouvert. Ici, toute l'équipe, du terrain au bureau, trouve le plan, la vie du chantier (sécurité, conversation, dossier) et la technique."}, /* 01/11 soir (lot 0111n) : le plan d'ensemble n'a plus le bandeau nom + % (le nom est sur la 2e ligne) → l'étape montre le plan — 03/12/2026 : bandeau épuré partout → le nom du chantier en haut (#siteSel), le plan sinon */
   {sel:'#tbSiteMod',titre:"Le bandeau : Tracé Chantier ▾",texte:"Le module où tu es. Touche-le pour passer à un autre module, revoir le tutoriel de l'écran ou ouvrir 📚 Tous les tutoriels."},
   {sel:'#siteSel',titre:"2e ligne : le chantier ouvert",texte:"Touche son nom pour changer de chantier, ⌂ pour revenir à tes chantiers. À droite : ? relance le tutoriel de l'onglet, 🔍 cherche une soudure, ☰ ouvre le menu."},
   {sel:'#facets',titre:"Plan · Vie du chantier · Technique",texte:"Les onglets sont rangés en trois familles. Touche une famille : ses onglets s'affichent dans la barre du bas (glisse-la s'il y en a d'autres)."},

@@ -31,7 +31,7 @@ export const TUTOS={
   {sel:'.siteHead .seg, .siteHead [data-facet], #facets',titre:'Plan · Vie du chantier · Technique',texte:'Le plan ; la vie du chantier (sécurité, conversation, dossier) ; la technique (DH, hydro, stock…).'},
   {sel:'#planFab',titre:'＋ Poser',texte:'Une photo, une note, un point sur le plan : touche ＋.'},
   {sel:'.pxw-b, [data-pxlist]',titre:'📄 Mes plans',texte:'Les plans d\'exé, ceux de ta zone en premier. Depuis la fiche d\'une soudure, la bonne planche s\'ouvre directement.',si:a=>!a||!a.feat||a.feat('plansexe')}, /* 31/10 (lot DX) */
-  {sel:'#shDoss',titre:'Le Dossier du chantier',texte:'Les pièces obligatoires (DICT, PPSPS, plans d\'exé…) : ce qui manque est en rouge. Touche pour ouvrir le Dossier et le Drive du chantier.',si:a=>!a||!a.can||a.can('dossier.edit')}, /* 31/10 (lot DX) */
+  {sel:'#shDoss, #tabbar [data-tab="admin"], #facets [data-facet="vie"]',titre:'Le Dossier du chantier',texte:'Vie du chantier → Dossier : les pièces obligatoires (DICT, PPSPS, plans d\'exé…) ; ce qui manque est en rouge. Le Dossier ouvre aussi le Drive du chantier.',si:a=>!a||!a.can||a.can('dossier.edit')}, /* 31/10 (lot DX) — 03/12/2026 : le bandeau épuré ne montre plus « 🗂 n/8 pièces » → l'onglet Dossier (ou la famille Vie du chantier) */
   {titre:'Les modifs',texte:'Par défaut, tout est compris dans le marché. Pour ressortir un changement de DN, des ml, des soudures ou des pièces (TS) : onglet Modifications → « ＋ Déclarer une modif », puis pointe-la sur le plan.',si:a=>!a||((!a.feat||a.feat('modifs'))&&(!a.can||a.can('ts.qualify')))}, /* 31/10 (lot MD) */
   {sel:'#btnSearch',titre:'Chercher',texte:'Retrouve une soudure par son numéro.'},
   {sel:'#btnMenu',titre:'Le menu ☰',texte:'Export, recompter, réglages du chantier.'}
