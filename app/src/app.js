@@ -127,6 +127,12 @@ try{const st=document.createElement('style');st.id='css-oeil-2110';st.textConten
 .zoomctl button[data-z=eye]{position:relative}
 .zoomctl button[data-z=eye].custom::after{content:'';position:absolute;top:2px;right:2px;width:9px;height:9px;border-radius:50%;background:#e2843a;border:1.5px solid #fff}
 @media (max-width:480px){.disp.dv2{width:auto}}`;document.head.appendChild(st);}catch(e){}
+/* 03/12/2026 (Ethan, capture du plan : « c'est encombré ici entre vouloir fermer le menu œil, la bulle du Claude ») : le panneau 👁 (et 📅) était posé SUR la colonne
+   ◎ 👁 📅 + − ⌂ (prévu pour 4 boutons, il y en a 6) → 👁 caché dessous, et son ✕ partait en faisant défiler. Maintenant : panneau à gauche de la colonne (👁 toujours
+   visible pour le refermer), en-tête avec ✕ collé en haut du panneau, Échap le ferme ; la bulle 💬 s'efface tant qu'il est ouvert (assistant.js). */
+try{const st=document.createElement('style');st.id='css-oeil-0312';st.textContent=`.disp{right:52px}.disp.dv2{max-width:calc(100% - 60px)}.disp.act{max-width:min(340px,calc(100% - 60px))}
+.disp .dhead{position:sticky;top:-8px;z-index:3;background:rgba(252,252,251,.98);margin:-8px -10px 4px;padding:8px 10px 6px;border-bottom:1px solid var(--line)}
+@media (max-width:480px){.disp{right:52px}}`;document.head.appendChild(st);}catch(e){}
 const filsHint=kpm=>{const on=state.show.fils!==false;const k2=Math.round(+kpm||0);return `Fils : ${on?'affichés à partir de '+WIRE_KPM+' px/m':'<strong>masqués</strong> (touche « Fils E / N » ci-dessus)'} · actuellement <strong>${k2} px/m</strong>${on?(k2>=WIRE_KPM?' → dessinés':' → zoome encore'):''}`;}; /* strong, pas b : dans 👁 les <b> sont les titres (capitales) */
 const SHOW_V=3; /* 01/11 soir : fond de plan éteint par défaut — repris une fois chez tout le monde */
 /* 01/11 soir (Ethan : « la légende prend trop de place ») : légende du plan PLIÉE par défaut (« ℹ Légende » la déplie ; le choix reste sur l'appareil) */
@@ -207,7 +213,7 @@ function renderAct(){const d=$('#actPanel');if(!d||!d.classList.contains('show')
   const people=actPeople();const S=actOn()?actStats():null;
   const kindTxt=(bk)=>Object.entries(ACT_KINDS).filter(([k])=>bk[k]).map(([k,[lab,col]])=>`<span class="k"><i style="background:${col}"></i>${bk[k]} ${esc(lab.toLowerCase())}</span>`).join('');
   const dnTable=(o,lab)=>{const es=Object.entries(o);if(!es.length)return '';es.sort((x,y)=>(parseInt(x[0].replace(/\D/g,''))||0)-(parseInt(y[0].replace(/\D/g,''))||0));return `<table><tr><td class="dim" colspan="2">${lab} par DN</td></tr>${es.map(([k,n])=>`<tr><td>${esc(k)}</td><td class="n">${n}</td></tr>`).join('')}</table>`;};
-  d.innerHTML=`<b>📅 Activité sur une période</b>
+  d.innerHTML=`<div class="dhead"><b>📅 Activité sur une période</b><button class="dx" data-aclose="1" aria-label="Fermer" title="Fermer (la période choisie reste active)">✕</button></div>
    <div class="pre">${pre.map(([k,l,f,t])=>`<button class="btn sm ${a.from===f&&a.to===t?'on':''}" data-actpre="${k}" data-f="${f}" data-t="${t}">${l}</button>`).join('')}</div>
    <div class="dates"><label>du <input type="date" id="actFrom" value="${esc(a.from)}"></label><label>au <input type="date" id="actTo" value="${esc(a.to)}"></label></div>
    <select id="actWho"><option value="">Toutes les personnes</option>${people.map(n=>`<option value="${esc(n)}" ${a.who===n?'selected':''}>${esc(n)}</option>`).join('')}</select>
@@ -218,7 +224,7 @@ function renderAct(){const d=$('#actPanel');if(!d||!d.classList.contains('show')
   d.querySelectorAll('[data-actpre]').forEach(b=>b.onclick=()=>setAct({...(state.act||{}),from:b.dataset.f,to:b.dataset.t}));
   const fi=$('#actFrom'),ti=$('#actTo'),wh=$('#actWho');if(fi)fi.onchange=()=>setAct({...(state.act||{}),from:fi.value,to:(ti&&ti.value)||fi.value});if(ti)ti.onchange=()=>setAct({...(state.act||{}),from:(fi&&fi.value)||ti.value,to:ti.value});if(wh)wh.onchange=()=>setAct({...(state.act||{}),who:wh.value});
   d.querySelectorAll('[data-actwho]').forEach(b=>b.onclick=()=>setAct({...(state.act||{}),who:b.dataset.actwho}));
-  const cl=d.querySelector('[data-actclear]');if(cl)cl.onclick=()=>setAct(null);}
+  const cl=d.querySelector('[data-actclear]');if(cl)cl.onclick=()=>setAct(null);const ax=d.querySelector('[data-aclose]');if(ax)ax.onclick=()=>toggleAct(false);} /* 03/12/2026 : ✕ du panneau 📅 */
 function toggleAct(force){const d=$('#actPanel');if(!d)return;const on=force===undefined?!d.classList.contains('show'):force;d.classList.toggle('show',on);const b=$('.zoomctl [data-z=act]');if(b)b.classList.toggle('on',on||actOn());if(on){toggleDisp(false);renderAct();}}
 const actingAs=()=>!!(state.profile&&state.actAs&&String(state.userId).startsWith('acc:'));
 sync.via=()=>actingAs()?state.profile.name:''; /* journal serveur des soudures : qui a réellement écrit quand un administrateur agit comme quelqu'un */
@@ -1985,7 +1991,7 @@ $('.zoomctl').addEventListener('click',e=>{const z=e.target.dataset.z;if(!z)retu
 window.addEventListener('resize',()=>{fitView();renderPlan();});
 $('#tfCancel').addEventListener('click',endTransfer);
 $('#tfGo').addEventListener('click',()=>{const v=String($('#tfNum').value).replace(/\D/g,'');if(!v)return;let f=findWeld('S-'+v.padStart(4,'0'))||findWeld('S-'+v.padStart(3,'0'));if(!f){toast('Soudure introuvable : '+v);return;}const l=f.l,c=f.c,i=l.cond[c].joints.indexOf(f.j);doTransferTo(l.id,c,i);});
-window.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.arChaufPose){arChaufEnd();renderPlan();}if(e.key==='Escape'&&state.transfer)endTransfer();if(e.key==='Escape'&&state.calage)endCalage();if(e.key==='Escape'&&state.hydroPose)endHydroPose();if(e.key==='Escape'&&(state.stockPose||state.stockSel))endStockPose();});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.arChaufPose){arChaufEnd();renderPlan();}if(e.key==='Escape'&&state.transfer)endTransfer();if(e.key==='Escape'&&state.calage)endCalage();if(e.key==='Escape'&&state.hydroPose)endHydroPose();if(e.key==='Escape'&&(state.stockPose||state.stockSel))endStockPose();if(e.key==='Escape'){const dd=$('#disp');if(dd&&dd.classList.contains('show'))toggleDisp(false);const ap=$('#actPanel');if(ap&&ap.classList.contains('show'))toggleAct(false);} /* 03/12/2026 : Échap ferme 👁 / 📅 */});
 $('#hyDone').addEventListener('click',endHydroPose);
 $('#stkDone').addEventListener('click',endStockPose);
 {const b1=$('#fzOk'),b2=$('#fzUndo'),b3=$('#fzCancel'),b4=$('#fzDel');if(b1)b1.addEventListener('click',()=>fzClose());if(b2)b2.addEventListener('click',()=>fzUndo());if(b3)b3.addEventListener('click',()=>fzEndPose(state.fzPose&&(state.fzPose.edit||state.fzPose.addTo)?'zone':undefined));if(b4)b4.addEventListener('click',()=>fzDel());}

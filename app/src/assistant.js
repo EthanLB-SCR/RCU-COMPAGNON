@@ -24,7 +24,7 @@ const saveConv = () => LS.set('conv', conv().slice(-30));
 function css() { if (document.getElementById('ia-css')) return; const s = document.createElement('style'); s.id = 'ia-css'; s.textContent = `
 #ia-root{position:fixed;right:0;top:58%;z-index:880;font-family:inherit}
 #ia-root[hidden]{display:none}
-body:has(#modal.show) #ia-root,body:has(#sheet.show) #ia-root,body:has(#menu.show) #ia-root,body:has(#tuto) #ia-root{display:none} /* une fenêtre, la fiche d'une soudure ou le menu ouverts : la bulle s'efface (elle ne couvre jamais un bouton) */
+body:has(#modal.show) #ia-root,body:has(#sheet.show) #ia-root,body:has(#menu.show) #ia-root,body:has(#tuto) #ia-root,body:has(#disp.show) #ia-root,body:has(#actPanel.show) #ia-root{display:none} /* une fenêtre, la fiche d'une soudure ou le menu ouverts : la bulle s'efface (elle ne couvre jamais un bouton) */
 .ia-btn{display:flex;align-items:center;justify-content:center;gap:2px;width:40px;height:52px;border:0;border-radius:14px 0 0 14px;background:#2B1B5A;color:#fff;font-size:19px;box-shadow:0 6px 18px rgba(43,27,90,.28);cursor:pointer;padding:0 0 0 4px;position:relative;transition:width .15s}
 .ia-btn:focus-visible{outline:3px solid #A898E8;outline-offset:2px}
 #ia-root.range .ia-btn{width:14px;padding:0;font-size:0;border-radius:10px 0 0 10px;opacity:.75}
@@ -64,9 +64,13 @@ function mount() { if (ROOT || typeof document === 'undefined' || !document.body
   document.body.appendChild(ROOT); const P = document.createElement('div'); P.id = 'ia-panel'; P.className = 'ia-panel'; P.hidden = true; P.setAttribute('role', 'dialog'); P.setAttribute('aria-label', 'Assistant Tracé'); document.body.appendChild(P);
   ROOT.querySelector('#ia-btn').addEventListener('click', () => { if (ROOT.classList.contains('range')) { ROOT.classList.remove('range'); LS.set('range', false); } ouvrir(!OPEN); });
   P.addEventListener('click', onClick); P.addEventListener('keydown', e => { if (e.key === 'Escape') ouvrir(false); if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'ia-in') envoyer(); });
-  P.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.iaf) { const [k, f] = t.dataset.iaf.split('|'); FORM[k] = FORM[k] || {}; FORM[k][f] = t.value; } }); }
+  P.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.iaf) { const [k, f] = t.dataset.iaf.split('|'); FORM[k] = FORM[k] || {}; FORM[k][f] = t.value; } });
+  try { window.addEventListener('resize', placer); setInterval(placer, 800); } catch (e) { } }
+/* 03/12/2026 (Ethan, capture du plan : « c'est encombré … la bulle du Claude ») : sur le plan, la bulle se range AU-DESSUS de la colonne ◎ 👁 📅 + − ⌂ (elle couvrait
+   ◎ et 👁) ; ailleurs, sa place d'avant (58 % de la hauteur, 40 % au téléphone). Elle s'efface tant que 👁 ou 📅 est ouvert (règle CSS plus haut). */
+function placer() { if (!ROOT || ROOT.hidden) return; let top = ''; try { const z = document.querySelector('.zoomctl'); if (z && z.offsetParent !== null) { const r = z.getBoundingClientRect(); if (r.height > 0 && r.right > window.innerWidth - 90) { const h = ROOT.offsetHeight || 52; const t = Math.round(r.top - h - 12); if (t >= 64) top = t + 'px'; } } } catch (e) { } if (ROOT.style.top !== top) ROOT.style.top = top; }
 /** à chaque rendu de l'appli : visible partout sauf à la connexion ; pastille « reçus » pour l'administrateur */
-export function iaRefresh() { if (!A) return; mount(); if (!ROOT) return; const scr = A.state && A.state.screen; const vis = !!scr && scr !== 'login'; ROOT.hidden = !vis; if (!vis && OPEN) ouvrir(false); badge(); }
+export function iaRefresh() { if (!A) return; mount(); if (!ROOT) return; const scr = A.state && A.state.screen; const vis = !!scr && scr !== 'login'; ROOT.hidden = !vis; if (!vis && OPEN) ouvrir(false); badge(); placer(); }
 function badge() { if (!ROOT) return; const b = ROOT.querySelector('.ia-badge'); if (!b) return; const n = isAdm() ? regAll('retour').filter(r => (r.statut || 'nouveau') === 'nouveau').length : 0; b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n || ''); }
 function ouvrir(on) { OPEN = !!on; const P = document.getElementById('ia-panel'); if (!P) return; P.hidden = !OPEN; ROOT.querySelector('#ia-btn').setAttribute('aria-expanded', OPEN ? 'true' : 'false');
   if (OPEN) { if (isAdm() || TAB === 'bug' || TAB === 'idee') regLoad(['retour']).then(() => { badge(); if (OPEN && TAB !== 'chat') draw(); }).catch(() => { }); draw(); setTimeout(() => { const i = document.getElementById(TAB === 'chat' ? 'ia-in' : 'ia-texte'); if (i && window.innerWidth > 640) i.focus(); }, 30); } }

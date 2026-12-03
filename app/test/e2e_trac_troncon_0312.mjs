@@ -2,7 +2,7 @@
 // supprimer un bout en milieu de ligne sans que ça supprime l'amont et l'aval ; il suffit de redessiner entre deux points et de les connecter : ça recrée une
 // seule ligne »). Réseau FICTIF, aucun réseau extérieur.
 //  t1  mode Tracer, clic sur le dernier sommet d'une ligne FINIE : on la prolonge (pas mise en pause), Entrée → + 1 sommet, bout inchangé ; Échap → inchangée
-//  t2  ✂ Retirer un tronçon (fiche, 2 clics) : refusé si une antenne part du tronçon ; sinon confirmation (vanne du tronçon), l'amont s'arrête (⏸), la suite
+//  t2  ✂ Retirer un tronçon (fiche, 2 clics) : refusé si une antenne part du tronçon ; sinon confirmation (vanne du tronçon), l'amont s'arrête (fin libre, à lui), la suite
 //      (◉ départ libre) garde DN après réduction, pièces à la même place, antenne raccrochée, bout de ligne ; Ctrl+Z → ligne entière
 //  t3  recoller : Tracer, clic sur le bout ⏸, un détour, clic sur le départ ◉ → UNE ligne (nom et identifiant de l'amont), pièces et antenne à la même place,
 //      bout de ligne revenu ; Ctrl+Z → deux lignes
@@ -55,25 +55,27 @@ o={};const avant=await ou();await sel('L1');await page.click('#panel [data-act="
 await clickW(80,0);await clickW(110,0);await wait(200);o.refus=await hint();o.encore=(await lignes()).length; /* L3 part de PK 85 : refusé */
 await page.evaluate(()=>{const S=window.MAQ.state;S.lines=S.lines.filter(l=>l.id!=='L3');window.MAQ.rebuild();});
 await sel('L1');await page.click('#panel [data-act="gapLine"]');dlg.length=0;await clickW(70,0);await clickW(110,0);await wait(300);o.dlg=dlg.slice();
-o.L=await lignes();o.ou=await ou();o.mode2=(await mode()).mode;o.libre=await page.evaluate(()=>!!document.querySelector('#net .libre'));
+o.L=await lignes();o.ou=await ou();o.mode2=(await mode()).mode;o.libre=await page.evaluate(()=>document.querySelectorAll('#net circle.libre').length);
+/* 03/12 soir (Ethan) : chaque morceau a SES extrémités — l'amont : fin libre (pas « en pause ») ; la suite : départ libre */
+await sel('L1');o.finA=await page.evaluate(()=>(document.getElementById('lineEnd')||{}).value||'');await sel((o.L.find(l=>/suite/.test(l.name))||{}).id);o.debB=await page.evaluate(()=>(document.getElementById('lineStart')||{}).value||'');o.finB=await page.evaluate(()=>(document.getElementById('lineEnd')||{}).value||'');
 const diff=(a,b)=>Object.keys(a).filter(k=>b[k]).every(k=>Math.hypot(a[k][0]-b[k][0],a[k][1]-b[k][1])<0.02);
 console.log('t2 retirer un tronçon :',J(o));
 const L1=o.L.find(l=>l.id==='L1'),S1=o.L.find(l=>l.id!=='L1'&&l.id!=='L2');
-C.t2=o.mode==='gap'&&/antenne « Antenne tronçon »/.test(o.refus)&&o.encore===3&&o.dlg.length===1&&/vanne PK 80/.test(o.dlg[0])&&L1&&S1&&Math.abs(L1.L-70)<0.02&&L1.pause&&/r1@60.00/.test(L1.sp)&&/v1@30.00/.test(L1.sp)&&!/v2/.test(L1.sp)
-  &&S1.name==='Feeder fictif (suite)'&&S1.st==='libre'&&S1.dn===100&&Math.abs(S1.L-100)<0.02&&/v3@50.00/.test(S1.sp)&&!/v2/.test(S1.sp)&&o.L.find(l=>l.id==='L2').par===S1.id+'@40.00'&&diff(avant,o.ou)&&o.mode2==='select'&&o.libre;
+C.t2=o.mode==='gap'&&/antenne « Antenne tronçon »/.test(o.refus)&&o.encore===3&&o.dlg.length===1&&/vanne PK 80/.test(o.dlg[0])&&L1&&S1&&Math.abs(L1.L-70)<0.02&&!L1.pause&&L1.et==='libre'&&o.finA==='libre'&&o.debB==='libre'&&o.finB==='kit'&&o.libre===2&&/r1@60.00/.test(L1.sp)&&/v1@30.00/.test(L1.sp)&&!/v2/.test(L1.sp)
+  &&S1.name==='Feeder fictif (suite)'&&S1.st==='libre'&&S1.dn===100&&Math.abs(S1.L-100)<0.02&&/v3@50.00/.test(S1.sp)&&!/v2/.test(S1.sp)&&o.L.find(l=>l.id==='L2').par===S1.id+'@40.00'&&diff(avant,o.ou)&&o.mode2==='select';
 /* Ctrl+Z : ligne entière */
 await page.keyboard.press('Control+z');await wait(250);o={u:await lignes()};await page.keyboard.press('Control+y');await wait(250);o.r=await lignes();
 console.log('t2 annuler / rétablir :',J(o));
-C.t2u=o.u.length===2&&o.u[0].n===3&&Math.abs(o.u[0].L-210)<0.02&&!o.u[0].pause&&o.r.length===3&&o.r[0].pause;
+C.t2u=o.u.length===2&&o.u[0].n===3&&Math.abs(o.u[0].L-210)<0.02&&!o.u[0].pause&&o.u[0].et===''&&o.r.length===3&&o.r[0].et==='libre';
 /* t3 — recoller : bout ⏸ → détour → départ ◉ */
 o={};const sid=(await lignes()).find(l=>/suite/.test(l.name)).id;const ref3=await ou();
 await page.keyboard.press('t');await clickW(70,0);o.m=await mode();await clickW(80,-15);await clickW(105,-15);await clickW(110,0);await wait(300);
 o.L=await lignes();o.ou=await ou();o.m2=await mode();o.P=await ptsOf('L1');
 console.log('t3 recoller :',J(o));
 const R=o.L.find(l=>l.id==='L1');
-C.t3=o.m.tr&&o.m.tr.resume==='L1'&&o.L.length===2&&R&&!R.pause&&recollee(o.P)&&R.L>210.5&&!o.L.some(l=>l.id===sid)&&o.L.find(l=>l.id==='L2').par.startsWith('L1@')&&diff(ref3,o.ou)&&/v3/.test(R.sp)&&!o.m2.tr;
+C.t3=o.m.tr&&o.m.tr.resume==='L1'&&o.L.length===2&&R&&!R.pause&&R.et===''&&recollee(o.P)&&R.L>210.5&&!o.L.some(l=>l.id===sid)&&o.L.find(l=>l.id==='L2').par.startsWith('L1@')&&diff(ref3,o.ou)&&/v3/.test(R.sp)&&!o.m2.tr;
 await page.keyboard.press('Control+z');await wait(250);o={u:await lignes()};console.log('t3 annuler :',J(o));
-C.t3u=o.u.length===3&&o.u.some(l=>l.id===sid&&l.st==='libre')&&o.u.find(l=>l.id==='L1').pause;
+C.t3u=o.u.length===3&&o.u.some(l=>l.id===sid&&l.st==='libre')&&o.u.find(l=>l.id==='L1').et==='libre';
 /* t4 — recoller dans l'autre sens : départ ◉ → détour → bout ⏸ */
 o={};const ref4=await ou();await page.keyboard.press('Escape');await page.keyboard.press('t');await clickW(110,0);o.m=await mode();await clickW(100,12);await clickW(80,12);await clickW(70,0);await wait(300);
 o.L=await lignes();o.ou=await ou();o.P=await ptsOf('L1');
