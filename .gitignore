@@ -30,6 +30,8 @@ SCR-PRIVE/
 !/docs/.nojekyll
 # 03/12/2026 : version.json (posé par le build à côté de index.html) — l'appli le lit pour proposer « Nouvelle version — Mettre à jour »
 !/docs/version.json
+# 03/12/2026 : sw.js (service worker) — l'appli gardée sur l'appareil : ouverture sans réseau, et sans attendre un réseau lent
+!/docs/sw.js
 
 # 14/10/2026 (nuit) : export PDF du mémoire — moteur (pdfmake, licence MIT) et police (Carlito, licence OFL) servis À CÔTÉ de l'appli, publiés aussi dans docs/
 !/docs/vendor/

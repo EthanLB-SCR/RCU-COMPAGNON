@@ -100,7 +100,7 @@ function lineElements(r,l,x,o){const out=[];const lid=r.id,name=r.name||lid;cons
       let soud=0;if(!inT){if(M.hasWk){g.src.forEach(p=>{soud+=cnt(M.welds.filter(w=>w.c===(p.c||'A')),mm-half,mm+half);const P=onR(mm);if(P.d<=TOL)soud-=cnt(R.welds.filter(w=>w.c===(p.c||'A')),P.pk-half,P.pk+half,w=>!w.extra);});soud=Math.max(0,soud);}else soud=g.k==='endcap'?0:2*g.n;}
       add({id:`${lid}|-|${g.k}|${Math.round(mm)}`,s:-1,kind:'piece',k:g.k,dn,dn2:dn2||undefined,n:g.n,q:Object.assign(qOf(g.k,g.n),soud?{soud}:{}),lab:`${pcLab(g.k,dn,dn2,g.n)} · ${name} · PK marché ${fmtFR(mm)}${inT?' (dans le tronçon retiré)':''}`,at:[atOnAxis(M.ax,mm)],m0:mr,m1:mr,mid:mr,inTube:inT,est:!M.hasWk&&!inT});});
     /* pièces APPARIÉES (même place) dont le DN a changé : remplacée — un − (ancien DN) et un + (nouveau DN) liés — ex. té 150/80 → 150/100, fin de ligne DN 80 → DN 100 */
-    /* 30/10 (lot 2910c, Ethan sur PLOEMEUR : « pourquoi pas de − sur des coudes disparus ? ») : une pièce appariée par la SÉQUENCE (alignPieces : même nature, même dérive de PK
+    /* 30/10 (lot 2910c, Ethan sur chantier : « pourquoi pas de − sur des coudes disparus ? ») : une pièce appariée par la SÉQUENCE (alignPieces : même nature, même dérive de PK
        que ses voisines — le compte ne change pas) mais qui n'est plus AU MÊME ENDROIT DU PLAN (> MOVED m : le tracé a changé de côté, l'antenne a été raccourcie en amont…) est
        DÉPLACÉE : un − à son ancienne place (sur le passage abandonné) et un + à la nouvelle, liés ; au comparatif −1 / +1 = 0 et la lecture dit « déplacé ». Les fins de ligne
        bougent avec la ligne (prolongée / raccourcie : le tube le dit déjà) : jamais « déplacées ». */

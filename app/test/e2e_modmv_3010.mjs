@@ -1,4 +1,4 @@
-// e2e_modmv_3010.mjs — 30/10 (lot 2910c). Ethan sur PLOEMEUR : « j'aime bien le principe mais des fois je ne comprends pas ce que sont les + et les −, pourquoi pas de − sur des
+// e2e_modmv_3010.mjs — 30/10 (lot 2910c). Ethan sur chantier : « j'aime bien le principe mais des fois je ne comprends pas ce que sont les + et les −, pourquoi pas de − sur des
 // coudes disparus (photo : le tracé a changé de côté, le coude du marché n'a pas de pastille), et mettre plus en évidence ce qui est sélectionné et ce qui ne l'est pas ».
 //  c1  pièce appariée par la séquence mais plus au même endroit du plan (> 2,5 m) = DÉPLACÉE : − à l'ancienne place / + à la nouvelle, liés (pairOf), coudes 2 / 2 → écart 0 ;
 //      fins de ligne jamais « déplacées » ; clés uniques ; Σ éléments = écart de la ligne

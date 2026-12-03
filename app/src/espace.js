@@ -208,7 +208,11 @@ async function espaceRefresh_(){let ch=false;
   const rows=A.sync.listPeopleSince?await A.sync.listPeopleSince(since):await A.sync.listPeople();if(rows&&mergePeople(rows))ch=true;
   const d0=new Date();d0.setDate(d0.getDate()-21);const pts=A.sync.listPointagesSince?await A.sync.listPointagesSince(since,iso(d0)):await A.sync.listPointages(iso(d0));if(pts&&mergePts(pts))ch=true;
   try{if(await accesRgpd(since||'1970-01-01T00:00:00Z'))ch=true;}catch(e){console.warn(e);} /* 26/11 (RGPD) : annuaire des collègues modifié depuis */
-  const ws=[-1,0,1].map(k=>weekKey(semaineDe(k)[0]));const before=JSON.stringify(ws.map(w=>PLANNING[w]||null));ws.forEach(w=>WEEKS_LOADED.delete(w));await loadWeeks(ws);if(JSON.stringify(ws.map(w=>PLANNING[w]||null))!==before)ch=true;
+  const ws=[-1,0,1].map(k=>weekKey(semaineDe(k)[0]));const before=JSON.stringify(ws.map(w=>PLANNING[w]||null));
+  if(PL_MAX&&A.sync.listPlanningSince&&ws.every(w=>WEEKS_LOADED.has(w))){ /* 03/12 (audit « 100 personnes ») : seulement les semaines modifiées depuis la dernière lecture (avant : 3 semaines entières toutes les ~50 s, par appareil) */
+    const rows=await A.sync.listPlanningSince(ws,new Date(PL_MAX-120000).toISOString());if(rows&&rows.length){rows.forEach(r=>{notePl(r.updated_at);if(PENDING.some(x=>x.kind==='plan'&&x.week===r.week))return;PLANNING[r.week]={aff:Object.assign({},(r.data&&r.data.aff)||{},localAff(r.week))};});kvSet('trace:planning',PLANNING);}}
+  else{ws.forEach(w=>WEEKS_LOADED.delete(w));await loadWeeks(ws);}
+  if(JSON.stringify(ws.map(w=>PLANNING[w]||null))!==before)ch=true;
   if(PENDING.length)await flushPending();
   if(Date.now()-CAD_AT>900000){CAD_AT=Date.now();try{if(await cadLoad({A}))ch=true;}catch(e){console.warn(e);}} /* 16/11 (lot CA) : cadences publiées ou suspendues entre-temps — relues au plus toutes les 15 min, appli ouverte */
   if(ch){DATA=null;if(ROOT&&document.contains(ROOT)){if(A.softRender)A.softRender('espace');else render();}}return ch;}
@@ -278,8 +282,10 @@ async function savePlanningRules(patch){const next=Object.assign({},PL_RULES,pat
 const WEEKS_LOADED=new Set();
 export const weekKey=d=>{const x=D(d);x.setDate(x.getDate()+3-((x.getDay()+6)%7));return x.getFullYear()+'-W'+pad(numSemaine(d));}; // année ISO (celle du jeudi) + n° de semaine
 function planningAff(){const out={};Object.keys(PLANNING).forEach(w=>{const aff=(PLANNING[w]||{}).aff||{};Object.keys(aff).forEach(k=>{out[k]=Object.assign(out[k]||{},aff[k]);});});return out;}
+/* 03/12 (audit) : dernière date serveur vue sur le planning — le rafraîchissement ne relit que les semaines modifiées depuis */
+let PL_MAX=0;const notePl=at=>{const t=at?Date.parse(at):0;if(t&&t>PL_MAX&&t<Date.now()+86400000)PL_MAX=t;};
 async function loadWeeks(ws){const need=ws.filter(w=>!WEEKS_LOADED.has(w));if(!need.length||!A.state.cloudUser)return;const rows=await A.sync.listPlanning(need);if(!rows)return;
-  need.forEach(w=>WEEKS_LOADED.add(w));rows.forEach(r=>{if(PENDING.some(x=>x.kind==='plan'&&x.week===r.week))return;PLANNING[r.week]={aff:Object.assign({},(r.data&&r.data.aff)||{},localAff(r.week))};});kvSet('trace:planning',PLANNING);}
+  need.forEach(w=>WEEKS_LOADED.add(w));rows.forEach(r=>{notePl(r.updated_at);if(PENDING.some(x=>x.kind==='plan'&&x.week===r.week))return;PLANNING[r.week]={aff:Object.assign({},(r.data&&r.data.aff)||{},localAff(r.week))};});kvSet('trace:planning',PLANNING);}
 /* bac à sable (10/10) : les personnages de démo (clés sans @) ne vont jamais au serveur et survivent à un rechargement de la semaine */
 const srvKey=k=>{k=String(k||'');return k.includes('@')||k.startsWith('prov:');}; /* 12/10 : une personne provisoire (créée depuis le planning, sans e-mail) se planifie aussi au serveur — le chef la voit sur son téléphone */
 const localAff=week=>Object.fromEntries(Object.entries(((PLANNING[week]||{}).aff)||{}).filter(([k])=>!srvKey(k)));
