@@ -4,7 +4,7 @@
 import { chromium } from 'playwright';
 const BASE=process.env.BASE||'http://localhost:8765';const J=x=>JSON.stringify(x);
 const browser=await chromium.launch({headless:true, executablePath: process.env.CHROMIUM_PATH||undefined, args:['--ignore-gpu-blocklist','--enable-unsafe-swiftshader']});
-const ctx=await browser.newContext({viewport:{width:1366,height:900}});const page=await ctx.newPage();
+const ctx=await browser.newContext({viewport:{width:1366,height:900}});const page=await ctx.newPage();await ctx.addInitScript(()=>{try{localStorage.setItem('trace:3d-tout','1');}catch(e){}});/* 03/12 soir : la 3D hors bureau est retirée de l'appli (monde_gl.js, m3dHorsBureau) ; ce test vérifie qu'elle marche toujours → forçage « trace:3d-tout » */
 const logs=[];page.on('pageerror',e=>logs.push('PAGEERROR: '+e.message.slice(0,300)));page.on('console',m=>{if(m.type()==='error'&&!/supabase|Failed to fetch|net::ERR|404|WebSocket|fonts.googleapis/i.test(m.text()))logs.push(m.text().slice(0,200));});
 page.on('dialog',d=>d.accept().catch(()=>{}));const C={};const W=ms=>page.waitForTimeout(ms);
 await page.clock.install({time:new Date(2026,10,6,9,0,0)});

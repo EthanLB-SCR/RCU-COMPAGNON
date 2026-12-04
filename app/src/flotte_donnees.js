@@ -14,7 +14,7 @@ import {mvCounters,mvEvents,conducteursDe,swDone} from './mouvements.js';
 import {sansEdl} from './reception2.js';
 import {vcfg} from './reception.js';
 import {POSTES} from './acces.js';
-import {glGo,glKind} from './monde_gl.js'; /* 12/11 : Parking 3D */
+import {glGo,glKind,m3dHorsBureau} from './monde_gl.js'; /* 12/11 : Parking 3D ; 03/12 soir : retiré de l'appli (m3dHorsBureau) */
 const ID='fl';
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -162,7 +162,10 @@ function suivreAncien(){const FS=flotteState();if(FS.view===FSV&&FS.cur===FSC)re
   if(FS.view==='fiche'&&FS.cur){if(FL.etat.route!=='veh-'+FS.cur)FL.etat.route='veh-'+FS.cur;return;}
   const M={mouv:'mouvements',qui:'qui',agenda:'calendrier',hist:'journal',list:null};if(FS.view in M&&M[FS.view])FL.etat.route=M[FS.view];
   else if(FS.view==='list'&&/^veh-/.test(FL.etat.route))FL.etat.route='vehicules';}
-function html(me,ctx){cssFlotte();bridge(ctx);ecritures(ctx);rafraichir(ctx);suivreAncien();const FL=window.FL;
+/* 03/12 soir (Ethan) : la 3D hors bureau de l'accueil est retirée de l'appli (monde_gl.js, m3dHorsBureau) : pas de « Parking 3D » ni de « Silhouettes 3D »
+   dans le menu, pas de lien « Parking 3D › » à l'accueil, pas de « Voir au parking » sur la fiche ; le code reste */
+function sans3D(){const s=!m3dHorsBureau();FLD.app.sans3d=s;if(s)FLD.app.parking3d=null;}
+function html(me,ctx){cssFlotte();bridge(ctx);sans3D();ecritures(ctx);rafraichir(ctx);suivreAncien();const FL=window.FL;
   if(FL.etat.ficheAncienne&&FL.etat.route!=='veh-'+FL.etat.ficheAncienne)FL.etat.ficheAncienne=null;
   return FL.html();}
 /* l'ancien écran, au-dessus de sa liste : le retour au nouveau */

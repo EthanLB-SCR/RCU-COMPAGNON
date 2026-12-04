@@ -11,7 +11,7 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.CH
 const C={};const logs=[];
 const suivre=page=>{page.on('pageerror',e=>logs.push('PAGEERROR: '+e.message.slice(0,300)));page.on('console',m=>{if(m.type()==='error'&&!/supabase|Failed to fetch|net::ERR|404|WebSocket|fonts.googleapis|geopf|open-meteo/i.test(m.text()))logs.push(m.text().slice(0,200));});page.on('dialog',d=>d.accept().catch(()=>{}));};
 // ── Flotte ──
-{const ctx=await browser.newContext({viewport:{width:1366,height:900}});const page=await ctx.newPage();suivre(page);const W=ms=>page.waitForTimeout(ms);
+{const ctx=await browser.newContext({viewport:{width:1366,height:900}});const page=await ctx.newPage();await ctx.addInitScript(()=>{try{localStorage.setItem('trace:3d-tout','1');}catch(e){}});/* 03/12 soir : la 3D hors bureau est retirée de l'appli (monde_gl.js, m3dHorsBureau) ; ce test vérifie qu'elle marche toujours → forçage « trace:3d-tout » */suivre(page);const W=ms=>page.waitForTimeout(ms);
   await page.goto(BASE+'/index.html');await W(600);
   await page.evaluate(()=>{localStorage.clear();localStorage.setItem('trace:wide','1');localStorage.setItem('trace:monde',JSON.stringify({v:1,on:true,testeurs:['ethan','l:ethan'],depots:{ouest:{nom:'Dépôt A',ville:'Ville A'},idf:{nom:'Dépôt B',ville:'Ville B'}},magasin:'ouest'}));});
   await page.evaluate(()=>new Promise(r=>{try{const q=indexedDB.deleteDatabase('trace-kv');q.onsuccess=q.onerror=q.onblocked=()=>r();}catch(e){r();}}));
@@ -47,7 +47,7 @@ const suivre=page=>{page.on('pageerror',e=>logs.push('PAGEERROR: '+e.message.sli
   if(!ok3d)console.log('(WebGL indisponible : f2 et f4 vérifient seulement l\'écran)');
   await ctx.close();}
 // ── Préfabrication : le « ＋ » du plan ──
-{const ctx=await browser.newContext({viewport:{width:1280,height:850}});const page=await ctx.newPage();suivre(page);const W=ms=>page.waitForTimeout(ms);
+{const ctx=await browser.newContext({viewport:{width:1280,height:850}});const page=await ctx.newPage();await ctx.addInitScript(()=>{try{localStorage.setItem('trace:3d-tout','1');}catch(e){}});/* 03/12 soir : la 3D hors bureau est retirée de l'appli (monde_gl.js, m3dHorsBureau) ; ce test vérifie qu'elle marche toujours → forçage « trace:3d-tout » */suivre(page);const W=ms=>page.waitForTimeout(ms);
   await ctx.route(u=>/(^|\.)geopf\.fr$|^geo\.api\.gouv\.fr$|open-meteo\.com$/.test(u.hostname),r=>r.fulfill({status:200,contentType:'application/json',body:'[]'}));
   await page.goto(BASE+'/traceur.html');await W(500);await page.evaluate(()=>{localStorage.clear();});await page.evaluate(()=>new Promise(r=>{try{const q=indexedDB.deleteDatabase('trace-kv');q.onsuccess=q.onerror=q.onblocked=()=>r();}catch(e){r();}}));await page.reload();await W(600);
   await page.evaluate(()=>{const S=window.MAQ.state;S.lines=[{id:'L1',name:'Feeder',dn:100,bar:12,pts:[[10,50],[70,50]],specials:[],parent:null}];S.seq=2;window.MAQ.setMode('select');window.MAQ.rebuild();});

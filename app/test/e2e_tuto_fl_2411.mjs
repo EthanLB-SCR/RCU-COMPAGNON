@@ -27,7 +27,7 @@ C.f1=!o.miss.length&&!o.noms.length&&!o.pb.length&&neuf.length===8&&vieux.length
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});
 const FIX=fs.readFileSync(path.join(here,'fixtures','flotte_demo.js'),'utf8');
 let ctx,page;const wait=ms=>page.waitForTimeout(ms);
-const open=async(vp,mobile)=>{ctx=await browser.newContext(mobile?{viewport:vp,isMobile:true,hasTouch:true,deviceScaleFactor:1}:{viewport:vp});page=await ctx.newPage();
+const open=async(vp,mobile)=>{ctx=await browser.newContext(mobile?{viewport:vp,isMobile:true,hasTouch:true,deviceScaleFactor:1}:{viewport:vp});page=await ctx.newPage();await ctx.addInitScript(()=>{try{localStorage.setItem('trace:3d-tout','1');}catch(e){}});/* 03/12 soir : la 3D hors bureau est retirée de l'appli (monde_gl.js, m3dHorsBureau) ; ce test vérifie qu'elle marche toujours → forçage « trace:3d-tout » */
   page.on('pageerror',e=>logs.push('PAGEERROR: '+e.message.slice(0,300)));page.on('console',m=>{if(m.type()==='error'&&!/supabase|Failed to fetch|net::ERR|404|geopf|WebSocket|open-meteo|nominatim|fonts|ERR_/i.test(m.text()))logs.push(m.text().slice(0,200));});page.on('dialog',d=>d.accept().catch(()=>{}));
   await page.route(u=>/geopf|geo\.api|open-meteo/.test(u.hostname),r=>r.fulfill({status:200,contentType:'application/json',body:'{}'}));
   await page.clock.install({time:new Date(2026,10,10,9,0,0)});await page.goto(BASE+'/index.html');await wait(500);await page.evaluate(()=>{localStorage.clear();});

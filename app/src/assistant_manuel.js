@@ -104,15 +104,15 @@ export const NOUVEAUTES = `## Tes données personnelles (26/11)
 - 🩺 Mutuelle (24/11) : carte « Tout le monde » — les salariés (sans ligne en premier), puis les intérimaires à part (leur mutuelle relève de l'agence).
 - Droits (24/11) : Équipe → Administration → 🔎 Qui peut quoi ? → « Par module » : les droits rangés par module (Chantier, QSE, Pointage, Concepteur, Équipe et planning, Ressources humaines, Affaire et commerce, Flotte, Magasin) ; toucher un droit affiche qui l'a et pourquoi.
 - Concepteur hors chantier (24/11) : le bandeau des modules → Concepteur ouvre l'accueil du Concepteur : les chantiers et les études dessinés, une recherche, « ✏️ Concepteur » (tracé fait dans le Concepteur), « 📍 Chantier » ou « 💼 Commerce », « ＋ Nouveau tracé ».
-- Mon bureau 3D (24/11) : n'est plus réservé au Labo ; sur l'accueil en affichage large, « 🪑 Mon bureau en 3D » (« Vue classique » pour revenir). Une tablette ou un téléphone pliable déplié passent tout seuls en affichage large.
+- Mon bureau 3D (24/11) : sur l'accueil en affichage large, « 🪑 Mon bureau en 3D » (« Vue classique » pour revenir). Une tablette ou un téléphone pliable déplié passent tout seuls en affichage large. Depuis le 03/12, c'est la seule 3D de l'appli : visite des dépôts, salle d'attente du Commerce, magasin et parking de Flotte sont retirés pour l'instant.
 
 ## Outils de tuyauterie (Compagnon → 🧰 Outils)
 - Baïonnette (décalage entre deux axes : longueur de tube à couper, rayon des coudes 3D proposé selon le DN, écartement de soudure), Coupe de coude (longueurs à tracer sur l'extrados, l'axe, l'intrados), Développé de cintrage (arc, tangente, gain, tube à couper), Pente (‰, mm par mètre, %, degrés, dans les deux sens), Équerrage 3-4-5 (ou diagonale de deux côtés).
 - Gros champs, résultat en direct, schéma coté ; les valeurs restent sur le téléphone ; rien n'est envoyé.
 
 ## Flotte (onglet Flotte)
-- Nouvel écran (depuis le 11/11) : Accueil (à faire en retard et 7 jours, calendrier, alertes, signalements des conducteurs), Calendrier des échéances, Parking 3D, Véhicules, Qui a quoi, À traiter, Journal et historique ; Paramètres : Silhouettes 3D, Pack véhicules.
-- « Parking 3D » : le parking du dépôt en 3D (chaque véhicule à sa place, son conducteur ; toucher un véhicule le montre de près). Il n'est plus affiché en tête de l'onglet Flotte. Il fait partie du Monde 3D (Labo) : s'il n'apparaît pas, l'administrateur l'allume dans Équipe → 🌍 Monde 3D · Labo.
+- Nouvel écran (depuis le 11/11) : Accueil (à faire en retard et 7 jours, calendrier, alertes, signalements des conducteurs), Calendrier des échéances, Véhicules, Qui a quoi, À traiter, Journal et historique ; Paramètres : Pack véhicules.
+- « Parking 3D » et « Silhouettes 3D » : retirés de l'appli depuis le 03/12 (décision d'Ethan : plus de 3D hors du bureau de l'accueil), pour l'instant.
 - Qui a quoi (24/11) : « Chercher une personne » → tous les véhicules qu'elle a eus, du … au … (frise), une ligne ouvre la fiche du véhicule sur ses conducteurs successifs. « Où sont les véhicules » (accueil) : attribués à un collaborateur · affectés à un chantier · au dépôt · laissés à prendre ; un bouton ouvre la liste filtrée (filtre « Confié »). Fiche → « Confié à » → « Affecter à un chantier » : le véhicule reste sur le chantier, sous la responsabilité de son chef (il dépanne dans la journée) ; « Retirer du chantier » ; l'historique des affectations reste.
 - Tutoriels (25/11) : « Tracé Flotte » décrit le module pour qui a le droit « gérer la flotte » ; chaque page du module (Véhicules, fiche d'un véhicule, Qui a quoi, Calendrier, À traiter, Journal) a son tutoriel (« ? » à droite du titre). Sans ce droit, l'ancien écran reste, avec ses étapes d'avant. Correspondances avec l'ancien écran : Échéances & interventions → Calendrier des échéances ; Mouvements → À traiter ; Historique → Journal et historique.
 
@@ -128,7 +128,7 @@ export const NOUVEAUTES = `## Tes données personnelles (26/11)
 - Grand tableau blanc : « À savoir » en haut, « Ma journée » en bas (« ＋ tâche · rendez-vous »). Personnaliser : couleurs, objets de bureau (lampes), tapis de souris en photo (« ↻ Tourner l'image »).
 - Personnaliser → Objets → poser un objet (19/11) : on le glisse dans la pièce ; il s'arrête et glisse le long des murs et des bords (un meuble se colle au mur), il est poussé à côté de ce qu'il chevauche ; rouge = vraiment pas la place (à la dépose il reprend sa dernière place possible). Les étagères des rangements (bibliothèque, étagère à cases, buffet, vitrine, console) reçoivent les objets du bureau ET ceux du sol, si la taille le permet (« Trop haut pour cette étagère » / « Trop grand pour tenir ici » → bouton « − Plus petit »). Une corbeille passe sous le plateau du bureau.
 - Aquarium (19/11) : Personnaliser → Objets → « Objets de bureau » → « + Aquarium » ; il se pose sur le bureau, une étagère ou au sol. Son contenu se choisit dans la fiche de l'objet, « Dans l'aquarium » (plusieurs choix à la fois) : poissons rouges, néons bleus, guppys, combattant, poissons-clowns, scalaires, crevettes rouges, escargots, plantes, rochers, coffre au trésor, bulleur. Dans son bureau les poissons nagent.
-- Équipe → 🏢 Visite des dépôts : le monde 3D de tous les dépôts.
+- La visite 3D des dépôts (Équipe) est retirée de l'appli depuis le 03/12, pour l'instant : seul le bureau 3D de l'accueil reste.
 
 ## La bulle 💬
 - 💬 Discuter : poser une question sur l'appli. Sous la conversation : « 🐞 En faire un bug » / « 💡 En faire une idée » (résumé à relire avant d'envoyer).
@@ -193,7 +193,7 @@ export const PLAN = `## Chantier (un chantier ouvert)
 ## Magasin
 - Magasin (demandes à préparer, en préparation, prêtes à remettre, reliquats), 🔧 Matériel, 📋 Demandes, 🧰 Fiches type, 📦 Stock, 🛒 À commander, ↕ Mouvements, ⚙ Catalogue. Les demandes arrivent des téléphones (Compagnon → Mes demandes) ; la remise enregistre la sortie de stock.
 ## Équipe
-- Annuaire (toute l'entreprise par poste), Documents d'entreprise (règlement intérieur, notes de service, flash info : qui a signé, qui relancer), Communication interne (actualités), Pack SCR (import des données privées), Documents administratifs (pièces jointes aux offres), 🏢 Visite des dépôts, 🌍 Monde 3D · Labo, ⚙ Administration (comptes et accès, postes, 🔎 Qui peut quoi ?, options, 🧪 Bac à sable, ⏻ Paliers).`;
+- Annuaire (toute l'entreprise par poste), Documents d'entreprise (règlement intérieur, notes de service, flash info : qui a signé, qui relancer), Communication interne (actualités), Pack SCR (import des données privées), Documents administratifs (pièces jointes aux offres), 🪑 Bureau 3D · réglage (administrateur : bureau 3D de base pour tout le monde, oui ou non), ⚙ Administration (comptes et accès, postes, 🔎 Qui peut quoi ?, options, 🧪 Bac à sable, ⏻ Paliers).`;
 
 export const GLOSSAIRE = `- Étapes d'une soudure : ① Soudure (soudeur, photo du cordon obligatoire), ② Fils raccordés + DH, ③ Manchon posé, ④ Moussage + finition (manchonneur). Une étape se valide quand la précédente l'est.
 - Couleurs du plan : gris = à souder, orange = soudée, bleu = contrôlée, vert = manchonnée, rouge = à reprendre. Trait rouge = aller, trait bleu = retour.

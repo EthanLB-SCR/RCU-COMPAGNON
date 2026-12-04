@@ -55,11 +55,16 @@
   FL.html = function () {
     if (FL.avantRendu) { try { FL.avantRendu(); } catch (e) { } FL.avantRendu = null; }
     var r = FL.route(), b = badges(), html = '';
+    var sans3d = !!(D.app && D.app.sans3d); /* 03/12 soir (Ethan) : 3D retirée de l'appli sauf le bureau de l'accueil — Parking 3D et Silhouettes 3D masqués, code gardé */
+    if (sans3d && (r.page === 'parking' || r.page === 'reglages')) { r = { page: 'accueil' }; }
     html += '<div class="af-root fl-root"><div class="af-cadre"><nav class="af-nav" aria-label="Module Flotte">';
-    NAV.forEach(function (n) {
-      if (n.titre) { html += '<div class="af-nav__titre">' + n.titre + '</div>'; return; }
+    /* une entrée affichée ? (03/12 soir : un titre de section sans aucune entrée affichée — ex. « Paramètres » sans les Silhouettes 3D — n'est plus affiché seul) */
+    var vu = function (n) { if (n.x) { return !!(D.app && D.app.peut && D.app.peut(n.x)); } return !(sans3d && n.lot === 'F4'); };
+    NAV.forEach(function (n, i) {
+      if (n.titre) { var j = i + 1, garde = false; while (j < NAV.length && !NAV[j].titre) { if (vu(NAV[j])) { garde = true; break; } j++; } if (garde) { html += '<div class="af-nav__titre">' + n.titre + '</div>'; } return; }
       /* 10/11 nuit : entrée vers un écran existant de l'appli (Pack véhicules) — seulement dans l'appli, pour qui a le droit */
       if (n.x) { if (D.app && D.app.peut && D.app.peut(n.x)) { html += '<button type="button" data-act="existant" data-x="' + n.x + '" title="' + FL.esc(n.t || '') + '">' + FL.ico(n.i, 20) + '<span>' + n.nom + '</span></button>'; } return; }
+      if (sans3d && n.lot === 'F4') { return; }
       var cur = r.page === n.id || (r.page === 'fiche' && n.id === 'vehicules');
       html += '<button type="button" data-act="aller" data-h="' + n.id + '"' + (cur ? ' aria-current="page"' : '') + (n.lot && !FL.pages[n.id] && !(n.id === 'parking' && D.app && D.app.parking3d) ? ' title="Lot ' + n.lot + ' : à venir"' : '') + '>' + FL.ico(n.i, 20) + '<span>' + n.nom + '</span>' + (b[n.id] ? '<span class="af-badge' + (n.id === 'calendrier' ? ' fl-badge--bad' : '') + '">' + b[n.id] + '</span>' : '') + '</button>';
     });

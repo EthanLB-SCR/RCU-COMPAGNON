@@ -7,6 +7,12 @@ import { SUPABASE_URL } from './sync.js';
 setImagePrefix(SUPABASE_URL + '/storage/v1/object/sign/photos/bureau3d/'); /* 08/11 nuit : images du bureau (tapis de souris, cadres, affiches) = fichiers du stockage ; la fiche ne garde que l'adresse */
 import { magStock } from './magasin.js';
 import { vehAll, vehAlertes, vehType } from './flotte.js';
+/* 03/12 soir (Ethan : « enlève du logiciel tout ce qui est 3D hors bureau de l'écran d'accueil ; garde-le en mémoire ») : la 3D est RETIRÉE de l'appli,
+   sauf le bureau 3D de l'accueil (et sa personnalisation : Moi → Mon bureau 3D). Rien n'est supprimé : dépôts (Visite des dépôts), salle d'attente du Commerce,
+   magasin, parking et silhouettes de Flotte restent dans le code, juste plus affichés. Pour les ramener : M3D_HORS_BUREAU = true (tout le monde),
+   ou localStorage « trace:3d-tout » = « 1 » sur un appareil (c'est ce que font les tests de ces écrans, pour vérifier qu'ils marchent toujours). */
+const M3D_HORS_BUREAU = false;
+export function m3dHorsBureau() { if (M3D_HORS_BUREAU) return true; try { return localStorage.getItem('trace:3d-tout') === '1'; } catch (e) { return false; } }
 let GL = null; export function glAvailable() { if (GL != null) return GL; try { const c = document.createElement('canvas'); GL = !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { GL = false; } return GL; }
 const SECT0 = { ouest: 'Ouest', idf: 'Île-de-France', sudouest: 'Sud-Ouest', sudest: 'Sud-Est' };
 const POSTE_FAM = p => (p && p.fam) || 'terrain';
