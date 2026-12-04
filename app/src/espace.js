@@ -30,6 +30,7 @@ import {magPersBadge,magMineHTML,magHubRow,magPersCard} from './magasin2.js'; //
 import {vehPersCard,vehHubRow} from './reception.js'; // 20/10 (lot VM) : fiche de personne (ses véhicules, ses déclarations), ligne « Véhicules : mouvements » du hub des responsables (via reception.js : entrée du cycle reception ↔ reception2)
 import {piInit,piPlan,piAct,piFilter,piDemain,piProd,piEtapes,piAnomalies,piAnoHTML,piTrace,piMesPointages,piSaisieHTML} from './pilotage.js'; // 31/10 (lot PI) : Pilotage V1 — planning simplifié, « Demain », production par équipe (tableau, A4), états / anomalies / trace du pointage
 import {cadOn,cadLoad,cadCtxAvatar,cadTexteKit,cadCardHTML,cadDroite,cadCell,cadEquipe,cadAdminHTML,cadAct,cadInput,cadFigeSoon,cadFige,cadFigeStop,cadFigeEtat,cadWeek,cadMoi,cadBilan,cadRefCur,cadTest} from './cadence_ui.js'; // 16/11 (lot CA) : cadence — heures débloquées par la production (cadences de la base de prix) face aux heures pointées, étincelles et paliers de l'avatar
+import {premiumOn} from './premium.js'; // 04/12 : cadre commun des modules (essai, avec l'habillage premium)
 import {prixBase} from './chiffrage.js'; // 16/11 (lot CA) : la base de prix, pour publier les cadences (Commerce → Base de prix)
 let A=null;               // API fournie par app.js : state, accounts(), sites(), rights(acc), current(), sync, kv, toast, openSite, userName
 let ROOT=null;            // conteneur du rendu (#homeBody)
@@ -2727,6 +2728,64 @@ function vue(me){
   for(const m of EXT){if(!m.view)continue;try{const h=m.view(S.sub,me,extCtx(me));if(h!=null)return h;}catch(e){console.warn(e);return `<div class="card"><div class="eq-s">Erreur d'affichage (${esc(m.id)}) : ${esc(e.message)}</div></div>`;}}
   return '';
 }
+/* ═══ 04/12/2026 (Ethan : « Pilotage, c'est plein de sous-parties en boutons au centre ; Flotte, des boutons sur le côté et l'affichage au centre ; ailleurs encore
+   différent… je veux une harmonie dans la construction des modules ») — CADRE COMMUN DES MODULES, celui de Flotte et Affaire (maquettes validées le 10/11) :
+   sur grand écran, le menu des sous-parties à gauche (rubriques titrées) et l'écran au centre ; au téléphone, ce menu devient une rangée de grosses pastilles
+   en haut. ESSAI avec l'habillage premium (« ✨ Habillage premium (essai) ») : sans lui, rien ne change. Les boutons du menu SONT ceux du module (mêmes
+   data-act / data-v, mêmes badges), simplement rangés à gauche : aucune fonction retirée. Flotte et Affaire ont déjà ce cadre (af-nav) : on n'y touche pas. ═══ */
+const MC_GRP=[['Ma journée',['moi','heures','planning','chantiers','prod']],['Mes demandes',['dem','mag','vlaisse','vx','frais']],['Mes papiers',['docs','habs']]];
+const MC_RH=[['Heures & paie',['home','ctl','nav','gd','cpt']],['Absences & compétences',['abs','hab','form']],['Dossiers',['pv','mut','acc']]];
+const MC_LAST={}; /* le dernier menu lu d'un module : il reste affiché sur un écran du module qui n'a pas sa barre (ex. une affaire ouverte dans Commerce) */
+/* « 📋 Demandes <span class="eq-badge">3</span> » → icône, libellé, badge */
+function mcIc(lab){let s=String(lab||'').trim();let n='';const b=/\s*(<span class="eq-badge[^"]*">[^<]*<\/span>)\s*$/.exec(s);if(b){n=b[1];s=s.slice(0,b.index).trim();}
+  let m=/^(<svg[\s\S]*?<\/svg>)\s*([\s\S]*)$/.exec(s);if(m)return {ic:m[1],t:m[2],n};m=/^((?:\p{Extended_Pictographic}|\p{Emoji_Presentation})[️‍\p{Extended_Pictographic}]*)\s+([\s\S]*)$/u.exec(s);if(m)return {ic:m[1],t:m[2],n};
+  m=/^([^\p{L}\p{N}\s<&'"(])\s+([\s\S]*)$/u.exec(s);return m?{ic:m[1],t:m[2],n}:{ic:'',t:s,n};} /* « ✓ Terminés · perdus » : un symbole seul en tête = l'icône */
+/* le badge d'une rubrique dans le menu : le nombre seul (« 43 à placer S50 » → 43, le texte entier au survol) */
+const mcBadge=(txt,rouge)=>{const t=String(txt||'').trim();if(!t)return '';const k=/^\d[\d\s]*/.exec(t);const court=k&&k[0].trim()!==t?k[0].trim():t;return `<span class="eq-badge${rouge?' eq-rouge':''}"${court!==t?` title="${esc(t)}"`:''}>${esc(court)}</span>`;};
+/* le bandeau : son sous-titre ne commence plus par « · » (il suivait le titre sur la même ligne ; dans le bandeau, il passe dessous) */
+const mcBandeau=h=>String(h).replace(/(<h2 class="vt[^"]*"[^>]*>(?:(?!<\/h2>)[\s\S])*?<span class="hint">)\s*·\s*/,'$1');
+const mcIt=o=>`<button type="button" class="mc-it" data-act="${esc(o.act)}" data-v="${esc(o.v)}"${o.cur?' aria-current="page"':''}>${o.ic?`<span class="mc-ic" aria-hidden="true">${o.ic}</span>`:''}<span class="mc-t">${o.t}</span>${o.n||''}</button>`;
+const mcNav=secs=>`<nav class="mc-nav" aria-label="Rubriques du module">${secs.filter(s=>s.items.length).map(s=>(s.t?`<div class="mc-nav__titre">${esc(s.t)}</div>`:'')+s.items.map(mcIt).join('')).join('')}</nav>`;
+const mcGroupe=(items,G,reste)=>{const pris=new Set();const secs=G.map(([t,ks])=>({t,items:ks.flatMap(k=>items.filter(it=>it.k===k&&!pris.has(it)).map(it=>{pris.add(it);return it;}))}));secs.push({t:reste,items:items.filter(it=>!pris.has(it))});return secs;};
+const mcBoutons=(inner,re)=>[...String(inner).matchAll(re)];
+const mcSansCourant=L=>L.map(i=>Object.assign({},i,{cur:false}));
+function mcModele(me,body){
+  if(!premiumOn())return null;
+  try{
+    /* Compagnon : ses sous-onglets */
+    if(S.tab==='moi'){const subs=subsFor(me);if(subs.length<2)return null;
+      const items=subs.map(([k,t])=>{const x=SUB_ICO[k]?{ic:SUB_ICO[k][0],t:esc(t)}:(y=>({ic:y.ic,t:esc(y.t)}))(mcIc(t));return {k,t:x.t,ic:x.ic,act:'sub',v:k,cur:S.sub===k,n:badge(me,k)};});
+      return {secs:mcGroupe(items,MC_GRP,'Outils & perso'),html:body};}
+    /* Pilotage (et sa Sécurité), Équipe : les rubriques de leur page d'accueil → le menu ; l'accueil garde le bandeau, les chiffres clés et « En un coup d'œil » */
+    if(S.tab==='expl'||S.tab==='entreprise'){const x=S.xsub||'';let hub=body;
+      if(x){S.xsub=null;try{hub=S.tab==='expl'?vExpl(me):vEntreprise(me);}catch(e){hub='';}finally{S.xsub=x;}}
+      const tpl=document.createElement('template');tpl.innerHTML=hub;const F=tpl.content;
+      const secs=[...F.querySelectorAll('.eq-hubsec')].map(s=>({t:mcIc((s.querySelector('.ac-h b')||{}).textContent||'').t,items:[...s.querySelectorAll('.ac-row')].map(r=>{const n=r.querySelector('.ac-n');
+        const y=mcIc((r.querySelector('.tx b')||{}).textContent||'');return {t:esc(y.t),ic:(r.querySelector('.ic')||{}).innerHTML||y.ic,act:r.dataset.act||'xgo',v:r.dataset.v||'',cur:!!x&&r.dataset.v===x,n:n?mcBadge(n.textContent,/\bbad\b/.test(n.className)):''};})}));
+      if(!secs.some(s=>s.items.length))return null;
+      secs.unshift({t:'',items:[{t:'Accueil',ic:'🏠',act:'xsub',v:'',cur:!x}]});
+      if(x)return {secs,html:body};
+      const vus=[...F.querySelectorAll('.eq-hubsec .ac-row')].filter(r=>r.querySelector('.ac-n'));F.querySelectorAll('.eq-hubsec').forEach(s=>s.remove());
+      const d=document.createElement('div');d.appendChild(F);
+      return {secs,html:d.innerHTML+`<section class="eq-hubsec mc-oeil"><div class="ac-h"><b>En un coup d'œil</b><span>${vus.length?'les rubriques où il y a quelque chose':'rien en attente'}</span></div>${vus.length?`<div class="eq-hubrows">${vus.map(r=>r.outerHTML).join('')}</div>`:`<div class="card"><div class="eq-s">Rien n'attend de ta part. Toutes les rubriques sont dans le menu.</div></div>`}</section>`};}
+    /* RH : ses onglets */
+    if(S.tab==='rh'){const m=/<div class="eq-tabs rh-tabs"[^>]*>([\s\S]*?)<\/div>/.exec(body);
+      const items=m?mcBoutons(m[1],/<button class="btn sm( primary)?" data-act="x" data-v="([^"]+)">([\s\S]*?)<\/button>/g).map(b=>{const y=mcIc(b[3]);return {k:b[2].split('|').pop(),t:y.t,ic:y.ic,n:y.n,act:'x',v:b[2],cur:!!b[1]};}):[];
+      if(items.length){MC_LAST.rh=items;return {secs:mcGroupe(items,MC_RH,'Autres'),html:body.replace(m[0],'')};}
+      return MC_LAST.rh?{secs:mcGroupe(mcSansCourant(MC_LAST.rh),MC_RH,'Autres'),html:body}:null;}
+    /* Commerce : ses segments (Reporting, Devis & chiffrage, Dossiers…) */
+    if(S.tab==='commerce'){const m=/<div class="eq-filtres af-segs">([\s\S]*?)<\/div>/.exec(body);
+      const items=m&&/data-v="seg\|/.test(m[1])?mcBoutons(m[1],/<button class="chip( active)?" data-act="af" data-v="(seg\|[^"]+)">([\s\S]*?)<\/button>/g).map(b=>{const y=mcIc(b[3]);return {t:y.t,ic:y.ic,n:y.n,act:'af',v:b[2],cur:!!b[1]};}):[];
+      if(items.length){MC_LAST.com=items;return {secs:[{t:'Commerce',items}],html:body.replace(m[0],'')};}
+      return MC_LAST.com?{secs:[{t:'Commerce',items:mcSansCourant(MC_LAST.com)}],html:body}:null;}
+    /* Magasin : Magasin / Matériel, puis les rubriques du magasin (Demandes, Fiches type, Stock…) */
+    if(S.tab==='parc'&&S.parcLock==='magasin'){const divs=[...body.matchAll(/<div class="eq-filtres">([\s\S]*?)<\/div>/g)];const d1=divs.find(d=>/data-act="parcseg"/.test(d[1])),d2=divs.find(d=>/data-v="mag\|mseg\|/.test(d[1]));
+      const re=/<button class="chip( active)?" data-act="(parcseg|x)" data-v="([^"]+)">([\s\S]*?)<\/button>/g;const it=b=>{const y=mcIc(b[4]);return {t:y.t,ic:y.ic,n:y.n,act:b[2],v:b[3],cur:!!b[1]};};
+      const i1=d1?mcBoutons(d1[1],re).map(it):[],i2=d2?mcBoutons(d2[1],re).map(it):[];if(!i1.length&&!i2.length)return null;
+      let h=body;if(d1)h=h.replace(d1[0],'');if(d2)h=h.replace(d2[0],'');
+      return {secs:i2.length?[{t:'Magasin',items:i2},{t:'Atelier',items:i1.filter(i=>i.v!=='magasin')}]:[{t:'Magasin',items:i1}],html:h};}
+  }catch(e){console.warn('cadre des modules',e);}
+  return null;}
 /* ── Rendu dans l'accueil (#homeBody) : sous-onglets, vue, panneau de fiche ── */
 function render(){
   if(!ROOT)return;AVM={};AVA=[];
@@ -2736,12 +2795,16 @@ function render(){
   if(!viewing()){for(const m of EXT){if(!m.gate)continue;let g=null;try{g=m.gate(me,extCtx(me));}catch(e){console.warn(e);}if(g){ROOT.innerHTML=`<div class="eq-app" id="eq-app"><div class="eq-scroll">${g}</div></div>`;return;}}} /* 14/10 nuit : écran bloquant d'un module (documents d'accueil à la 1re connexion) */
   const subs=subsFor(me),panneau=!!S.fiche;
   const sy=ROOT.scrollTop;const snap=scrollSnap();const sk=screenKey(); /* 14/10 nuit (sync) : même écran → on garde la position (#homeBody, page, fiche ouverte, listes internes) ; écran changé → en haut */
-  ROOT.innerHTML=`<div class="eq-app" id="eq-app">
-    ${subs.length?`<div class="eq-subs icoNav">${subs.map(([k,t])=>{const ic=SUB_ICO[k]||['•','#ececea'];return `<button class="chip${S.sub===k?' active':''}" data-act="sub" data-v="${k}" data-ic="${ic[0]}" style="--icbg:${ic[1]}">${t}${badge(me,k)}</button>`;}).join('')}</div>`:''}
+  const subsH=subs.length?`<div class="eq-subs icoNav">${subs.map(([k,t])=>{const ic=SUB_ICO[k]||['•','#ececea'];return `<button class="chip${S.sub===k?' active':''}" data-act="sub" data-v="${k}" data-ic="${ic[0]}" style="--icbg:${ic[1]}">${t}${badge(me,k)}</button>`;}).join('')}</div>`:'';
+  const body=vue(me);const mc=mcModele(me,body); /* 04/12 : cadre commun des modules (essai premium) — sans habillage premium, mc = null et le rendu est celui d'avant */
+  if(mc)mc.html=mcBandeau(mc.html);
+  ROOT.innerHTML=`<div class="eq-app${mc?' eq-cadre':''}" id="eq-app">
+    ${mc?'':subsH}
     ${LOADED?'':'<div class="hint" style="padding:4px 0">Chargement des fiches…</div>'}
-    <div class="eq-scroll">${vue(me)}</div>
+    ${mc?`<div class="mc">${mcNav(mc.secs)}<div class="eq-scroll mc-main">${mc.html}</div></div>`:`<div class="eq-scroll">${body}</div>`}
     ${panneau?`<button class="eq-sheet-bg" data-act="close" aria-label="Fermer"></button><div class="eq-sheet"><div class="eq-poignee"></div>
       <div class="eq-sheet-top"><h3 style="margin:0">Fiche</h3><button class="btn" data-act="close">✕ Fermer</button></div>${blocsFiche(pers(S.fiche),me).join('')}</div>`:''}</div>`;
+  if(S.tab==='affaire'&&premiumOn()){try{const m=ROOT.querySelector('#af-main');const al=m?[...m.children].filter(e=>e.classList.contains('tr-alerte')):[];const t=m&&m.querySelector('.af-page>.af-titre');if(al.length&&t)t.after(...al);}catch(e){}} /* 04/12 (essai premium) : Affaire — l'alerte « Aucune grille de taux horaires » passe sous le bandeau, comme ailleurs */
   try{if(A.onView)A.onView(espaceViewKey());}catch(e){} /* 31/10 : tutoriels — écran affiché (module ou option) ; 31/10 matin : AVANT de remettre la position — le « ? » ajouté au titre après coup décalait la page (ancrage du défilement) quand une donnée arrivait */
   ROOT.scrollTop=sy;if(sk===LAST_SK)scrollBack(snap);else scrollTop0();LAST_SK=sk;LAST_FICHE=S.fiche||null;if(S.plQ&&$id('pl-tray'))plFilterTray(S.plQ);if(S.plQ&&$id('pi-q'))piFilter(S.plQ);if(S.plQ&&$id('pg-q'))pgFilter(S.plQ); /* 24/11 : + la grille */ /* la recherche du planning survit au re-rendu */
   try{cadFigeSoon(cadX());}catch(e){console.warn(e);} /* 16/11 (lot CA) : semaines de cadence terminées figées par l'appareil d'un responsable (au plus toutes les 10 min, hors « voir comme ») */

@@ -53,6 +53,56 @@ html.premium .eq-subs.icoNav .chip{min-height:46px}
 }
 @media (min-width:761px){html.premium .af-nav{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--pr-sh1)}
   html.premium .af-nav [aria-current="page"],html.premium .af-nav .on,html.premium .af-nav .actif{background:var(--pr-lav)!important;color:var(--pr-nuit)!important;box-shadow:inset 3px 0 0 var(--mod)}}
+/* ── 04/12 : CADRE COMMUN DES MODULES (espace.js, mcModele) — la construction de Flotte et Affaire pour tous : menu des sous-parties à gauche sur grand écran,
+   rangée de grosses pastilles en haut au téléphone (toujours visible : collée en haut quand on fait défiler). Mêmes repères que le menu de Flotte / Affaire. ── */
+html.premium .mc-nav{display:flex;flex-direction:row;flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:none;padding:4px 2px 10px;margin:0 0 6px;position:sticky;top:0;z-index:6;background:var(--page)}
+html.premium .mc-nav::-webkit-scrollbar{display:none}
+html.premium .mc-nav__titre{display:none}
+html.premium .mc-it{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 16px 0 8px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink2);font:600 14px/1.15 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:var(--pr-sh1);cursor:pointer;white-space:nowrap;text-align:left}
+html.premium .mc-it[aria-current="page"]{background:var(--pr-nuit);color:#fff;border-color:var(--pr-nuit);box-shadow:0 6px 14px -8px var(--pr-nuit)}
+html.premium .mc-ic{flex:none;display:grid;place-items:center;width:24px;height:24px;color:var(--pr-nuit);font-size:16px;line-height:1} /* comme Flotte / Affaire : l'icône seule, sans pastille de fond */
+html.premium .mc-ic svg{width:17px;height:17px}
+html.premium .mc-it[aria-current="page"] .mc-ic{color:#fff}
+html.premium .mc-it .eq-badge{margin-left:2px}
+html.premium .mc-main{min-width:0}
+html.premium .eq-cadre .ac-back[data-act="xsub"][data-v=""]{display:none} /* « ‹ Pilotage » : l'accueil du module est dans le menu */
+html.premium .mc-oeil .eq-hubrows{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+html.premium .mc-oeil .ac-row{margin:0}
+@container eq (min-width:880px){
+  html.premium .mc{display:grid;grid-template-columns:252px minmax(0,1fr);gap:20px;align-items:start}
+  html.premium .mc-nav{flex-direction:column;gap:2px;overflow:auto;position:sticky;top:10px;max-height:calc(100vh - 120px);padding:10px;margin:0;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--pr-sh1)}
+  html.premium .mc-nav__titre{display:block;font:700 11px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:14px 10px 4px}
+  html.premium .mc-it{width:100%;min-height:46px;padding:0 10px 0 8px;border:0;border-radius:12px;background:transparent;box-shadow:none;color:var(--ink);white-space:normal}
+  html.premium .mc-it:hover{background:var(--pr-lav2)}
+  html.premium .mc-it[aria-current="page"]{background:var(--pr-lav);color:var(--pr-nuit);box-shadow:inset 3px 0 0 var(--mod)}
+  html.premium .mc-it[aria-current="page"] .mc-ic{color:var(--pr-nuit)}
+  html.premium .mc-ic svg{width:20px;height:20px}
+  html.premium .mc-t{flex:1;min-width:0}
+  html.premium .mc-it .eq-badge{margin-left:auto}
+}
+html.premium .mc-oeil .eq-hubrows{grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}
+/* RH : son bandeau a la même taille de titre que les autres, sous-titre dessous */
+html.premium .rh2 .rh-head{padding:16px 18px}
+html.premium .rh2 .rh-head h2.vt{display:block;font:700 25px/1.12 'Barlow Semi Condensed',system-ui,sans-serif;letter-spacing:.005em}
+html.premium .rh2 .rh-head h2.vt .hint{display:block;margin-top:3px;font:500 13.5px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:rgba(255,255,255,.8)}
+/* Flotte / Affaire sur grand écran : même alignement que le cadre commun (menu collé en haut à gauche, bandeau en haut de l'écran, même largeur de menu) ;
+   le bandeau passe devant les alertes (Affaire : « Aucune grille de taux horaires » s'affichait au-dessus — déplacée sous le bandeau par espace.js, render) */
+@container eq (min-width:880px){
+  html.premium #eq-app .af-cadre{margin:0;column-gap:20px;grid-template-columns:252px minmax(0,1fr)}
+  html.premium #eq-app .af-nav{top:10px}
+  html.premium #eq-app .af-main{padding:0 0 80px}
+}
+/* Réglages (acces.js, paintCadre) : le même cadre ; le titre en bandeau comme les autres modules */
+html.premium .app.wide .mc-adm{max-width:1240px;margin:0 auto}
+html.premium .mc-adm .admHead h3{text-transform:none!important}
+html.premium .mc-adm .admHead{position:relative;margin:2px 0 12px;padding:16px 18px;border-radius:18px;color:#fff;background:linear-gradient(135deg,var(--mod2) 0%,var(--mod) 100%);box-shadow:0 14px 30px -20px var(--mod2)}
+html.premium .mc-adm .admHead h3{color:#fff;font:700 25px/1.12 'Barlow Semi Condensed',system-ui,sans-serif;letter-spacing:.005em}
+html.premium .mc-adm .admHead .hint{color:rgba(255,255,255,.82);margin-top:4px}html.premium .mc-adm .admHead .hint b{color:#fff}
+html.premium .mc-adm .admHead .tuHelp{position:absolute;right:12px;top:14px;background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.35)}
+html.premium .mc-nav.admNav{flex:none;min-width:0;border-radius:0;font-size:inherit}
+@container eq (min-width:880px){html.premium .mc-nav.admNav{border-radius:18px}}
+/* Flotte / Affaire au téléphone : leur rangée de pastilles reste en haut, comme les autres modules */
+@media (max-width:760px){html.premium .af-nav{position:sticky!important;top:0;z-index:6;background:var(--page)!important}}
 /* ── cartes, tuiles, lignes ── */
 html.premium .card:not(#cad-card),html.premium .af-carte,html.premium .rh2 .rh-c{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--pr-sh1)}
 html.premium .card h3,html.premium .af-carte h3{font:600 13px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
