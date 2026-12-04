@@ -74,7 +74,7 @@ const FIN=['Bons de commande','Notes de frais à valider','Reporting des chantie
 C.c5=o.aff.mod==='Affaire'&&FIN.every(t=>o.aff.rows.includes(t))&&!o.pil.rows.some(t=>FIN.includes(t))&&o.pil.secs.some(t=>/Sécurité/.test(t))&&o.pil.secs.some(t=>/Matériel & véhicules/.test(t))&&o.pil.rows.includes('Déclarer un accident');
 /* ── c6 : Magasin (Magasin / Matériel) ; Flotte sans Matériel */
 await as('ethan');await tab('htMag');
-o={mag:await page.evaluate(()=>[...document.querySelectorAll('#homeBody [data-act="parcseg"]')].map(b=>b.dataset.v))};
+o={mag:await page.evaluate(()=>[...new Set([...document.querySelectorAll('#homeBody [data-act="parcseg"]')].map(b=>b.dataset.v))].sort())}; /* 04/12 : cadre commun (défaut) — Magasin | Matériel comptés une fois (menu + ancienne rangée gardée cachée) */
 await page.evaluate(()=>{const b=document.querySelector('#homeBody [data-act="parcseg"][data-v="materiel"]');if(b)b.click();});await wait(400);
 o.mat=await page.evaluate(()=>({h:(document.querySelector('#homeBody h2.vt')||{}).textContent||'',mod:document.getElementById('tbHomeModName').textContent}));
 await tab('htParc');o.flotte=await page.evaluate(()=>({segs:[...document.querySelectorAll('#homeBody [data-act="parcseg"]')].map(b=>b.dataset.v),mod:document.getElementById('tbHomeModName').textContent}));

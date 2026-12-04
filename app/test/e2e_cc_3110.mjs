@@ -34,7 +34,7 @@ import { chromium } from 'playwright';
 import fs from 'fs';import path from 'path';import zlib from 'zlib';import {fileURLToPath} from 'url';
 const HERE=path.dirname(fileURLToPath(import.meta.url));
 const BASE=process.env.BASE||'http://127.0.0.1:8833';
-const SHOTS=process.env.SHOTS||'/root/work/cc_shots';try{fs.mkdirSync(SHOTS,{recursive:true});}catch(e){}
+const SHOTS=process.env.SHOTS||(process.env.TMPDIR||'/tmp')+'/cc_shots';try{fs.mkdirSync(SHOTS,{recursive:true});}catch(e){}
 const SB='https://pghftlepduvfazbiavhq.supabase.co';
 const C={};const J=x=>JSON.stringify(x);const logs=[];
 const sp=s=>String(s||'').replace(/[  ]/g,' ').replace(/\s+/g,' ');
@@ -50,7 +50,8 @@ const shot=(pg,name)=>pg.screenshot({path:SHOTS+'/'+name+'.png'}).catch(e=>conso
 const xclick=async(pg,v)=>{await pg.evaluate(v=>{const el=document.querySelector(`#eq-app [data-act="x"][data-v="${v}"]`);if(!el)throw new Error('bouton absent : '+v+' · '+(document.getElementById('eq-app')||{textContent:''}).textContent.replace(/\s+/g,' ').slice(0,400));el.click();},v);await W(pg,300);};
 const has=(pg,sel)=>pg.evaluate(s=>!!document.querySelector(s),sel);
 const setv=async(pg,sel,val,evs)=>{await pg.evaluate(([s,v,e])=>{const el=document.querySelector(s);if(!el)throw new Error('champ absent : '+s);if(el.type==='checkbox')el.checked=!!v;else el.value=v;(e||['input','change']).forEach(t=>el.dispatchEvent(new Event(t,{bubbles:true})));},[sel,val,evs]);await W(pg,200);};
-const txt=pg=>pg.evaluate(()=>(document.getElementById('eq-app')||{textContent:''}).textContent.replace(/[  ]/g,' ').replace(/\s+/g,' '));
+/* 04/12 : cadre commun des modules (défaut) — le menu du module (.mc-nav) n'est pas compté dans « le texte de l'écran » : sans lui, l'écran commence comme avant */
+const txt=pg=>pg.evaluate(()=>{const R=document.getElementById('eq-app');if(!R)return '';const C=R.cloneNode(true);C.querySelectorAll('.mc-nav').forEach(n=>n.remove());return C.textContent.replace(/[  ]/g,' ').replace(/\s+/g,' ');});
 const noOverflow=pg=>pg.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1);
 const minBtn=(pg,root)=>pg.evaluate(r=>{const L=[...document.querySelectorAll('#eq-app '+r+' button, #eq-app '+r+' .btn')].filter(b=>b.offsetParent!==null&&!b.classList.contains('chip')&&!b.classList.contains('ac-back')&&!b.closest('.dm-ph')).map(b=>Math.round(b.getBoundingClientRect().height));return L.length?Math.min(...L):99;},root);
 const subs=pg=>pg.evaluate(()=>[...document.querySelectorAll('#eq-app .eq-subs .chip')].map(c=>c.textContent.trim()));

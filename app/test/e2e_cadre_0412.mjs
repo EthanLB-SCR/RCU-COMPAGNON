@@ -1,13 +1,14 @@
 // e2e_cadre_0412.mjs — 04/12/2026 (Ethan : « Pilotage, plein de sous-parties en boutons au centre ; Flotte, boutons sur le côté et l'affichage au centre ;
 // ailleurs encore différent… je veux une harmonie dans la construction des modules » → choix : menu à gauche partout, comme Flotte / Affaire).
-// CADRE COMMUN (espace.js mcModele, acces.js paintCadre, premium.js) — essai, avec l'habillage premium. Démo hors connexion, données fictives.
-//  c1  PC large, premium : Compagnon, Pilotage, RH, Commerce, Magasin, Équipe, Réglages ont TOUS le menu à gauche (.mc-nav à gauche du contenu, en haut),
+// CADRE COMMUN (espace.js mcModele, acces.js paintCadre, premium.js) — PAR DÉFAUT pour tout le monde depuis le 04/12 (Ethan : « mets ça en par défaut définitif »).
+// L'ancien affichage reste en secours (localStorage trace:classique = 1). Démo hors connexion, données fictives.
+//  c1  PC large, par défaut : Compagnon, Pilotage, RH, Commerce, Magasin, Équipe, Réglages ont TOUS le menu à gauche (.mc-nav à gauche du contenu, en haut),
 //      et l'ancienne navigation n'est plus dans le contenu (pas de doublon) ; Flotte et Affaire gardent leur menu (af-nav), aligné pareil
 //  c2  les boutons du menu marchent (mêmes actions qu'avant) : Pilotage → Pointages à valider → Accueil ; Compagnon → Documents ; RH → Navettes ;
 //      Commerce → Reporting ; Magasin → Stock puis Matériel ; Équipe → Annuaire ; Réglages → Postes — et le bouton actif est marqué (aria-current)
-//  c3  téléphone (390 px), premium : le menu devient une rangée de pastilles AU-DESSUS du contenu (Pilotage, RH, Compagnon)
-//  c4  sans premium : l'appli d'avant (pas de .mc-nav ; Compagnon a ses puces .eq-subs, RH ses onglets .rh-tabs)
-//  c5  l'interrupteur « ✨ Habillage premium (essai) » du menu des modules redessine tout de suite l'écran avec le cadre
+//  c3  téléphone (390 px), par défaut : le menu devient une rangée de pastilles AU-DESSUS du contenu (Pilotage, RH, Compagnon)
+//  c4  secours trace:classique = 1 : l'affichage d'avant (pas de .mc-nav ; Compagnon a ses puces .eq-subs, RH ses onglets .rh-tabs)
+//  c5  par défaut, sans rien régler : html.premium et le cadre ; le menu des modules n'a plus de bouton d'essai
 //  c6  console propre
 import { chromium } from 'playwright';
 const BASE = process.env.BASE || 'http://127.0.0.1:8801'; const J = x => JSON.stringify(x); const C = {};
@@ -20,7 +21,7 @@ const ouvrir = async (vp, premium, mobile) => {
   await page.route(/supabase\.co|geopf|open-meteo|geo\.api/, r => r.abort());
   await page.clock.install({ time: new Date(2026, 11, 1, 9, 0, 0) });
   await page.goto(BASE + '/index.html'); await page.waitForTimeout(500);
-  await page.evaluate(([w, p]) => { localStorage.clear(); if (w) localStorage.setItem('trace:wide', '1'); if (p) localStorage.setItem('trace:premium', '1'); }, [!mobile, premium]);
+  await page.evaluate(([w, p]) => { localStorage.clear(); if (w) localStorage.setItem('trace:wide', '1'); if (!p) localStorage.setItem('trace:classique', '1'); }, [!mobile, premium]);
   await page.evaluate(() => new Promise(r => { try { const q = indexedDB.deleteDatabase('trace-kv'); q.onsuccess = q.onerror = q.onblocked = () => r(); } catch (e) { r(); } }));
   await page.reload(); await page.waitForTimeout(1400); { const s = await page.$('#loginSkip'); if (s && await s.isVisible()) await s.click(); await page.waitForTimeout(600); }
   await page.evaluate(() => { const T = window.TRACE; T.state.userId = 'ethan'; T.renderHome(); }); await page.waitForTimeout(400);
@@ -32,7 +33,8 @@ const etat = page => page.evaluate(() => {
   const nav = document.querySelector('#homeBody .mc-nav'), main = document.querySelector('#homeBody .mc-main'), af = document.querySelector('#eq-app .af-nav'), afm = document.querySelector('#eq-app .af-main');
   const cur = nav ? [...nav.querySelectorAll('[aria-current="page"]')].map(b => (b.querySelector('.mc-t') || b).textContent.trim()) : [];
   return { nav: box(nav), main: box(main), af: box(af), afm: box(afm), n: nav ? nav.querySelectorAll('.mc-it').length : 0, cur, dir: nav ? getComputedStyle(nav).flexDirection : '',
-    vieux: { subs: !!document.querySelector('#eq-app .eq-subs'), rh: !!document.querySelector('#eq-app .mc-main .rh-tabs'), segs: !!document.querySelector('#eq-app .mc-main .af-segs [data-v^="seg|"]'), mseg: !!document.querySelector('#eq-app .mc-main [data-v^="mag|mseg|"]'), hub: !!document.querySelector('#eq-app .mc-main .eq-hubsec:not(.mc-oeil)') } };
+    /* l'ancienne navigation reste dans la page pour la compatibilité, mais CACHÉE : rien de visible en double */
+    vieux: (() => { const vu = s => [...document.querySelectorAll(s)].some(e => e.getClientRects().length > 0); return { subs: vu('#eq-app .eq-subs'), rh: vu('#eq-app .mc-main .rh-tabs'), segs: vu('#eq-app .mc-main .af-segs [data-v^="seg|"]'), mseg: vu('#eq-app .mc-main [data-v^="mag|mseg|"]'), hub: vu('#eq-app .mc-main .eq-hubsec') }; })() };
 });
 const clic = (page, re) => page.evaluate(src => { const R = new RegExp(src); const b = [...document.querySelectorAll('#homeBody .mc-nav .mc-it')].find(x => R.test((x.querySelector('.mc-t') || x).textContent)); if (b) b.click(); return !!b; }, re.source);
 const va = async (page, id) => { await page.evaluate(i => { const b = document.getElementById(i); if (b) b.click(); }, id); await page.waitForTimeout(1300); };
@@ -62,15 +64,18 @@ const va = async (page, id) => { await page.evaluate(i => { const b = document.g
   for (const [nom, id] of [['Pilotage', 'htExpl'], ['RH', 'htRh'], ['Compagnon', 'htEspace']]) { await va(page, id); const e = await etat(page); R[nom] = { n: e.n, dessus: !!(e.nav && e.main && e.nav.y + e.nav.h <= e.main.y + 2), dir: e.dir, debord: await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1) };
     if (!(R[nom].n >= 2 && R[nom].dessus && R[nom].dir === 'row' && !R[nom].debord)) ok = false; }
   console.log('c3) téléphone :', J(R)); C.c3 = ok; await ctx.close(); }
-/* c4 + c5 : sans premium, puis l'interrupteur */
+/* c4 : le secours « classique » ; c5 : par défaut, sans rien régler */
 { const { ctx, page } = await ouvrir({ width: 1366, height: 860 }, false, false); const R = {};
   await va(page, 'htEspace'); R.comp = await page.evaluate(() => ({ mc: !!document.querySelector('#homeBody .mc-nav'), subs: !!document.querySelector('#eq-app .eq-subs') }));
   await va(page, 'htRh'); R.rh = await page.evaluate(() => ({ mc: !!document.querySelector('#homeBody .mc-nav'), tabs: !!document.querySelector('#eq-app .rh-tabs') }));
-  console.log('c4) sans premium :', J(R)); C.c4 = !R.comp.mc && R.comp.subs && !R.rh.mc && R.rh.tabs;
+  console.log('c4) secours classique :', J(R)); C.c4 = !R.comp.mc && R.comp.subs && !R.rh.mc && R.rh.tabs;
+  await ctx.close(); }
+{ const { ctx, page } = await ouvrir({ width: 1366, height: 860 }, true, false);
+  await page.evaluate(() => localStorage.removeItem('trace:classique')); await va(page, 'htRh');
+  const def = await page.evaluate(() => ({ premium: document.documentElement.classList.contains('premium'), mc: !!document.querySelector('#homeBody .mc-nav'), tabs: [...document.querySelectorAll('#eq-app .mc-main .rh-tabs')].some(e => e.getClientRects().length > 0), cles: Object.keys(localStorage).filter(k => /premium|classique/.test(k)) }));
   await page.evaluate(() => { const b = document.getElementById('tbHomeMod'); if (b) b.click(); }); await page.waitForTimeout(600);
-  const t = await page.evaluate(() => { const b = document.querySelector('#modal [data-mod="premium"]'); if (b) b.click(); return !!b; }); await page.waitForTimeout(1000);
-  const apres = await page.evaluate(() => ({ mc: !!document.querySelector('#homeBody .mc-nav'), tabs: !!document.querySelector('#eq-app .mc-main .rh-tabs'), premium: document.documentElement.classList.contains('premium') }));
-  console.log('c5) interrupteur :', J({ t, apres })); C.c5 = t && apres.mc && !apres.tabs && apres.premium;
+  const menu = await page.evaluate(() => { const m = document.getElementById('modal'); return { ouvert: !!(m && m.classList.contains('show')), essai: !!(m && m.querySelector('[data-mod="premium"]')), texte: /Habillage premium/.test((m && m.innerText) || '') }; });
+  console.log('c5) par défaut :', J({ def, menu })); C.c5 = def.premium && def.mc && !def.tabs && !def.cles.length && menu.ouvert && !menu.essai && !menu.texte;
   await ctx.close(); }
 console.log('c6) console :', J(logs)); C.c6 = !logs.length;
 console.log('RÉSULTATS', J(C)); const ok = Object.values(C).every(Boolean); console.log('RESULTAT:', ok ? 'TOUT VERT' : 'ÉCHEC ' + Object.keys(C).filter(k => !C[k]).join(' ')); await browser.close(); process.exit(ok ? 0 : 1);

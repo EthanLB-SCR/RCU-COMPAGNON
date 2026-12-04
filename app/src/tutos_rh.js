@@ -19,7 +19,7 @@ export default {
   {si:RHV,titre:"Ressources humaines",texte:"Toute l'entreprise : heures et navettes, déplacements, absences, habilitations, formations, contraventions, mutuelle."},
   {si:MOI,titre:"Ton dossier RH",texte:"Tes absences et tes demandes de congé, tes habilitations, tes formations, tes contraventions, ta mutuelle. Tu lis ; la RH tient à jour."},
   {si:RHV,sel:'#eq-app .rh-pop',titre:"Tous · Salariés · Intérimaires",texte:"Choisis qui est affiché, partout dans le module. Les tableaux rangent les salariés puis les intérimaires, avec un total par groupe."},
-  {sel:'#eq-app .rh-tabs',titre:"Une rubrique par onglet",texte:"Les onglets tiennent sur une ligne : glisse-la pour voir les autres. « ? » ouvre le guide de la rubrique affichée."},
+  {sel:'#eq-app .mc-nav, #eq-app .rh-tabs',titre:"Une rubrique par entrée du menu",texte:"Le menu des rubriques : à gauche sur ordinateur, en haut au téléphone (glisse-le pour voir les autres). « ? » ouvre le guide de la rubrique affichée."},
   {si:RHV,sel:K('a-faire'),titre:"À faire",texte:"Ce qui attend : jours sans heures ni absence, navettes, déplacements à accorder, demandes de congé, contraventions… Touche une ligne pour ouvrir l'écran."},
   {si:MOI,sel:K('mon-dossier'),titre:"Mon dossier",texte:"Tes absences et ce qui t'attend. « 🏖 Demander un congé » part d'ici."},
   {sel:T('abs'),titre:"🏖 Absences · congés",texte:"Demander un congé signé au doigt, suivre la réponse, signer une absence posée par le bureau."},

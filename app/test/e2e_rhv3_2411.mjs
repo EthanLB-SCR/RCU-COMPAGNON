@@ -85,7 +85,7 @@ C.v2=tous.length>20&&tous.every(quart)&&!quart(brut.j47)&&!quart(brut.k48)&&wk(N
   &&NJ.lines.concat(NK.lines).every(l=>l[1]===null||l[1]===undefined||quart(l[1]))&&eJ&&Math.abs(eJ.mois-NJ.weeks.reduce((t,w)=>t+w.total,0))<0.006&&eK&&Math.abs(eK.weeks[3]-33.5)<0.006;
 await shot('01_navettes');
 // ── v3) ruban sans doublons
-const hors=sel=>page.evaluate(s=>[...document.querySelectorAll('#eq-app '+s)].filter(b=>!b.closest('.rh-tabs')).length,sel);
+const hors=sel=>page.evaluate(s=>[...document.querySelectorAll('#eq-app '+s)].filter(b=>!b.closest('.rh-tabs,.mc-nav')).length /* 04/12 : le menu du module (cadre commun) n'est pas un doublon */,sel);
 let out={navDbl:await hors('[data-v="rh|tab|ctl"],[data-v="rh|tab|gd"],[data-v="rh|tab|cpt"],[data-v="rh|tab|abs"]'),dl:await page.evaluate(()=>!!document.querySelector('#eq-app [data-act=gdnavall]')),rap:await page.evaluate(()=>[...document.querySelectorAll('#eq-app button')].some(b=>/Rapport de la semaine \(CSV\)/.test(b.textContent))),tabs:await page.evaluate(()=>[...document.querySelectorAll('#eq-app .rh-tabs .btn')].map(b=>b.dataset.v))};
 await goRh('ctl');await wait(400);out.ctlDbl=await hors('[data-v="rh|tab|nav"],[data-v="rh|tab|abs"],[data-v="rh|tab|gd"],[data-v="rh|tab|cpt"]');
 console.log('v3)',J(out));

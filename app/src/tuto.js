@@ -47,8 +47,8 @@ export const TUTOS={
  compagnon:[
   {titre:'Compagnon',texte:'Ton espace : ton pointage, tes heures, tes documents à signer, tes demandes, ton véhicule.'},
   {sel:'#eq-app section.ptc, #eq-app [data-act="pointer"]',titre:'Pointer',texte:'Matin, midi, soir : un toucher. Ton chef valide ensuite.',si:a=>!a||!a.can||a.can('pointage.self')},
-  {sel:'#eq-app .eq-subs, #eq-app .eq-filtres',titre:'Tes rubriques',texte:'Heures, documents, habilitations, magasin… tout ce qui te concerne.'},
-  {sel:'#eq-app .eq-subs [data-v="dem"]',titre:'Mes demandes',texte:'Besoin de matériel pour ton chantier ? « ＋ Nouvelle demande » : tu choisis, tu envoies, tu suis l\'état (commandé, livré).',si:a=>!a||!a.feat||a.feat('demandes')}, /* 31/10 (lot CC) */
+  {sel:'#eq-app .mc-nav, #eq-app .eq-subs, #eq-app .eq-filtres',titre:'Tes rubriques',texte:'Heures, documents, habilitations, magasin… tout ce qui te concerne.'},
+  {sel:'#eq-app .mc-nav [data-v="dem"], #eq-app .eq-subs [data-v="dem"]',titre:'Mes demandes',texte:'Besoin de matériel pour ton chantier ? « ＋ Nouvelle demande » : tu choisis, tu envoies, tu suis l\'état (commandé, livré).',si:a=>!a||!a.feat||a.feat('demandes')}, /* 31/10 (lot CC) */
   {sel:'#homeAva, #tbHomeAvaCtx, #tbHomeAvaBand',titre:'Ta pastille',texte:'Ton compte : mot de passe, affichage, déconnexion.'}
  ],
  commerce:[

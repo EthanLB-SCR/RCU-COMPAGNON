@@ -130,7 +130,7 @@ C.p12=RH3.every(t=>o.e.includes(t))&&o.e.includes('Tracé Ressources humaines ·
   &&o.struct.length>40&&!/variables de paie|grands déplacements|compteurs d'heures/i.test(o.struct)&&/grands déplacements, compteurs d'heures, variables de paie/.test(o.rhl)&&o.dit
   &&/Import des soldes de tout le monde : RH → ⏱ Compteurs d'heures\./.test(o.fiche)&&!/Pilotage → Heures & paie/.test(o.fiche)&&/à part \(RH → Variables de paie\)\./.test(o.prod);
 
-// ── p10 : téléphone
-await page.setViewportSize({width:390,height:844});await wait(400);await tab('htRh');await rhTab('cpt');o=await T(()=>{const t=document.querySelector('#eq-app .rh-tabs').getBoundingClientRect();return {vw:window.innerWidth,doc:document.documentElement.scrollWidth,tabs:[Math.round(t.left),Math.round(t.right)],petit:[...document.querySelectorAll('#eq-app .rh-tabs button')].filter(b=>b.getBoundingClientRect().height<32).length};});
+// ── p10 : téléphone (04/12 : cadre commun des modules par défaut — on mesure le menu qui se voit : le menu du module, ou les onglets RH en habillage classique)
+await page.setViewportSize({width:390,height:844});await wait(400);await tab('htRh');await rhTab('cpt');o=await T(()=>{const t=document.querySelector('#eq-app .mc-nav, #eq-app .rh-tabs:not(.mc-cache)').getBoundingClientRect();return {vw:window.innerWidth,doc:document.documentElement.scrollWidth,tabs:[Math.round(t.left),Math.round(t.right)],petit:[...document.querySelectorAll('#eq-app .mc-nav button, #eq-app .rh-tabs:not(.mc-cache) button')].filter(b=>b.getBoundingClientRect().height<32).length};});
 console.log('p10) téléphone :',J(o),'console :',J(logs.slice(0,5)));C.p10=o.doc<=o.vw+1&&o.tabs[0]>=0&&o.tabs[1]<=o.vw+1&&o.petit===0&&logs.length===0;
 console.log('RÉSULTATS',J(C));const KO=Object.entries(C).filter(([,v])=>!v).map(([k])=>k);console.log('RESULTAT: '+(KO.length?'ECHEC '+KO.join(','):'TOUT VERT'));await browser.close();process.exit(KO.length?1:0);

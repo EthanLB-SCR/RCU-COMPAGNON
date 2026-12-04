@@ -33,7 +33,8 @@ const n3={other,scene:await page.evaluate(()=>window.TRACE.monde3d().state.scene
 console.log('n3) visite :',J(n3));C.n3=!!other&&n3.scene==='visit'&&n3.figs===1;
 // ── n4) réglages : « Qui est dans quel dépôt » — un menu par personne ; changer = même donnée que le Planning (people.secteur)
 await page.evaluate(()=>{window.TRACE.showScreen('home');window.TRACE.renderHome();});await W(400);await home('htEnt');await W(1500);
-const rr=await page.$('#eq-app .ac-row[data-v="x:monde:cfg"]');if(rr){await rr.click();await W(500);}
+/* 04/12 : cadre commun des modules (défaut) — la ligne « Bureau 3D · réglage » est dans le menu ; l'ancienne ligne est gardée cachée : on touche celle qui se voit */
+const rr=await page.$('#eq-app [data-v="x:monde:cfg"]:visible');if(rr){await rr.click();await W(500);}
 const target=await page.evaluate(()=>{const c=window.TRACE.monde.ctx();const p=c.people.find(x=>x.active!==false&&x.poste!=='visiteur'&&x.id!=='ethan'&&x.id!=='l:ethan'&&c.secteurDe(x)!=='idf');return p?p.id:null;});
 const n4a=await page.evaluate(id=>{const card=document.querySelector('#eq-app #m3d-quiou');const sel=card&&[...card.querySelectorAll('select[data-xin^="monde|sect|"]')];return {card:!!card,n:sel?sel.length:0,has:!!(sel&&sel.find(s=>s.dataset.xin==='monde|sect|'+id))};},target);
 await page.evaluate(id=>{const s=[...document.querySelectorAll('#eq-app select[data-xin^="monde|sect|"]')].find(x=>x.dataset.xin==='monde|sect|'+id);if(s){s.value='idf';s.dispatchEvent(new Event('change',{bubbles:true}));}},target);await W(700);

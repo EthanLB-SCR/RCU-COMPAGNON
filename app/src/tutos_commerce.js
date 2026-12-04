@@ -16,9 +16,9 @@
 const C=(a,k)=>!a||!a.can||a.can(k);      /* a le droit (vrai sans API : catalogue, tests) */
 const F=(a,k)=>!a||!a.feat||a.feat(k);    /* option ouverte */
 const NC=(a,k)=>!!a&&!!a.can&&!a.can(k);  /* n'a PAS le droit */
-const SEGS='#homeBody .af-segs';                                                                      /* Commerce : 📊 Reporting · 📝 Devis… · ⚙ Base de prix SCR */
+const SEGS='#homeBody .mc-nav, #homeBody .af-segs'; /* 04/12 : le menu à gauche (cadre commun), ou l'ancienne barre */                                                                      /* Commerce : 📊 Reporting · 📝 Devis… · ⚙ Base de prix SCR */
 const ONGLETS='#homeBody .eq-filtres:has([data-v="tab|fiche"]), #homeBody .af-head + .eq-filtres';  /* une affaire : Fiche · 1 · Dossier … Tracé & chantiers */
-const RUBR='#homeBody .eq-filtres:has([data-v="mag|mseg|dem"])';                                      /* Magasin : 📋 Demandes … ⚙ Catalogue */
+const RUBR='#homeBody .mc-nav:has([data-v="mag|mseg|dem"]), #homeBody .eq-filtres:has([data-v="mag|mseg|dem"])';                                      /* Magasin : 📋 Demandes … ⚙ Catalogue */
 const af=v=>`#homeBody [data-act="af"][data-v="${v}"]`,fl=v=>`#homeBody [data-act="fl"][data-v="${v}"]`,mag=v=>`#homeBody [data-act="x"][data-v="mag|mseg|${v}"]`;
 
 /* 24/11 nuit : Flotte — le module (11/11) pour qui a « gérer la flotte » (administrateur compris), l'ancien écran pour les autres (et l'écran de test du serveur local) : flotte_donnees.js → peut / ANCIEN */

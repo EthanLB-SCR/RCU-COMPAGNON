@@ -22,7 +22,7 @@ const pointe=a=>{try{const T=window.TRACE;const acc=T&&T.acces&&T.acces.current&
 /* sur l'écran k (ou dans le module k), l'étape n'apparaît que si q est affiché ; ailleurs, f décide (droits, options) */
 const siEcran=(k,q,f)=>a=>(k.includes(':')?sur(a,k):dans(a,k))?vu(q):(!f||!!f(a));
 const siHub=(q,f)=>a=>sur(a,'equipe')?vu(q):(!f||!!f(a)); /* lignes du hub Équipe (pas dans ses sous-écrans) */
-const CH=v=>'#eq-app .eq-subs [data-v="'+v+'"]'; /* une rubrique de Compagnon */
+const CH=v=>'#eq-app .mc-nav [data-act="sub"][data-v="'+v+'"], #eq-app .eq-subs [data-v="'+v+'"]'; /* 04/12 : le menu à gauche (cadre commun), ou l'ancienne barre */ /* une rubrique de Compagnon */
 const QSE=a=>adm()||can(a,'qse.manage');
 
 export const NOMS={
@@ -50,17 +50,17 @@ accueil:[
 
 /* ═══ COMPAGNON — vue d'ensemble (8 étapes au plus : voir l'en-tête) ═══ */
 compagnon:[
-  {sel:'#eq-app .eq-subs',titre:'Compagnon, ton espace',texte:"Tout ce qui te concerne : pointage, heures, documents, matériel. Glisse la barre pour voir tes rubriques ; « ? » relance le tutoriel."},
+  {sel:'#eq-app .mc-nav, #eq-app .eq-subs',titre:'Compagnon, ton espace',texte:"Tout ce qui te concerne : pointage, heures, documents, matériel. Tes rubriques sont dans le menu, à gauche sur ordinateur, en haut au téléphone (glisse-le) ; « ? » relance le tutoriel."},
   {sel:'#eq-app section.ptc, '+CH('moi'),titre:'Accueil et pointage',texte:"L'Accueil, c'est ta journée : chantier, demain, échéances, ta fiche. Pointe ici : « ▶ Commencer la journée », la pause, la fin.",si:siEcran('compagnon',CH('heures'),pointe)},
   {sel:CH('moi'),titre:'Accueil : ta journée',texte:"Ton chantier du jour, demain, tes notes de frais, tes échéances et ta fiche : tout d'un coup d'œil.",si:a=>dans(a,'compagnon')?!vu(CH('heures')):!pointe(a)},
-  {sel:CH('docs')+', #eq-app .eq-subs',titre:'Documents',texte:"Règlement, notes de service, flash info : à lire jusqu'en bas, puis à signer au doigt sous 7 jours. La pastille rouge compte ce qui reste."},
-  {sel:CH('planning')+', #eq-app .eq-subs',titre:'Planning',texte:"Ta semaine jour par jour : ton chantier, avec qui, tes objectifs. « Semaine prochaine » pour savoir où tu vas lundi.",si:siEcran('compagnon',CH('planning'),a=>feat(a,'planning'))},
-  {sel:CH('heures')+', '+CH('prod')+', #eq-app .eq-subs',titre:'Heures et Productions',texte:"Heures : tes journées pointées, ce qui est validé, ta navette du mois. Productions : tes soudures et manchons comptés sur le plan.",si:siEcran('compagnon',CH('heures')+', '+CH('prod'),pointe)},
-  {sel:CH('frais')+', #eq-app .eq-subs',titre:'Notes de frais',texte:"Une dépense avancée pour le chantier : le montant, le ticket en photo, c'est envoyé. Ton conducteur valide, le bureau rembourse.",si:siEcran('compagnon',CH('frais'),a=>feat(a,'frais'))},
-  {sel:CH('habs')+', #eq-app .eq-subs',titre:'Passeport et Avatar',texte:"Passeport : tes habilitations, à jour ou à renouveler. Avatar : ton personnage dans l'appli, il porte tes récompenses."},
-  {sel:CH('mag')+', '+CH('dem')+', #eq-app .eq-subs',titre:'Mes demandes',texte:"Besoin de matériel pour ton chantier ? « ＋ Nouvelle demande », puis tu suis l'état : avec un magasin, tu la retires au dépôt ; sinon l'encadrement la commande et la fait livrer.",si:siEcran('compagnon',CH('mag')+', '+CH('dem'),a=>feat(a,'magasin')||feat(a,'demandes'))},
-  {sel:CH('vlaisse')+', #eq-app .eq-subs',titre:'Véhicule laissé',texte:"Un véhicule t'attend sur un chantier ou au dépôt : lis son état des lieux, puis signe pour le prendre.",si:a=>dans(a,'compagnon')&&vu(CH('vlaisse'))},
-  {sel:CH('chantiers')+', #eq-app .eq-subs',titre:'Chantiers',texte:"Les chantiers dont tu es chef ou conducteur : avancement, stock, engins.",si:a=>dans(a,'compagnon')&&vu(CH('chantiers'))}
+  {sel:CH('docs')+', #eq-app .mc-nav, #eq-app .eq-subs',titre:'Documents',texte:"Règlement, notes de service, flash info : à lire jusqu'en bas, puis à signer au doigt sous 7 jours. La pastille rouge compte ce qui reste."},
+  {sel:CH('planning')+', #eq-app .mc-nav, #eq-app .eq-subs',titre:'Planning',texte:"Ta semaine jour par jour : ton chantier, avec qui, tes objectifs. « Semaine prochaine » pour savoir où tu vas lundi.",si:siEcran('compagnon',CH('planning'),a=>feat(a,'planning'))},
+  {sel:CH('heures')+', '+CH('prod')+', #eq-app .mc-nav, #eq-app .eq-subs',titre:'Heures et Productions',texte:"Heures : tes journées pointées, ce qui est validé, ta navette du mois. Productions : tes soudures et manchons comptés sur le plan.",si:siEcran('compagnon',CH('heures')+', '+CH('prod'),pointe)},
+  {sel:CH('frais')+', #eq-app .mc-nav, #eq-app .eq-subs',titre:'Notes de frais',texte:"Une dépense avancée pour le chantier : le montant, le ticket en photo, c'est envoyé. Ton conducteur valide, le bureau rembourse.",si:siEcran('compagnon',CH('frais'),a=>feat(a,'frais'))},
+  {sel:CH('habs')+', #eq-app .mc-nav, #eq-app .eq-subs',titre:'Passeport et Avatar',texte:"Passeport : tes habilitations, à jour ou à renouveler. Avatar : ton personnage dans l'appli, il porte tes récompenses."},
+  {sel:CH('mag')+', '+CH('dem')+', #eq-app .mc-nav, #eq-app .eq-subs',titre:'Mes demandes',texte:"Besoin de matériel pour ton chantier ? « ＋ Nouvelle demande », puis tu suis l'état : avec un magasin, tu la retires au dépôt ; sinon l'encadrement la commande et la fait livrer.",si:siEcran('compagnon',CH('mag')+', '+CH('dem'),a=>feat(a,'magasin')||feat(a,'demandes'))},
+  {sel:CH('vlaisse')+', #eq-app .mc-nav, #eq-app .eq-subs',titre:'Véhicule laissé',texte:"Un véhicule t'attend sur un chantier ou au dépôt : lis son état des lieux, puis signe pour le prendre.",si:a=>dans(a,'compagnon')&&vu(CH('vlaisse'))},
+  {sel:CH('chantiers')+', #eq-app .mc-nav, #eq-app .eq-subs',titre:'Chantiers',texte:"Les chantiers dont tu es chef ou conducteur : avancement, stock, engins.",si:a=>dans(a,'compagnon')&&vu(CH('chantiers'))}
 ],
 
 'compagnon:docs':[
