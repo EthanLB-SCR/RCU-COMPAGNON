@@ -85,6 +85,7 @@ export default {
  /* ── 🏢 le Bureau du chantier ── */
  'chantier:bureau':[
   {sel:'#bureau .ac-bhero',titre:"Aujourd'hui sur ce chantier",texte:"Le % soudé, le chef et le conducteur, la météo et qui est placé aujourd'hui (planning). La première chose à regarder en arrivant."},
+  {sel:'#bureau [data-nc-fiche]',titre:"✎ Fiche du chantier",texte:"Adresse, chef de chantier, conducteur, horaires, rassemblement : le chef et le bureau les changent ici. La même fiche que le planning.",si:a=>C(a,'site.tracer')||C(a,'planning.edit')||C(a,'dossier.edit')}, /* 07/12 : chef de chantier et bureau */
   {sel:'#bureau .okbox, #bureau .ac-notif',titre:"Ce qui t'attend ici",texte:"Ton accueil chantier, un quart d'heure sécurité, des documents à émarger, tes tâches : touche une ligne pour t'en occuper. Bandeau vert : rien ne t'attend."},
   {sel:'#bureau .ac-notif.warn, #bureau .ac-kt.bad, #bureau .ac-kt.warn',titre:"Ce qui coince",texte:"Pour l'encadrement : les points bloquants (✗) et à surveiller (!) du chantier. Touche une ligne pour ouvrir l'onglet concerné.",si:ENC},
   {sel:'#bureau .ac-kt.ok, #bureau .ac-kt.warn, #bureau .ac-kt.bad, #bureau .ac-kt.off',titre:"La checklist du chantier",texte:"Une case par sujet : ✓ complet, ! manque, ✗ bloquant, ○ pas commencé. 👥 Équipe et ⏱ Pointages ouvrent Pilotage.",si:ENC},
@@ -95,6 +96,7 @@ export default {
  ],
  /* ── 💬 la Conversation ── */
  'chantier:conv':[
+  {sel:'#convview .cvChans',titre:"Les conversations",texte:"💬 Général et vos fils à part (« ＋ Conversation » : organisation des chefs, photos des barrières…). Un message part dans la conversation choisie."}, /* 07/12 */
   {sel:'#cvList',titre:"Le fil du chantier",texte:"Messages, notes posées sur le plan, tâches : tout reste ici, daté et signé. Le 📍 d'une note la montre sur le plan."},
   {sel:'#convview .cvFilters',titre:"Retrouver un message",texte:"Filtre : 💬 Messages, 📍 Sur le plan, ☐ À faire, 👤 Mes tâches, ✓ Faites. 📅 Période et Type valent aussi pour les pastilles du plan."},
   {sel:'#convview .cvCats',titre:"Le type du message",texte:"Choisis d'abord le type (🚧 Balisage, ⛏️ Tranchée, 🦺 Sécurité…) : son icône apparaît sur le plan et sert de filtre.",si:a=>C(a,'conv.post')},
@@ -115,6 +117,7 @@ export default {
  ],
  /* ── ⛑️ QSE du chantier ── */
  'chantier:qse':[
+  {sel:'#qse [data-qse-base]',titre:"La base de chaque chantier",texte:"Deux signatures pour chacun : ① l'accueil chantier, ② le PPSPS. Le PPSPS déposé au Dossier est à signer d'office."}, /* 07/12 */
   {sel:'#qse-parcours, #qse .okbox',titre:"🦺 Ton accueil chantier",texte:"Une fois par chantier, avant de commencer : PPSPS, 10 points (DICT, prévention), signature au doigt. 10 à 15 minutes, ta fiche d'accueil est produite à la fin.",si:a=>C(a,'qse.sign')},
   {sel:'#qse-acc',titre:"Le registre des accueils",texte:"L'émargement de chaque arrivant sur ce chantier, avec la date. « 🖨 Feuille d'émargement » en sort une version papier."},
   {sel:'#qse-accext',titre:"👤 Accueillir sans compte",texte:"Un intérimaire, un sous-traitant ou un visiteur sans compte : déroule son accueil sur ton téléphone, il signe au doigt.",si:a=>C(a,'qse.manage')},
@@ -125,12 +128,12 @@ export default {
  ],
  /* ── 📷 DOE et exports ── */
  'chantier:export':[
-  {sel:'#exportview .doeParts',titre:"📁 Le dossier DOE complet",texte:"Coche ce qu'il contient : carnet de soudage, plan numéroté, photos par n° de soudure, plan interactif, modifications, dossier administratif, données."},
+  {sel:'#doeLink',titre:"① 🔗 Le lien pour le client",texte:"« Plan interactif : lien à envoyer » : à coller dans un mail, il s'ouvre sur PC comme sur téléphone. Les messageries bloquent les fichiers .html."},
+  {sel:'#doeViewer, #doeMail',titre:"Sans lien : .html ou .zip",texte:"Le même plan en .html ou en .zip, pour WeTransfer, OneDrive ou une clé USB. Dans le dossier DOE, il marche même hors ligne."},
+  {sel:'#doeCarnet, #doePlan',titre:"② Imprimer : carnet et plan",texte:"📕 Carnet de soudage, 🗺 Plan des soudures numérotées : ils s'ouvrent dans un nouvel onglet, avec « Imprimer / enregistrer en PDF »."},
+  {sel:'#exportview .doeParts',titre:"③ 📁 Le dossier DOE complet",texte:"Coche ce qu'il contient : carnet de soudage, plan numéroté, photos par n° de soudure, plan interactif, modifications, dossier administratif, données."},
   {sel:'#exportview .doeOpts',titre:"Les réglages du plan",texte:"Soudures documentées ou toutes, photos, format (A4 à A0), échelle et orientation des planches."},
   {sel:'#doeZip',titre:"📁 Fabriquer le dossier DOE",texte:"Un .zip complet, prêt à remettre. Reste connecté pendant la fabrication : les photos viennent du serveur."},
-  {sel:'#doeCarnet, #doePlan',titre:"À la carte : carnet et plan",texte:"📕 Carnet de soudage, 🗺 Plan des soudures numérotées : ils s'ouvrent dans un nouvel onglet, avec « Imprimer / enregistrer en PDF »."},
-  {sel:'#doeLink',titre:"🔗 Le lien pour le client",texte:"« Plan interactif : lien à envoyer » : à coller dans un mail, il s'ouvre sur PC comme sur téléphone. Les messageries bloquent les fichiers .html."},
-  {sel:'#doeViewer, #doeMail',titre:"🧭 Le plan interactif en fichier",texte:"Le même plan en .html ou en .zip, pour WeTransfer, OneDrive ou une clé USB. Dans le dossier DOE, il marche même hors ligne."},
   {titre:"Avant d'envoyer",texte:"En bas, « Ce que contient ce chantier » : soudures documentées, photos, intervenants. Tout vient des fiches saisies sur le terrain : vérifie qu'il ne manque rien."}
  ],
  /* ── 🎖 Liste des soudures (⋯ Plus) ── */

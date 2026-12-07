@@ -1760,7 +1760,7 @@ const todayIso=()=>DATA?DATA.today:TODAY();
 const yesterdayIso=()=>{const d=D(todayIso());d.setDate(d.getDate()-(d.getDay()===1?3:1));return iso(d);};
 /* ce que l'appli sait sur l'appareil : conversations, QSE, stock, annulations des chantiers chargés ici (copies complètes) */
 function netsLocal(){try{return (A.nets&&A.nets())||[];}catch(e){return [];}}
-const liveMsgs=net=>(net&&net.conv&&Array.isArray(net.conv.msgs)?net.conv.msgs:[]).filter(m=>m&&!m.deleted);
+const liveMsgs=net=>(net&&net.conv&&Array.isArray(net.conv.msgs)?net.conv.msgs:[]).filter(m=>m&&!m.deleted&&m.kind!=='chan'); /* 07/12 : une conversation créée n'est pas un message */
 const qseReq=d0=>d0.required!==undefined?!!d0.required:(d0.type==='pdf'||d0.type==='accueil');
 const qseSigned=(d0,name,key)=>{const nn=String(name||'').trim().toLowerCase();return (d0.sigs||[]).some(s2=>(key&&s2.uid&&s2.uid===key)||String(s2.name||'').trim().toLowerCase()===nn);};
 const whenOf=at=>{if(!at)return '';const t=Date.parse(at);if(!isFinite(t))return '';const d=Date.now()-t;if(d<3600e3)return 'il y a '+Math.max(1,Math.round(d/60e3))+' min';if(d<86400e3)return String(new Date(t).getHours())+' h '+String(new Date(t).getMinutes()).padStart(2,'0');if(d<172800e3)return 'hier';return fDate(at.slice(0,10)).slice(0,5);};

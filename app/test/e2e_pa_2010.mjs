@@ -107,7 +107,7 @@ out.btn=await page.evaluate(()=>{const b=document.getElementById('btnPoints');if
 await shot(page,'pc_3_onglet_points_vide');
 console.log('c1) chef, chantier et points :',JSON.stringify(out));
 C.c1=out.srv&&out.pts.length===5&&out.pts.includes('L1|vanne@20.0:vanne:○:true')&&out.pts.includes('L1|purge@35.0:purge:○:true')&&out.pts.includes('L1|vidange@50.0:vidange:○:true')&&out.pts.includes('L1|sst@120.0:sst:○:true')&&out.pts.includes('L1|sst@0.0:sst:○:true')
-  &&out.z8===5&&out.z2===0&&out.z20.n>=1&&out.z20.inNet===0&&out.disp.cb&&out.disp.off===0&&out.disp.on>=1&&/Points de contrôle/.test(out.disp.label)
+  &&out.z8===out.pts.filter(k=>!/:(sst|racc|bypass):/.test(k)).length&&out.z8===3 /* 07/12 : un seul point par bout de ligne — les pastilles 🏭 / 🔗 des bouts ne sont plus dessinées (constats par la fiche du point ◆) */&&out.z2===0&&out.z20.n>=1&&out.z20.inNet===0&&out.disp.cb&&out.disp.off===0&&out.disp.on>=1&&/Points de contrôle/.test(out.disp.label)
   &&out.fiche.sel==='pt:'+VK&&out.fiche.show&&/Vanne DN100/.test(out.fiche.txt)&&/Rue Fictive/.test(out.fiche.txt)&&/PK 20 m/.test(out.fiche.txt)&&out.fiche.btn.length===2&&out.fiche.btn.every(b=>b.h>=48)&&/état non renseigné/.test(out.fiche.txt)&&out.fiche.piece
   &&out.piece.sel==='el'&&out.piece.fils&&out.piece.bloc&&out.back==='pt:'+VK&&out.btn&&out.btn.tab==='points'&&/Points de contrôle/.test(out.btn.h2)&&out.btn.tabBtn&&out.btn.rows===5;
 await ctx.close();

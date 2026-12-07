@@ -123,7 +123,7 @@ for(const [k,tab] of [['chantier:bureau','bureau'],['chantier:conv','conv'],['ch
 o.appShift=await page.evaluate(()=>document.getElementById('app').scrollTop); /* note moteur (tuto.js, hors lot) : scrollIntoView d'une cible sous la ligne de flottaison décale aussi #app (overflow:hidden, 27 px de trop à cause de #sheet caché) */
 console.log('c4) Vie du chantier :');Object.entries(R4).forEach(([kw,{w,r}])=>{report(kw+' (where '+w+')',r);});
 console.log('   note moteur : #app décalé de',o.appShift,'px après le dernier tutoriel (scrollIntoView du moteur — à corriger dans tuto.js, pas dans ce lot)');
-const N4={'chantier:bureau|ethan':8,'chantier:bureau|karim':3,'chantier:conv|ethan':7,'chantier:conv|karim':6,'chantier:admin|ethan':7,'chantier:admin|karim':5,'chantier:qse|ethan':7,'chantier:qse|karim':5};
+const N4={'chantier:bureau|ethan':9,'chantier:bureau|karim':3,'chantier:conv|ethan':8,'chantier:conv|karim':7,'chantier:admin|ethan':7,'chantier:admin|karim':5,'chantier:qse|ethan':8,'chantier:qse|karim':6}; /* 07/12 : + « ✎ Fiche du chantier » (Bureau, chef / bureau), « Les conversations », « La base de chaque chantier » (QSE) */
 C.c4=Object.entries(R4).every(([kw,{w,r}])=>w===kw.split('|')[0]&&r.ok&&r.n===N4[kw]);
 
 /* ── c5 : DOE et exports, Récapitulatif (Ethan), Liste des soudures (Karim) ── */

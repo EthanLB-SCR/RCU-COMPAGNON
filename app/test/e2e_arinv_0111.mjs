@@ -1,7 +1,7 @@
 // e2e_arinv_0111 — 01/11 (Ethan : inversion aller / retour = « aller rouge à droite, la chaufferie dans le dos ; si c'est l'inverse, c'est inversé » ;
 //   « pour le manchonneur, au moment de faire les fils sur les tés, un rappel de regarder le plan de bouclage ou de demander au chef comment on boucle »)
 //  c1  traceur : le bouton de la ligne dit « Inversion A/R » (rouge) quand l'aller est à gauche, « Aller à droite » sinon
-//  c2  plan du chantier : repères « ⇄ A/R » sur la ligne inversée seulement (au départ puis tous les 60 m)
+//  c2  plan du chantier : la ligne inversée seulement, en surbrillance rouge translucide (07/12 : plus de pastille « ⇄ A/R ») ; légende « sens inversé à contrôler »
 //  c3  fiche d'une soudure de la ligne inversée : alerte en tête ; ligne normale : rien
 //  c4  soudure au té (sortie de té) : rappel du plan de bouclage à l'étape ② Fils raccordés ; soudure courante loin du té : pas de rappel
 //  c5  zéro erreur de page
@@ -21,8 +21,8 @@ await page.click('#svGo');await page.waitForTimeout(1500);await page.setViewport
 await page.evaluate(()=>{try{window.TRACE.tuto.close(null);}catch(e){}});
 o.ids=await page.evaluate(()=>{const T=window.TRACE;T.state.userId='julien';const L1=Object.values(T.lines).find(l=>!l.parent);const L2=Object.values(T.lines).find(l=>l.parent);T.renderAll();return {l1:L1.id,l2:L2.id,inv1:L1.inv,inv2:L2.inv,len1:+(L1.length||0).toFixed(1)};});
 await page.waitForTimeout(300);
-o.marks=await page.evaluate(ids=>({l1:document.querySelectorAll(`#net .arInv[data-l="${ids.l1}"]`).length,l2:document.querySelectorAll(`#net .arInv[data-l="${ids.l2}"]`).length}),o.ids);
-C.c2=o.ids.inv1===true&&o.ids.inv2===false&&o.marks.l1===0&&o.marks.l2>=1;
+o.marks=await page.evaluate(ids=>({l1:document.querySelectorAll(`#net .arInv[data-l="${ids.l1}"]`).length,l2:document.querySelectorAll(`#net .arInv[data-l="${ids.l2}"]`).length,pills:document.querySelectorAll('#net g.arInv').length,halo:document.querySelectorAll(`#net path.arHalo[data-l="${ids.l2}"]`).length,leg:(document.querySelector('#legend [data-arleg]')||{}).textContent||'',tog:(document.querySelector('#legend .legTog')||{}).textContent||''}),o.ids);
+C.c2=o.ids.inv1===true&&o.ids.inv2===false&&o.marks.l1===0&&o.marks.l2>=1&&o.marks.pills===0&&o.marks.halo===1&&/sens inversé à contrôler/.test(o.marks.leg+' '+o.marks.tog); /* 07/12 : surbrillance + légende, plus de pastille */
 const sheet=async(lid,i)=>{await page.evaluate(([lid,i])=>{window.TRACE.openJoint(lid,'A',i);},[lid,i]);await page.waitForTimeout(400);return page.evaluate(()=>{const s=document.getElementById('sheet');return {box:!!s.querySelector('.arInvBox'),boxFirst:(()=>{const h=s.querySelector(':scope > .head');return !!(h&&h.nextElementSibling&&h.nextElementSibling.classList.contains('arInvBox'));})(),tee:!!s.querySelector('.teeRemind'),teeOut:null};});};
 o.s2=await sheet(o.ids.l2,0);o.s2.teeOut=await page.evaluate(lid=>!!window.TRACE.lines[lid].cond.A.joints[0].teeOut,o.ids.l2);
 o.s1=await sheet(o.ids.l1,0);o.s1.teeOut=await page.evaluate(lid=>!!window.TRACE.lines[lid].cond.A.joints[0].teeOut,o.ids.l1);
