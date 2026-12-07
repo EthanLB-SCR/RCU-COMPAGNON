@@ -38,20 +38,22 @@ const mtxt=()=>page.evaluate(()=>{const m=document.querySelector('#modal.show');
 const closeM=()=>page.evaluate(()=>{const b=document.querySelector('#modal.show [data-close]');if(b)b.click();});
 const sign=async id=>{const b=await page.locator('#'+id).boundingBox();if(!b)return false;await page.mouse.move(b.x+20,b.y+b.height*0.6);await page.mouse.down();for(let i=1;i<=12;i++)await page.mouse.move(b.x+20+i*(b.width-40)/12,b.y+b.height*(0.6+0.25*Math.sin(i)));await page.mouse.up();return true;};
 const set=(sel,v)=>page.evaluate(([s,x])=>{const e=document.querySelector(s);e.value=x;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));},[sel,v]);
+/* 04/12 (Ethan : « demander un congé, plutôt dans l'espace compagnon de chacun ») : « ＋ Demander un congé » est dans Compagnon → 🏖 Mes congés ; depuis RH → Absences, le bouton « 🏖 Mes congés » y mène */
+const demNew=async()=>{if(!(await page.$('[data-act="x"][data-v="rh|demnew"]'))){await page.click('[data-act="x"][data-v="rh|moiconges"]');await page.waitForTimeout(500);}await page.click('[data-act="x"][data-v="rh|demnew"]');};
 const dems=()=>page.evaluate(()=>window.TRACE.rh.dem().map(r=>({id:r.id,t:r.t,p:r.p,type:r.type,du:r.du,au:r.au,jours:r.jours,jCpt:r.jCpt,statut:r.statut,sig:!!(r.sig&&/^data:image\/png/.test(r.sig.png||'')),val:r.val?r.val.par:'',refus:r.refus?r.refus.motif:'',absId:r.absId||'',abs:r.abs||''})));
 const absK=()=>page.evaluate(()=>window.TRACE.rh.rows('rhabs').filter(a=>a.p==='l:karim').map(a=>({id:a.id,type:a.type,du:a.du,au:a.au,jours:a.jours,jCpt:a.jCpt,dem:a.dem||'',sigSal:!!(a.sigSal&&a.sigSal.png),sigResp:!!(a.sigResp&&a.sigResp.png),aSigner:!!a.aSigner,pKey:a.pKey||''})));
 const navLabs=async(pid,mon)=>page.evaluate(([p,m])=>{const R=window.TRACE.espace.navette(p,'2026-12');const w=R.N.weeks.find(x=>x.mon===m);return w&&w.liss?w.liss.jours.slice(0,5).map(j=>j.lab||''):null;},[pid,mon]);
 // ── d1) Karim demande un congé
 await as('karim');await goRh('abs');
 let out={card:/Mes demandes de congé/.test(await txt()),aTraiter:/Demandes de congé à traiter/.test(await txt())};
-await page.click('[data-act="x"][data-v="rh|demnew"]');await wait(400);
+await demNew();await wait(400);
 out.modal=/Demander un congé/.test(await mtxt());
 await set('#dm-du','2026-12-07');await set('#dm-au','2026-12-11');await wait(100);out.jAuto=await page.$eval('#dm-j',e=>e.value);
 await set('#dm-cpt','2.5');await page.click('#dm-ok');await wait(200);out.errSig=await page.$eval('#dm-err',e=>e.hidden?'':e.textContent);
 await set('#dm-cpt','6');await sign('dm-pad');await page.click('#dm-ok');await wait(200);out.errCpt=await page.$eval('#dm-err',e=>e.hidden?'':e.textContent);
 await set('#dm-cpt','2.5');await page.click('#dm-ok');await wait(600);out.closed=!(await page.$('#modal.show'));
 out.dems=await dems();out.list=await txt();
-await page.click('[data-act="x"][data-v="rh|demnew"]');await wait(400);await set('#dm-du','2026-12-09');await set('#dm-au','2026-12-09');await sign('dm-pad');await page.click('#dm-ok');await wait(200);out.errChev=await page.$eval('#dm-err',e=>e.hidden?'':e.textContent);
+await demNew();await wait(400);await set('#dm-du','2026-12-09');await set('#dm-au','2026-12-09');await sign('dm-pad');await page.click('#dm-ok');await wait(200);out.errChev=await page.$eval('#dm-err',e=>e.hidden?'':e.textContent);
 await set('#dm-du','2026-12-10');await set('#dm-au','2026-12-08');await wait(100);out.auFix=await page.$eval('#dm-au',e=>e.value);await closeM();await wait(200); /* une fin avant le début est recalée sur le début */
 const d0=(out.dems||[]).find(d=>d.t==='dem');
 console.log('d1)',J({...out,list:out.list.slice(out.list.indexOf('Mes demandes'),out.list.indexOf('Mes demandes')+200)}));
@@ -72,19 +74,19 @@ C.d3=out.afaire&&out.card&&/Karim/.test(out.m)&&/07\/12\/2026 au 11\/12\/2026/.t
   &&out.abs.length===1&&a0.type==='cp'&&a0.du==='2026-12-07'&&a0.au==='2026-12-11'&&a0.jours===5&&a0.jCpt===2.5&&a0.dem===(d0&&d0.id)&&a0.sigSal&&a0.sigResp&&/^l:karim\|/.test(a0.id)&&a0.pKey==='l:karim'
   &&d1.statut==='accorde'&&d1.absId===a0.id&&!!d1.val&&/dont 2,5 j sur le compteur/.test(out.list)&&/demandée et signée par le salarié · accordée/.test(out.list)&&!/Demandes de congé à traiter/.test(out.list);
 // ── d4) la navette, et ce que voit Karim
-out={lab:await navLabs('l:karim','2026-12-07')};await as('karim');await goRh('abs');out.list=await txt();
+out={lab:await navLabs('l:karim','2026-12-07')};await as('karim');await goRh('abs');await page.click('[data-act="x"][data-v="rh|moiconges"]');await wait(500);out.list=await txt(); /* 04/12 : ses demandes = Compagnon → 🏖 Mes congés */
 console.log('d4)',J({lab:out.lab,list:out.list.slice(out.list.indexOf('Mes demandes'),out.list.indexOf('Mes demandes')+220)}));
 C.d4=J(out.lab)===J(['CONGÉS PAYÉS','CONGÉS PAYÉS','CONGÉS PAYÉS','CONGÉS PAYÉS','CONGÉS PAYÉS'])&&/✓ Accordée par/.test(out.list);
 // ── d5) refus avec motif
-await page.click('[data-act="x"][data-v="rh|demnew"]');await wait(400);await page.selectOption('#dm-type','rtt');await set('#dm-du','2026-12-14');await set('#dm-au','2026-12-14');await sign('dm-pad');await page.click('#dm-ok');await wait(500);
+await demNew();await wait(400);await page.selectOption('#dm-type','rtt');await set('#dm-du','2026-12-14');await set('#dm-au','2026-12-14');await sign('dm-pad');await page.click('#dm-ok');await wait(500);
 await as('ethan');await goRh('abs');await page.click('#eq-app [data-dem] [data-act="x"][data-v^="rh|demv|"]');await wait(400);
 await page.click('#dd-ko');await wait(200);out={errMot:await page.$eval('#dd-err',e=>e.hidden?'':e.textContent)};
 await set('#dd-mot','Chantier fictif à finir cette semaine-là');await page.click('#dd-ko');await wait(500);
-await as('karim');await goRh('abs');out.list=await txt();out.dems=(await dems()).filter(d=>d.type==='rtt');
+await as('karim');await goRh('abs');await page.click('[data-act="x"][data-v="rh|moiconges"]');await wait(500);out.list=await txt();out.dems=(await dems()).filter(d=>d.type==='rtt');
 console.log('d5)',J({errMot:out.errMot,dems:out.dems,list:out.list.slice(out.list.indexOf('Mes demandes'),out.list.indexOf('Mes demandes')+320)}));
 C.d5=/motif/.test(out.errMot)&&out.dems.length===1&&out.dems[0].statut==='refuse'&&/Chantier fictif/.test(out.dems[0].refus)&&/✗ Refusée par .*Chantier fictif à finir/.test(out.list)&&(await absK()).length===1;
 // ── d6) annulation par le salarié
-await page.click('[data-act="x"][data-v="rh|demnew"]');await wait(400);await set('#dm-du','2026-12-21');await set('#dm-au','2026-12-22');await sign('dm-pad');await page.click('#dm-ok');await wait(500);
+await demNew();await wait(400);await set('#dm-du','2026-12-21');await set('#dm-au','2026-12-22');await sign('dm-pad');await page.click('#dm-ok');await wait(500);
 const d21=(await dems()).find(d=>d.du==='2026-12-21');await page.click('[data-act="x"][data-v="rh|demx|'+d21.id+'"]');await wait(500);
 out={st:((await dems()).find(d=>d.id===d21.id)||{}).statut};await as('ethan');await goRh('abs');out.list=await txt();
 console.log('d6)',J({st:out.st,aTraiter:/Demandes de congé à traiter/.test(out.list)}));C.d6=out.st==='annulee'&&!/Demandes de congé à traiter/.test(out.list);
@@ -99,8 +101,8 @@ await as('ethan');await goRh('abs');out.rh=await txt();
 console.log('d7)',J({chk:out.chk,a:out.a,afaire:/1\s*absence à signer/.test(out.home),card:out.card,m:out.m.slice(0,160),err:out.err,after:out.after,sig:out.sig}));
 C.d7=out.chk===true&&out.a.aSigner===true&&out.a.type==='evt'&&/1\s*absence à signer/.test(out.home)&&out.card&&/Signer mon absence/.test(out.m)&&/Signe dans le cadre/.test(out.err)&&!out.after&&out.sig.length===1&&out.sig[0].abs===out.a.id&&/^l:karim\|s\|/.test(out.sig[0].id)&&/✍ signée par le salarié/.test(out.rh);
 // ── d8) Ethan ne traite pas sa propre demande
-await page.click('[data-act="x"][data-v="rh|demnew"]');await wait(400);await set('#dm-du','2027-01-04');await set('#dm-au','2027-01-05');await sign('dm-pad');await page.click('#dm-ok');await wait(500);
-out={list:await txt(),btn:await page.evaluate(()=>!!document.querySelector('#eq-app [data-dem] [data-v^="rh|demv|"]'))};
+await demNew();await wait(400);await set('#dm-du','2027-01-04');await set('#dm-au','2027-01-05');await sign('dm-pad');await page.click('#dm-ok');await wait(500);
+await goRh('abs');out={list:await txt(),btn:await page.evaluate(()=>!!document.querySelector('#eq-app [data-dem] [data-v^="rh|demv|"]'))}; /* 04/12 : la demande part du Compagnon ; on revient sur RH → Absences */
 console.log('d8)',J({chip:/ta demande/.test(out.list),btn:out.btn}));C.d8=/Demandes de congé à traiter · 1/.test(out.list)&&/ta demande/.test(out.list)&&!out.btn;
 // ── d9) contraventions : trace des statuts, la personne la voit
 await goRh('pv');await page.click('[data-act="x"][data-v="rh|new|rhpv"]');await wait(400);out={opts:await page.$$eval('#rh-statut option',o=>o.map(x=>x.value))};
@@ -117,7 +119,7 @@ C.d9=J(out.opts)===J(['recue','designee','payee_sal','payee_ent','payee','contes
 await as('ethan');await goRh('mut');out=await page.evaluate(()=>{const T=document.querySelector('#eq-app [data-mutall]');if(!T)return null;const rows=[...T.querySelectorAll('tr')];return {grp:rows.filter(r=>r.classList.contains('rh-grp')).map(r=>r.textContent.trim()),first:(rows.find(r=>r.dataset.mutp)||{textContent:''}).textContent.replace(/\s+/g,' '),nina:(rows.find(r=>r.dataset.mutp==='prov:nina')||{textContent:''}).textContent.replace(/\s+/g,' '),sans:rows.filter(r=>/sans ligne/.test(r.textContent)).length,plus:T.querySelectorAll('[data-v^="rh|newp|rhmut|"]').length};});
 console.log('d10)',J(out));C.d10=!!out&&out.grp.length===2&&/^Salariés · \d+/.test(out.grp[0])&&/^Intérimaires · 1/.test(out.grp[1])&&/sans ligne/.test(out.first)&&/Nina/.test(out.nina)&&/agence d'intérim/.test(out.nina)&&out.sans>=1&&out.plus>=out.sans;
 // ── d11) téléphone 390 px
-await page.setViewportSize({width:390,height:844});await as('karim');await goRh('abs');await page.click('[data-act="x"][data-v="rh|demnew"]');await wait(400);
+await page.setViewportSize({width:390,height:844});await as('karim');await goRh('abs');await demNew();await wait(400);
 out=await page.evaluate(()=>({doc:document.documentElement.scrollWidth,pad:(document.getElementById('dm-pad')||{getBoundingClientRect:()=>({width:0})}).getBoundingClientRect().width,btnH:(document.getElementById('dm-ok')||{getBoundingClientRect:()=>({height:0})}).getBoundingClientRect().height}));await closeM();
 console.log('d11)',J(out));C.d11=out.doc<=390&&out.pad>250&&out.btnH>=40;
 C.d12=!logs.length;if(logs.length)console.log('logs',J(logs.slice(0,4)));

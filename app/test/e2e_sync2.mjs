@@ -158,7 +158,7 @@ await xclick(Mg.page,'mag|mopen|'+D1.id);await xclick(Mg.page,'mag|start|'+D1.id
 out.st=REG['magdem|'+D1.id].data.statut;
 await Cp.page.evaluate(()=>document.getElementById('htHome').click());await W(Cp.page,5200);
 out.seenComp=(await notifs(Cp.page)).find(t=>/prête/.test(t))||'';
-out.link2=await clickNotif(Cp.page,/prête/);await W(Cp.page,600);out.landed2=await Cp.page.evaluate(()=>({tab:window.TRACE.state.homeTab,txt:(document.getElementById('eq-app')||{textContent:''}).textContent.replace(/\s+/g,' ').slice(0,200)}));
+out.link2=await clickNotif(Cp.page,/prête/);await W(Cp.page,600);out.landed2=await Cp.page.evaluate(()=>({tab:window.TRACE.state.homeTab,txt:(document.getElementById('eq-app')||{textContent:''}).textContent.replace(/\s+/g,' ').slice(0,400)})); /* 04/12 : 400 (le menu du Compagnon a « 🏖 Mes congés » en plus : le contenu commence plus loin) */
 out.ov=await noOverflow(Cp.page);
 console.log('4) magasin :',JSON.stringify(out));
 C.c4_magasin=out.cat&&out.dem==='envoyee'&&/1 demande à préparer/.test(out.seenMag)&&out.link&&out.landed.tab==='magasin' /* 31/10 (un onglet = un module) : le référent magasin arrive sur son onglet Magasin */&&out.st==='prete'&&/prête/.test(out.seenComp)&&out.link2&&out.landed2.tab==='espace'&&/Prête|prête/.test(out.landed2.txt)&&out.ov;

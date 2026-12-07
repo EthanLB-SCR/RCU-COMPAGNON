@@ -139,13 +139,25 @@ export function parseDateFr(v){if(v===null||v===undefined||v==='')return null;if
   const s=String(v).trim();let m=s.match(/(^|\D)(\d{4})-(\d{2})-(\d{2})/);if(m)return m[2]+'-'+m[3]+'-'+m[4];
   m=s.match(/(^|\D)(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})(\D|$)/);if(m){const y=m[4].length===2?'20'+m[4]:m[4];return y+'-'+pad(+m[3])+'-'+pad(+m[2]);}return null;}
 export const IMPORT_COLS=['Nom','Prénom','Contrat (h / semaine)','Compteur (h)','Plafond du compteur (h)','Heures à reporter (h)','Cas de déplacement forcé (1 à 4, vide = selon la distance)'];
+/* 04/12 (Ethan, L41 : soldes CP et RTT dans la demande de congé, « ok sur le principe ») : deux colonnes de plus, en JOURS, comme sur la fiche de paie — facultatives,
+   placées après « Arrêté au » dans le tableau pré-rempli (les 8 premières colonnes ne bougent pas). « CP » tout seul n'est PAS reconnu (c'est souvent le code postal) :
+   il faut « Solde CP », « CP (j) », « CP N-1 », « Congés payés »… ; plusieurs colonnes CP (acquis, pris, solde) → celle qui dit « solde » (ou « reste », « dispo »). */
+export const IMPORT_COLS_J=['Solde CP (j)','Solde RTT (j)'];
+const RE_CP=t=>/(^|\s)conges? payes?(\s|$)/.test(t)||(/(^|\s)cp(\s|$)/.test(t)&&/solde|restant|reste|dispo|(^|\s)(j|jours?|n)(\s|$)/.test(t));
+const RE_RTT=t=>/(^|\s)rtt(\s|$)/.test(t);
+const pickJ=(row,test)=>{const C=[];row.forEach((v,j)=>{const t=norm(v);if(t&&test(t))C.push([j,t]);});if(!C.length)return {};const s=C.filter(([j,t])=>/solde|restant|reste|dispo/.test(t));if(s.length)return {j:s[0][0]};return C.length===1?{j:C[0][0]}:{amb:C.length};};
+export function parseJours(v){if(v===null||v===undefined||v==='')return null;if(typeof v==='number')return isFinite(v)?r2(v):null;
+  const s=String(v).replace(/\u00a0/g,' ').replace(/\s+/g,'').replace(/(jours?|j)$/i,'');if(!s||s==='-'||s==='—')return null;const m=s.match(/^([-−]?\d+(?:[.,]\d+)?)$/);return m?r2(+m[1].replace('−','-').replace(',','.')):null;}
 const HEAD=[['email',/(^|\s)(e ?mail|courriel|adresse mail)(\s|$)/],['prenom',/^prenoms?$/],['nom',/^(nom|noms|nom de famille|salarie|salaries|collaborateur|collaborateurs|personne|identite|nom prenom|nom et prenom|prenom nom|prenom et nom|nom complet)$/],
   ['plafond',/plafond|maxi|capacite|limite/],['report',/report|48|au dela/],['contrat',/contrat|horaire|hebdo|h sem|duree/],['cas',/(^|\s)cas(\s|$)|deplacement|\bgd\b/],['date',/^(date|au|le|arrete au|date du solde|solde au)$/],['solde',/compteur|solde|recup|rcr|repos|stock/]];
 /* rows : tableau de lignes (tableaux de cellules) ; persons : [{id, nom, prenom, email}] ; opts : {at : date du solde par défaut (dimanche de fin de navette)}
    → {cols:{clé:index}, head:n° de ligne d'en-tête, ok:[{line, pid, who, solde, plafond, report, contrat, cas, at}], bad:[{line, raw, why}]} */
 export function parseSoldes(rows,persons,opts){opts=opts||{};const R=(rows||[]).map(r=>(Array.isArray(r)?r:[r]).map(v=>v===null||v===undefined?'':v));
-  let hi=-1,cols=null;for(let i=0;i<Math.min(R.length,15)&&hi<0;i++){const c={};R[i].forEach((v,j)=>{const t=norm(v);if(!t)return;const h=HEAD.find(([k,re])=>!(k in c)&&re.test(t));if(h)c[h[0]]=j;});if((c.nom!==undefined||c.email!==undefined)&&(c.solde!==undefined||c.report!==undefined||c.plafond!==undefined||c.contrat!==undefined||c.cas!==undefined)){hi=i;cols=c;}}
-  if(hi<0)return {cols:null,head:-1,ok:[],bad:[{line:0,raw:'',why:'en-tête introuvable : il faut au moins une colonne « Nom » (ou e-mail) et une colonne « Compteur », « Heures à reporter », « Plafond », « Contrat » ou « Cas »'}]};
+  let hi=-1,cols=null;const warn=[];for(let i=0;i<Math.min(R.length,15)&&hi<0;i++){const c={};R[i].forEach((v,j)=>{const t=norm(v);if(!t||RE_CP(t)||RE_RTT(t))return;const h=HEAD.find(([k,re])=>!(k in c)&&re.test(t));if(h)c[h[0]]=j;});
+    const jc=pickJ(R[i],RE_CP),jr=pickJ(R[i],RE_RTT);if(jc.j!==undefined)c.cp=jc.j;if(jr.j!==undefined)c.rtt=jr.j;
+    if((c.nom!==undefined||c.email!==undefined)&&(c.solde!==undefined||c.report!==undefined||c.plafond!==undefined||c.contrat!==undefined||c.cas!==undefined||c.cp!==undefined||c.rtt!==undefined)){hi=i;cols=c;
+      if(jc.amb)warn.push(jc.amb+' colonnes « CP » sans « solde » : elles sont ignorées — renomme celle du solde en « Solde CP (j) »');if(jr.amb)warn.push(jr.amb+' colonnes « RTT » sans « solde » : elles sont ignorées — renomme celle du solde en « Solde RTT (j) »');}}
+  if(hi<0)return {cols:null,head:-1,ok:[],warn:[],bad:[{line:0,raw:'',why:'en-tête introuvable : il faut au moins une colonne « Nom » (ou e-mail) et une colonne « Compteur », « Heures à reporter », « Plafond », « Contrat », « Cas », « Solde CP (j) » ou « Solde RTT (j) »'}]};
   const headDate={};['solde','report'].forEach(k=>{if(cols[k]!==undefined){const d=snapSolde(parseDateFr(R[hi][cols[k]]));if(d)headDate[k]=d;}});
   const idx=new Map();const add=(k,id)=>{k=norm(k);if(!k)return;if(!idx.has(k))idx.set(k,new Set());idx.get(k).add(id);};
   (persons||[]).forEach(p=>{add((p.nom||'')+' '+(p.prenom||''),p.id);add((p.prenom||'')+' '+(p.nom||''),p.id);if(p.nom)add(p.nom,p.id);if(p.email)add(p.email,p.id);}); /* le nom seul : retenu s'il est unique, sinon « plusieurs personnes » */
@@ -158,14 +170,15 @@ export function parseSoldes(rows,persons,opts){opts=opts||{};const R=(rows||[]).
     const why=[];const o={line:i+1,pid:f.id,who};
     const num=(k,lab,test)=>{const v=cell(k);if(v===''||v===null||v===undefined)return;const h=parseHeures(v);if(h===null||(test&&!test(h))){why.push(lab+' illisible (« '+v+' »)');return;}o[k]=h;};
     num('solde','compteur');num('report','heures à reporter',h=>h>=0);num('plafond','plafond',h=>h>=0);num('contrat','contrat',h=>h>0&&h<=48);
+    const numJ=(k,lab)=>{const v=cell(k);if(v===''||v===null||v===undefined)return;const j=parseJours(v);if(j===null||j<-60||j>200){why.push(lab+' illisible (« '+v+' »)');return;}o[k]=j;};numJ('cp','solde CP');numJ('rtt','solde RTT');
     if(cols.cas!==undefined){const v=String(cell('cas')||'').trim();if(v){const m=v.match(/^(?:cas\s*)?([0-4])$/i);if(m)o.cas=+m[1];else if(/distance|auto|aucun|non/i.test(norm(v)))o.cas=0;else why.push('cas illisible (« '+v+' »)');}else o.cas=0;} /* colonne présente, case vide = selon la distance */
     const d=cols.date!==undefined?snapSolde(parseDateFr(cell('date'))):null;if(cols.date!==undefined&&String(cell('date')||'').trim()&&!d)why.push('date illisible (« '+cell('date')+' »)');
     o.at=d||headDate.solde||headDate.report||opts.at||null;if(d&&headDate.report)o.atRep=d;else o.atRep=d||headDate.report||headDate.solde||opts.at||null;
     if(why.length){bad.push({line:i+1,raw,why:why.join(', ')});continue;}
-    if(['solde','report','plafond','contrat','cas'].every(k=>o[k]===undefined)){bad.push({line:i+1,raw,why:'rien à importer sur cette ligne'});continue;}
-    if((o.solde!==undefined||o.report!==undefined)&&!o.at){bad.push({line:i+1,raw,why:'date du solde manquante (choisis la navette de fin)'});continue;}
+    if(['solde','report','plafond','contrat','cas','cp','rtt'].every(k=>o[k]===undefined)){bad.push({line:i+1,raw,why:'rien à importer sur cette ligne'});continue;}
+    if((o.solde!==undefined||o.report!==undefined||o.cp!==undefined||o.rtt!==undefined)&&!o.at){bad.push({line:i+1,raw,why:'date du solde manquante (choisis la navette de fin)'});continue;}
     seen.add(f.id);ok.push(o);}
-  return {cols,head:hi+1,ok,bad};}
+  return {cols,head:hi+1,ok,bad,warn};}
 /* texte collé (Excel : tabulations ; CSV : point-virgule) → lignes */
 export function splitPaste(t){const L=String(t||'').replace(/\r\n?/g,'\n').split('\n');const first=L.find(x=>x.trim())||'';const sep=first.includes('\t')?'\t':first.includes(';')?';':first.includes(',')&&!/\d,\d/.test(first)?',':'\t';
   return L.map(x=>x.split(sep).map(v=>v.trim().replace(/^"(.*)"$/,'$1')));}

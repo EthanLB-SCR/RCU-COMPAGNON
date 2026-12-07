@@ -144,7 +144,7 @@ await as('ethan');await open('pilotage:prodEq');await page.evaluate(()=>window.T
 await page.evaluate(()=>window.TRACE.paliers.setOn(false));
 console.log('c3b) paliers allumés :',J({hub:sum(o.soc),orga:{n:o.socOrga.n,steps:o.socOrga.steps,miss:o.socOrga.miss},prod:{n:o.socProd.n,steps:o.socProd.steps,miss:o.socProd.miss}}));
 C.c3=C.c3&&ovOk(o.soc)&&o.soc.rows.includes('plan')&&!o.soc.rows.includes('orga')&&o.soc.steps.includes('Planning de la semaine ◉')&&ok(o.socOrga)&&o.socOrga.n===8&&/Chercher quelqu'un/.test(o.socOrga.steps[0])
-  &&ok(o.socProd)&&o.socProd.n===3&&!o.socProd.steps.some(s=>/Imprimer|tableau|Semaine ou jour|comptés/.test(s));
+  &&ok(o.socProd)&&o.socProd.n===4&&o.socProd.steps.includes('Toute la semaine ou un jour ◉')&&!o.socProd.steps.some(s=>/Imprimer|tableau|Semaine ou jour|comptés/.test(s)); /* 04/12 : + le zoom sur une journée (pour tous) */
 /* ── c4 : 360 px ── */
 await page.setViewportSize({width:360,height:740});o={};
 for(const k of ['pilotage','pilotage:valid','affaire:cmd']){await as('ethan');await open(k);await page.evaluate(k=>window.TRACE.tuto.start(k),k);await wait(250);o[k]=await run(k);}

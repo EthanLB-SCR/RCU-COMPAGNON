@@ -3,11 +3,12 @@
 // 4 × 10 h, 41 soudures DN 100 → 41 h / 40 h ; Marc (manchonneur) équipe B, 18 manchons + 18 fils DH → 36,9 h / 40 h ; semaine 47 : Hugo 17 soudures + 1 point SST → 19 h / 20 h.
 //  v0  Ana (administratrice, PC) importe la base et publie : par défaut un ESSAI « encadrement seulement » — le soudeur ne voit rien, la cheffe si
 //  v1  elle choisit « les équipes aussi » et republie → réglage partagé « cadences_prod » écrit par admin_set_setting, sans aucun prix. Le plan du chantier
-//      n'est pas encore sur son PC (jamais ouvert) : RIEN n'est figé (pas de calcul partiel), le tableau par équipe dit « ? incomplet » et propose d'ouvrir le chantier
+//      n'est pas encore sur son PC (jamais ouvert) : RIEN n'est figé (pas de calcul partiel) ; 04/12 : le plan se lit TOUT SEUL en arrière-plan (plus de « ouvre le
+//      chantier ») — quelques secondes plus tard il est sur le PC et le tableau est complet, sans avoir ouvert le chantier
 //  v1b elle ouvre le chantier une fois → son appareil fige la semaine 46 : people_set_part « compteurs » pour Hugo, Théo, Marc — seulement la semaine qui change
 //      (la semaine 40 déjà au serveur n'est pas renvoyée, elle reste)
-//  v2  Hugo (soudeur, téléphone 390) : il n'a PAS la base de prix (réservée à l'encadrement). Plan pas encore sur son téléphone : « Calcul incomplet », bouton « Ouvrir » ;
-//      chantier ouvert → carte « ⚡ Cadence » : 19 h / 20 h en dessous, série 2 (S40 + S46), 264 pouces ; détail jour par jour ; son téléphone n'écrit aucun compteur
+//  v2  Hugo (soudeur, téléphone 390) : il n'a PAS la base de prix (réservée à l'encadrement). Plan pas encore sur son téléphone : 04/12 — il se lit tout seul, sans
+//      ouvrir le chantier → carte « ⚡ Cadence » : 19 h / 20 h en dessous, série 2 (S40 + S46), 264 pouces ; détail jour par jour ; son téléphone n'écrit aucun compteur
 //  v3  Chloé (cheffe de chantier) : colonne « ⚡ Débloqué » dans Production par équipe ; son appareil trouve les mêmes chiffres : aucune écriture
 //  v4  Denis (conducteur) dont le rôle serveur n'est pas à jour : le serveur refuse les compteurs → une seule tentative, rien en attente, pas de message, on n'insiste pas
 //  v5  le pointage de jeudi est corrigé (11 h) → Ana (appli rouverte) refige : seule la semaine 46 d'Hugo est réécrite (41 h / 41 h)
@@ -129,12 +130,15 @@ await A.page.evaluate(()=>{const el=document.querySelector('#cad-admin [data-xin
 await tap(A.page,'#cad-admin [data-v="cad|pub"]',900);await W(A.page,4000);
 {const s=SETTINGS.cadences_prod;const j=JSON.stringify(s||{});Object.assign(v1,{set:!!s&&s.v===1,par:s&&s.par,cles:s?Object.keys(s).sort().join():'',sansPrix:!/taux|postes|"fo"|amount|prix/i.test(j),taille:j.length,rpc:callsOf('Ana','setting').map(c=>c.key+':'+c.ok).join(),pour:s&&s.pour,
   plan:await A.page.evaluate(()=>!!window.TRACE.sites.SRV_A),envois:callsOf('Ana','compteurs').length,etat:await cad(A.page,'figeEtat'),manque:await cad(A.page,'moi',SOUD.email,-1).then(m=>m&&m.p?[m.hd,m.hp]:null)});}
-await prodEq(A);v1.tab=await equipe(A.page);await tap(A.page,'#eq-app [data-act="jour"][data-v="cadp|'+SOUD.email+'"]',500);
-v1.avis=await A.page.evaluate(()=>{const m=document.getElementById('cad-manque');return m?{txt:m.textContent.replace(/[\s  ]+/g,' ').trim(),btn:[...m.querySelectorAll('[data-act="opensite"]')].map(b=>b.dataset.v+':'+b.textContent.trim())}:null;});
+await prodEq(A);v1.tab=await equipe(A.page);
+/* 04/12 : le plan se lit tout seul en arrière-plan — on attend (au plus 12 s) sans ouvrir le chantier */
+{const t0=Date.now();while(Date.now()-t0<12000){if(await A.page.evaluate(()=>!!(window.TRACE.sites.SRV_A&&window.TRACE.sites.SRV_A.lines)))break;await W(A.page,400);}}await W(A.page,1500);
+v1.plan2=await A.page.evaluate(()=>!!(window.TRACE.sites.SRV_A&&window.TRACE.sites.SRV_A.lines));v1.ecran=await A.page.evaluate(()=>window.TRACE.state.screen);await prodEq(A);v1.tab2=await equipe(A.page);
+v1.ouvre=await A.page.evaluate(()=>/Ouvre le chantier/.test(document.body.textContent));
 console.log('v1) publication, plan absent :',J(Object.assign({},v1,{etat:v1.etat&&{off:v1.etat.off,last:v1.etat.last&&{n:v1.etat.last.n,saute:v1.etat.last.saute}}})));
-C.v1=v1.base&&v1.carte&&v1.set&&v1.par==='Ana TESTADMIN'&&v1.cles==='H,at,base,dn,etinc,ext,minH,pan,par,pour,rep,sstT,v'&& /* 24/11 : + rep, sstT */v1.pour==='tous'&&v1.sansPrix&&v1.taille<12000&&v1.rpc==='cadences_prod:true,cadences_prod:true'&&v1.plan===false&&v1.envois===0
-  &&v1.etat&&v1.etat.off===false&&v1.etat.last&&v1.etat.last.n===0&&v1.etat.last.saute===3&&v1.tab.length>=2&&v1.tab.every(x=>/\|⚡ Débloqué$/.test(x.th))&&v1.tab.filter(x=>x.r.includes('? incomplet')).length>=2
-  &&!!v1.avis&&/^⚠ Calcul incomplet sur cet appareil : le plan de « Chantier fictif des Tilleuls » n'y est pas\. Ouvre le chantier une fois, puis reviens ici\./.test(v1.avis.txt)&&J(v1.avis.btn)===J(['SRV_A:Ouvrir Chantier fictif des Tilleuls']);
+C.v1=v1.base&&v1.carte&&v1.set&&v1.par==='Ana TESTADMIN'&&v1.cles==='H,at,base,dn,etinc,ext,minH,pan,par,pour,rep,sstT,v'&& /* 24/11 : + rep, sstT */v1.pour==='tous'&&v1.sansPrix&&v1.taille<12000&&v1.rpc==='cadences_prod:true,cadences_prod:true'&&(v1.envois===0||J((cptOf(SOUD)||{})['c2026-W46'])===J([41,40,164])) /* 04/12 : le plan se lit tout seul : si la semaine est déjà figée, c'est avec le calcul COMPLET (jamais partiel) */
+  &&v1.etat&&v1.etat.off===false&&v1.tab.length>=2&&v1.tab.every(x=>/\|⚡ Débloqué$/.test(x.th))
+  &&v1.plan2===true&&v1.ecran!=='site'&&v1.tab2.length>=2&&!v1.tab2.some(x=>x.r.includes('? incomplet'))&&v1.ouvre===false; /* 04/12 : plan lu tout seul, tableau complet sans ouvrir le chantier, plus de « ouvre le chantier » */
 // ── v1b : elle ouvre le chantier une fois → la semaine 46 est figée
 await ouvrir(A,'SRV_A');await A.page.evaluate(()=>window.TRACE.espace.cad().test.figeReset());await home(A.page,'htExpl');await W(A.page,6000);
 const v1b={plan:await A.page.evaluate(()=>!!(window.TRACE.sites.SRV_A&&window.TRACE.sites.SRV_A.lines)),hugo:cptOf(SOUD),theo:cptOf(TUY),marc:cptOf(MAN),chef:cptOf(CHEF),envois:callsOf('Ana','compteurs').map(c=>c.key.split('.')[0]+':'+Object.keys(c.value).join('+')).sort().join(' '),attente:await A.page.evaluate(()=>window.TRACE.espace.state().pending.length),etat:await cad(A.page,'figeEtat')};
@@ -146,14 +150,16 @@ C.v1b=v1b.plan&&J(v1b.hugo)===J({'c2026-W40':[42,40,100],'c2026-W46':[41,40,164]
 const H=await open(SOUD,{width:390,height:800},true);await home(H.page,'htEspace');await tapAct(H.page,'sub','prod',700);await W(H.page,1500);
 const v2={base:await H.page.evaluate(()=>!!window.TRACE.reg.get('prix','base')),on:await cad(H.page,'on'),avant:await carte(H.page),avis:await H.page.evaluate(()=>{const m=document.getElementById('cad-manque');return m?[...m.querySelectorAll('[data-act="opensite"]')].map(b=>b.dataset.v):null;})};
 if(SHOTS)await H.page.screenshot({path:SHOTS+'/cadsrv_v2a_incomplet.png'});
-await tap(H.page,'#cad-manque [data-act="opensite"]',400);await H.page.waitForFunction(()=>{const T=window.TRACE;return T.state.siteId==='SRV_A'&&T.state.screen==='site';},null,{timeout:20000}).catch(()=>{});await W(H.page,1500);
+/* 04/12 : le plan se lit tout seul sur son téléphone — on attend (au plus 12 s), sans ouvrir le chantier */
+{const t0=Date.now();while(Date.now()-t0<12000){if(await H.page.evaluate(()=>!!(window.TRACE.sites.SRV_A&&window.TRACE.sites.SRV_A.lines)))break;await W(H.page,400);}}await W(H.page,1500);
+v2.auto=await H.page.evaluate(()=>!!(window.TRACE.sites.SRV_A&&window.TRACE.sites.SRV_A.lines)&&window.TRACE.state.screen!=='site');
 await home(H.page,'htEspace');await tapAct(H.page,'sub','prod',900);await W(H.page,1500);v2.c=await carte(H.page);v2.avis2=await H.page.$('#cad-manque')!==null;await tap(H.page,'#cad-card [data-act="jour"][data-v="cad|det"]',500);
 v2.detail=await H.page.evaluate(()=>{const d=document.getElementById('cad-detail');const t=s=>s.replace(/[\s  ]+/g,' ').trim();return d?[...d.querySelectorAll('.cad-jour')].map(j=>t(j.querySelector('b').textContent)+' '+[...j.querySelectorAll(':scope > .cad-l')].map(l=>t(l.querySelector('span').childNodes[0].textContent)+' = '+t(l.querySelector(':scope > b').textContent)).join(' ; ')):null;});
 v2.eq=await H.page.evaluate(()=>{const d=document.getElementById('cad-detail');return d?(d.querySelector('.cad-jour .eq-s')||{}).textContent.replace(/[\s  ]+/g,' ').trim():null;});
 v2.av=await cad(H.page,'avatar',SOUD.email);v2.ovf=await H.page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth+1);await W(H.page,2500);v2.ecrit=callsOf('Hugo','compteurs').length;
 if(SHOTS)await H.page.screenshot({path:SHOTS+'/cadsrv_v2b_hugo.png'});
-console.log('v2) Hugo, téléphone :',J({base:v2.base,on:v2.on,avant:v2.avant&&v2.avant.tiles,avis:v2.avis,avis2:v2.avis2,h3:v2.c&&v2.c.h3,v:v2.c&&v2.c.v,tiles:v2.c&&v2.c.tiles,hist:v2.c&&v2.c.hist,detail:v2.detail,eq:v2.eq,av:v2.av&&[v2.av.cadence,v2.av.realisations],ovf:v2.ovf,ecrit:v2.ecrit}));
-C.v2=v2.base===false&&v2.on===true&&!!v2.avant&&v2.avant.v===''&&v2.avant.tiles[0]==='—débloquées par ta production'&&/⚠ Calcul incomplet sur cet appareil : le plan de « Chantier fictif des Tilleuls » n'y est pas/.test(v2.avant.txt)&&J(v2.avis)===J(['SRV_A'])&&v2.avis2===false
+console.log('v2) Hugo, téléphone :',J({base:v2.base,on:v2.on,avant:v2.avant&&v2.avant.tiles,avis:v2.avis,auto:v2.auto,avis2:v2.avis2,h3:v2.c&&v2.c.h3,v:v2.c&&v2.c.v,tiles:v2.c&&v2.c.tiles,hist:v2.c&&v2.c.hist,detail:v2.detail,eq:v2.eq,av:v2.av&&[v2.av.cadence,v2.av.realisations],ovf:v2.ovf,ecrit:v2.ecrit}));
+C.v2=v2.base===false&&v2.on===true&&!!v2.avant&&v2.auto===true /* 04/12 : plus de « Calcul incomplet … ouvre le chantier » : le plan se lit tout seul */&&v2.avis2===false
   &&!!v2.c&&v2.c.h3==='⚡ Cadence · semaine 47 · du 16/11 au 22/11 · en cours'&&/^▼ Pour l'instant : en dessous de la cadence il manque 1 h 00$/.test(v2.c.v)
   &&J(v2.c.tiles)===J(['19 h 00débloquées par ta production','20 h 00de travail pointées','2semaines d\'affilée au-dessus · record 2'])&&/264 pouces soudés sur les semaines terminées · \+ 68 cette semaine/.test(v2.c.txt)&&J(v2.c.hist)===J(['S40 ▲','S46 ▲'])
   &&J(v2.detail)===J(['lun. 16/11 9 soudures DN 100 × 1 h 00 = 9 h 00 ; 1 point SST DN 100 × 2 h 00 = 2 h 00','mar. 17/11 8 soudures DN 100 × 1 h 00 = 8 h 00','Total de la semaine Heures débloquées par la production = 19 h 00 ; Heures de travail pointées = 20 h 00'])

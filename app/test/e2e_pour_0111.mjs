@@ -18,7 +18,7 @@ const W=ms=>page.waitForTimeout(ms);
 await page.goto(BASE+'/traceur.html');await W(600);await page.evaluate(()=>{localStorage.clear();});await page.reload();await W(800);
 await page.evaluate(()=>{const S=window.MAQ.state;S.supplier='AXIOM';S.lines=[{id:'L1',name:'Feeder',dn:100,bar:12,inv:true,pts:[[10,50],[210,50]],specials:[],parent:null}];S.seq=2;window.MAQ.setMode('select');window.MAQ.rebuild();});
 await page.click('#bSave');await W(200);await page.fill('#svName','Pour le compte test');await page.click('#svOk');await W(800);
-await page.click('#svGo');await W(1500);await page.evaluate(()=>{try{window.TRACE.tuto.close(null);}catch(e){}});
+await page.click('#svGo');await W(1500);await page.waitForFunction(()=>window.TRACE&&/^trc_/.test(String(window.TRACE.state.siteId||'')),null,{timeout:20000}).catch(()=>{});await W(300); /* 04/12 : attendre le chantier du traceur (sous charge, l'appli montre d'abord le chantier de démo) */await page.evaluate(()=>{try{window.TRACE.tuto.close(null);}catch(e){}});
 const L=await page.evaluate(()=>Object.values(window.TRACE.lines).find(l=>!l.parent).id);
 const as=async u=>{await page.selectOption('#roleSel',u);await W(300);};
 const open=async i=>{await page.evaluate(({L,i})=>window.TRACE.openJoint(L,'A',i),{L,i});await W(400);};

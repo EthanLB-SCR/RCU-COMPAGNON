@@ -135,13 +135,11 @@ export default {
  ],
 
  /* ═══ Production par équipe ═══ */
- 'pilotage:prodEq':[
+ 'pilotage:prodEq':[ /* 04/12 (Ethan : « direct le détail par personne », « zoomer sur une journée ») : le tableau par équipe est replié en bas */
   {sel:'#eq-app .eq-wknav',titre:"Choisis la semaine",texte:"‹ › ou glisse le bandeau des jours. Les points sous un jour : les personnes placées sur tes chantiers."},
-  {sel:'#eq-app .pi-pm',titre:"Semaine ou jour",texte:"« Semaine » additionne les jours passés ; « Jour » en montre un seul, à choisir dans la rangée.",si:a=>opt(a,'prod_tableau')},
-  {sel:'#eq-app [data-act="pi"][data-v="print|"]',titre:"🖨 Imprimer (A4)",texte:"Une feuille A4 par chantier et par équipe, avec le détail par personne, à afficher ou à envoyer.",si:a=>opt(a,'prod_tableau')},
-  {sel:'#eq-app .pi-scope',titre:"Chantiers comptés",texte:"✓ compté, ✗ pas chargé sur cet appareil : ouvre-le une fois (« Ouvrir … »), puis reviens ici pour qu'il compte.",si:a=>opt(a,'prod_tableau')},
-  {sel:'#eq-app .pi-tab',titre:"Le tableau par équipe",texte:"Par chantier et par équipe : soudures, manchons, ml, heures pointées. La barre compare à l'objectif posé 🎯, sinon à la meilleure équipe.",si:a=>opt(a,'prod_tableau')},
-  {sel:'#eq-app .eq-peteam',titre:"Détail par personne",texte:"Heures, production et soudures par heure de chacun. Le tuyauteur ne s'additionne pas : c'est la production de son soudeur."},
+  {sel:'#eq-app .pe-jours',titre:"Toute la semaine ou un jour",texte:"« Semaine » additionne les jours passés ; touche un jour pour ne voir que lui : heures, production et ⚡ de ce jour-là."},
+  {sel:'#eq-app .eq-peteam',titre:"Détail par personne",texte:"Rangé par chantier et par équipe ; touche une personne pour sa semaine jour par jour (🌙 nuit, ⚠ production sans pointage)."},
+  {sel:'#eq-app .pe-tab',titre:"Le tableau par équipe",texte:"Replié en bas : par chantier et par équipe, l'objectif 🎯 et le réalisé, semaine ou jour, la feuille A4 à imprimer.",si:a=>opt(a,'prod_tableau')},
   {titre:"D'où viennent les chiffres",texte:"Production : les fiches de soudure signées au nom de chacun, le jour où la personne est placée sur le chantier. Heures : les pointages."}
  ],
 

@@ -158,6 +158,26 @@ await prod('karim',0,false);const s2c=await carte();await as('karim','htEspace')
 const s2t=await page.evaluate(()=>{const m=document.getElementById('eq-app').textContent.match(/(Série en cours|Record) : (\d+) semaine/);return m?m[1]+':'+m[2]:null;});
 console.log('s2) série en cours :',J({ref:s2r,carte:s2c&&/Ton avatar porte ta série en cours/.test(s2c.txt),kit:s2t,av:await av('l:karim')}));await shot('s2_avatar');
 C.s2=J(s2r)===J(['serie',16,'tous'])&&!!s2c&&/Ton avatar porte ta série en cours/.test(s2c.txt)&&s2t==='Série en cours:1'&&J(await av('l:karim'))==='[1,164]';
+// ── e2 / e3 / e4 (04/12, Ethan : « le détail ne s'ouvre pas quand on clique », « zoomer sur une journée », « un gars débloque des heures alors qu'il n'a rien pointé »)
+await as('ethan','htExpl');await click('#eq-app [data-v="prodEq"]');await click('#eq-app [data-act="peweek"][data-v="-1"]');await W(500);
+await click('#eq-app .pe-nom[data-v^="pe|l:karim|"]');await W(300);
+const pe2=await page.evaluate(()=>{const t=s=>s.replace(/[\s  ]+/g,' ').trim();const d=document.querySelector('#eq-app .pe-det');return d?[...d.querySelectorAll('.pe-j')].map(x=>t(x.textContent)):null;});
+console.log('e2) Karim, jour par jour :',J(pe2));
+C.e2=Array.isArray(pe2)&&pe2.length===4&&pe2.every(l=>/10 h 00 pointées/.test(l)&&/soudures/.test(l)&&/⚡ /.test(l))&&/^lun\. 09\/11/.test(pe2[0])&&/10 soudures/.test(pe2[0]);
+await click('#eq-app [data-act="pejour"][data-v="2026-11-10"]');await W(300);
+const pe3=await page.evaluate(()=>{const t=s=>s.replace(/[\s  ]+/g,' ').trim();const r=[...document.querySelectorAll('#eq-app .eq-peteam tr.pe-p')].find(tr=>/Karim/.test(tr.textContent));return {actif:(document.querySelector('#eq-app .pe-jours .chip.active')||{}).dataset?.v,karim:r?[...r.children].slice(1).map(td=>t(td.textContent)):null};});
+console.log('e3) zoom sur mardi 10/11 :',J(pe3));
+C.e3=pe3.actif==='2026-11-10'&&!!pe3.karim&&pe3.karim[0]==='10 h 00'&&/^12 soudures/.test(pe3.karim[1])&&/^12 h 00$/.test(pe3.karim[3]);
+await click('#eq-app [data-act="pejour"][data-v=""]');await W(200);
+/* e4 : semaine 47 (en cours, calculée ici, pas figée) — les pointages de Karim retirés de CET appareil : ses soudures restent à son nom, mais rien de pointé →
+   plus d'heures débloquées affichées (« ⚠ rien pointé »), rien dans le total de l'équipe, et son détail dit pourquoi */
+await click('#eq-app [data-act="peweek"][data-v="0"]');await W(300);
+await page.evaluate(()=>{const P=window.TRACE.espace.state().pointages;for(let i=P.length-1;i>=0;i--)if(P[i].p==='l:karim'&&P[i].d>='2026-11-16')P.splice(i,1);window.TRACE.renderHome();});await W(600);
+await click('#eq-app .pe-nom[data-v^="pe|l:karim|"]');await W(300);
+const pe4=await page.evaluate(()=>{const t=s=>s.replace(/[\s\u00a0\u202f]+/g,' ').trim();const A=[...document.querySelectorAll('#eq-app .eq-peteam')].find(c=>/^Équipe A/.test(t(c.querySelector('.ac-h').textContent)));if(!A)return null;const r=[...A.querySelectorAll('tr.pe-p')].find(tr=>/Karim/.test(tr.textContent));const tot=A.querySelector('tr.tot');const d=A.querySelector('.pe-det');
+  return {karim:r?t(r.lastElementChild.textContent):null,tot:tot?t(tot.lastElementChild.textContent):null,det:d?[...d.querySelectorAll('.pe-j')].map(x=>t(x.textContent)):null};});
+console.log('e4) production sans pointage :',J(pe4));
+C.e4=!!pe4&&pe4.karim==='⚠ rien pointé'&&pe4.tot==='19 h 00 ▼pour 20 h 00' /* l'équipe : Paul seul (ses 20 h pointées avec les soudures de Karim) ; plus les 19 h de Karim */&&pe4.det.every(l=>!/⚡/.test(l))&&Array.isArray(pe4.det)&&pe4.det.length===2&&pe4.det.every(l=>/rien de pointé ce jour-là/.test(l)&&/soudures/.test(l)&&/production à son nom sans pointage/.test(l));
 console.log('c) console :',J(logs));C.c=logs.length===0;
 await browser.close();
 const bad=Object.entries(C).filter(([k,v])=>!v).map(([k])=>k);console.log(bad.length?'RESULTAT: ECHEC '+bad.join(','):'RESULTAT: TOUT VERT');

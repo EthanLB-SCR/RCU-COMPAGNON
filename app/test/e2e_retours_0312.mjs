@@ -29,6 +29,8 @@ const mtxt=()=>page.evaluate(()=>{const m=document.querySelector('#modal.show');
 const closeM=()=>page.evaluate(()=>{const b=document.querySelector('#modal.show [data-close]');if(b)b.click();});
 const sign=async id=>{const b=await page.locator('#'+id).boundingBox();if(!b)return false;await page.mouse.move(b.x+20,b.y+b.height*0.6);await page.mouse.down();for(let i=1;i<=12;i++)await page.mouse.move(b.x+20+i*(b.width-40)/12,b.y+b.height*(0.6+0.25*Math.sin(i)));await page.mouse.up();return true;};
 const set=(sel,v)=>page.evaluate(([s,x])=>{const e=document.querySelector(s);e.value=x;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));},[sel,v]);
+/* 04/12 (Ethan : « demander un congé, plutôt dans l'espace compagnon de chacun ») : « ＋ Demander un congé » est dans Compagnon → 🏖 Mes congés ; depuis RH → Absences, le bouton « 🏖 Mes congés » y mène */
+const demNew=async()=>{if(!(await page.$('[data-act="x"][data-v="rh|demnew"]'))){await page.click('[data-act="x"][data-v="rh|moiconges"]');await page.waitForTimeout(500);}await page.click('[data-act="x"][data-v="rh|demnew"]');};
 const html=await (await page.request.get(BASE+'/index.html')).text();
 
 // ── r1) page RGPD
@@ -44,7 +46,7 @@ o=await page.evaluate(()=>getComputedStyle(document.documentElement).touchAction
 
 // ── r3) demande de congé de Karim, compteur d'heures 42 h (solde arrêté au dimanche 29/11)
 await page.evaluate(()=>window.TRACE.rh.testSet('cpth','l:karim',{contrat:35,on:{recup:true,report:true},soldes:{recup:{h:42,at:'2026-11-29'}}}));
-await goRh('abs');await page.click('[data-act="x"][data-v="rh|demnew"]');await wait(400);
+await goRh('abs');await demNew();await wait(400);
 o={labels:await page.evaluate(()=>[...document.querySelectorAll('#modal.show label.f')].map(l=>l.textContent.replace(/\s+/g,' ').trim())),
   types:await page.evaluate(()=>[...document.querySelectorAll('#dm-type option')].map(x=>x.value+':'+x.textContent)),note:await page.evaluate(()=>!!document.getElementById('dm-note'))};
 await set('#dm-du','2026-12-21');await set('#dm-au','2026-12-25');await wait(150);
@@ -61,7 +63,7 @@ C.r3=o.labels.includes('Du (inclus)')&&o.labels.includes('Au (inclus)')&&!o.labe
   &&/ta demande en prend 2,5 j = 17 h 30 : il resterait 24 h 30 ≈ 3,5 j/.test(o.sold1)&&/ta demande en prend 4 j = 28 h : il resterait 14 h ≈ 2 j/.test(o.sold2)&&!/⚠/.test(o.sold2)
   &&!!o.dem&&o.dem.type==='cp'&&o.dem.au==='2026-12-25'&&o.dem.jours===4&&o.dem.jCpt===2.5&&o.dem.note===''&&o.dem.statut==='demande';
 /* trop sur le compteur : 8 j demandés sur un compteur de 42 h (6 j) */
-await page.click('[data-act="x"][data-v="rh|demnew"]');await wait(400);await set('#dm-du','2027-01-04');await set('#dm-au','2027-01-13');await set('#dm-cpt','8');await wait(120);
+await demNew();await wait(400);await set('#dm-du','2027-01-04');await set('#dm-au','2027-01-13');await set('#dm-cpt','8');await wait(120);
 o.trop=await page.$eval('#dm-sold',e=>e.textContent.replace(/\s+/g,' '));await page.selectOption('#dm-type','rec');await wait(120);o.rec=await page.$eval('#dm-sold',e=>e.textContent.replace(/\s+/g,' '));await closeM();await wait(300);
 console.log('    trop sur le compteur :',J({trop:o.trop,rec:o.rec}));
 C.r3=C.r3&&/⚠ ta demande prend 8 j = 56 h : 14 h de plus que ton compteur/.test(o.trop)&&/⚠ ta demande prend 8 j = 56 h/.test(o.rec)&&!/fiche de paie/.test(o.rec);
@@ -92,7 +94,7 @@ o=await page.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));con
 console.log('r5) légende :',o);C.r5=!!o&&/« Soud\.\/h » = soudures faites ÷ heures pointées/.test(o);
 
 // ── r6) correction : deux chantiers dans la journée
-C.r6=/＋ Deux chantiers dans la journée \? Ajoute le trajet entre les deux/.test(html)&&!/Ajouter un trajet dans la journée \(il ne l'a pas pointé\)/.test(html);console.log('r6) libellé de la correction :',C.r6);
+C.r6=/＋ Il a changé de chantier dans la journée : ajoute le trajet entre les deux/.test(html) /* 04/12 (Ethan : « pas super clair ») : libellé reformulé */&&!/Ajouter un trajet dans la journée \(il ne l'a pas pointé\)/.test(html);console.log('r6) libellé de la correction :',C.r6);
 
 // ── r7) nouvelle version
 o={build:await page.evaluate(()=>window.__traceMaj&&window.__traceMaj.build)};
