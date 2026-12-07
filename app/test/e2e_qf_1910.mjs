@@ -16,7 +16,7 @@
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 const BASE=process.env.BASE||'http://localhost:8812';
-const SHOTS=process.env.SHOTS||'/root/work/qf_shots';try{mkdirSync(SHOTS,{recursive:true});}catch(e){}
+const SHOTS=process.env.SHOTS||((process.env.TMPDIR||'/tmp')+'/qf_shots');try{mkdirSync(SHOTS,{recursive:true});}catch(e){}
 const SB='https://pghftlepduvfazbiavhq.supabase.co';
 const NOW='2026-10-19T10:00:00Z';
 const ADM={id:'aaaaaaaa-1111-4111-8111-111111111111',email:'camille.fictive@exemple.fr',name:'Camille FICTIVE',prenom:'Camille',nom:'FICTIVE',role:'chef',active:true,poste:'resp_exploitation',admin:true,type:'salarie',rights:{},sites:null,created_at:'2026-10-01T08:00:00Z'};
@@ -75,7 +75,7 @@ async function mkCtx(who,vp,mobile){const ctx=await browser.newContext(Object.as
   page.on('pageerror',e=>logs.push('PAGEERROR ('+who.prenom+') : '+e.message.slice(0,300)+' @ '+String(e.stack||'').split('\n').slice(1,4).join(' | ').slice(0,400)));page.on('console',m=>{if(m.type()==='error'&&!/realtime|websocket|Failed to fetch|net::ERR|404|400|ERR_/i.test(m.text()))logs.push(who.prenom+': '+m.text().slice(0,200));});
   await page.clock.install({time:new Date(NOW)});
   await page.goto(BASE+'/index.html');await page.waitForTimeout(500);await page.evaluate(()=>{localStorage.clear();localStorage.setItem('trace:wide','1');});await page.evaluate(()=>new Promise(r=>{try{const q=indexedDB.deleteDatabase('trace-kv');q.onsuccess=q.onerror=q.onblocked=()=>r();}catch(e){r();}}));
-  await page.reload();await page.waitForTimeout(900);await page.fill('#loginEmail',who.email);await page.fill('#loginPwd','Mot-de-passe-fictif-1');await page.click('#loginGo');await page.waitForTimeout(3000);
+  await page.reload();await page.waitForTimeout(900);await page.evaluate(()=>{try{window.TRACE.docs.ouverture(null);}catch(e){}}); /* 07/12 : ce test (horloge au 19/10/2026) vérifie la règle d'avant l'ouverture à tous du 04/01/2027 */await page.fill('#loginEmail',who.email);await page.fill('#loginPwd','Mot-de-passe-fictif-1');await page.click('#loginGo');await page.waitForTimeout(3000);
   return {ctx,page};}
 const shot=async(pg,name)=>{try{await pg.screenshot({path:SHOTS+'/'+name+'.png'});}catch(e){console.log('capture '+name+' : '+e.message);}};
 const toast=page=>page.evaluate(()=>(document.getElementById('toast')||{}).textContent||'');

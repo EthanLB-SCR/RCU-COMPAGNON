@@ -225,7 +225,7 @@ equipe:[
   {sel:'#eq-app [data-v="dob|new|"]',titre:'＋ Autre document',texte:"Un RIB de plus, une carte CIBTP, la liste des salariés étrangers… : ajoute-le à la liste.",si:siEcran('equipe:x:dob','#eq-app [data-v="dob|new|"]',a=>adm()||can(a,'affaires.edit'))}
 ],
 'equipe:x:pack':[
-  {sel:'#eq-app h2.vt + .card, #eq-app h2.vt',titre:'Pourquoi un pack',texte:"Le site de l'appli est public : rien de confidentiel dans son code. Les données privées de l'entreprise arrivent par ce fichier."},
+  {sel:'#eq-app h2.vt + .card, #eq-app h2.vt',titre:'Pourquoi un pack',texte:"Rien de l'entreprise ne se voit sans compte, et chacun ne voit que ce que ses droits permettent. Les données privées arrivent par ce fichier, jamais par le code de l'appli."},
   {sel:'#eq-app label.btn:has([data-xin="pack|file"]), #eq-app label.btn.primary',titre:'1 · Choisir le fichier',texte:"« 📂 Choisir le pack (.json) » : le fichier privé, gardé sur ton ordinateur."},
   {titre:'2 · Ce qui sera importé',texte:"Les parties trouvées (magasin, accueil, véhicules, mémoire technique…) : décoche ce que tu ne veux pas, puis « ⬆ Importer »."},
   {titre:'Le résultat',texte:"Une ligne par partie, verte si c'est passé. Réimporter met à jour sans doublon : signatures et stock gardent leur historique."},

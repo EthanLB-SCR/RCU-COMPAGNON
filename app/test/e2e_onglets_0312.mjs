@@ -2,7 +2,7 @@
 // comme sur Plan, qu'on voie en plus gros les onglets, que ce soit moins chargé »). Chantier FICTIF créé par le traceur, aucun réseau extérieur.
 //  b1  PC large 1530 × 720 : sur Plan, Vie du chantier et Technique, le bandeau noir ne montre QUE les trois familles (nom, avancement, pièces masqués),
 //      même hauteur partout (≤ 80 px), boutons des familles ≥ 44 px ; l'avancement et les pièces restent sur la carte « Aujourd'hui » du Bureau
-//  b2  barre du bas : icônes ≥ 20 px, libellés foncés, onglet actif marqué ; sur grand écran les onglets sont centrés
+//  b2  barre du bas : icônes ≥ 20 px, libellés foncés, onglet actif marqué ; sur grand écran (07/12) : en colonne à gauche (cadre commun du chantier)
 //  b3  téléphone 360 × 740 : les trois familles tiennent sur une ligne (rien de coupé, rien à la ligne) ; la barre du bas défile comme avant ; console propre
 import { chromium } from 'playwright';
 const BASE=process.env.BASE||'http://localhost:8765';
@@ -27,8 +27,9 @@ for(const f of ['plan','vie','tech']){await page.click(`#facets [data-facet="${f
   o[f]={...(await mesure(page)),nom:await vis(page,'#shName'),stat:await vis(page,'#shStat'),pieces:await vis(page,'#shDoss')};}
 await page.click('#facets [data-facet="vie"]');await page.waitForTimeout(300);o.carte=await page.evaluate(()=>{const t=document.body.innerText;return /% SOUDÉ/i.test(t)&&/pièces du dossier/.test(t);});
 console.log('b1/b2 PC large :',J(o));
+/* 07/12 (Ethan : « la moitié de l'écran est prise par des menus ») : sur PC, cadre commun du chantier — plus de bandeau noir (0 px), les familles dans la barre du haut (toujours ≥ 44 px), les onglets en colonne à gauche */
 C.b1=['plan','vie','tech'].every(f=>o[f].bandeau<=80&&!o[f].nom&&!o[f].stat&&!o[f].pieces&&o[f].boutons.length===3&&o[f].boutons.every(b=>b.h>=44))&&o.plan.bandeau===o.vie.bandeau&&o.vie.bandeau===o.tech.bandeau&&o.carte;
-C.b2=o.vie.nTab>=4&&o.vie.icone>=20&&o.vie.couleur!=='rgb(136, 135, 128)'&&/inset/.test(o.vie.actif)&&o.vie.gauche>100&&o.tech.gauche>40;
+C.b2=o.vie.nTab>=4&&o.vie.icone>=20&&o.vie.couleur!=='rgb(136, 135, 128)'&&/inset/.test(o.vie.actif)&&o.vie.gauche<40&&o.tech.gauche<40; /* 07/12 : colonne à gauche (avant : barre du bas centrée, gauche > 100) */
 await ctx.close();
 ({ctx,page}=await mk({width:360,height:740},false));const p={};
 for(const f of ['plan','vie','tech']){await page.click(`#facets [data-facet="${f}"]`);await page.waitForTimeout(400);p[f]=await mesure(page);}

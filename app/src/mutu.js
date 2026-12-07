@@ -94,7 +94,7 @@ function setChip(i){const net=curNet();if(!net)return;chip.site=net.id;chip.i=+i
 /* barre de puces dans l'en-tête du chantier (appelée à la fin de renderSiteHead) + bandeau de l'onglet Modifs */
 export function mutuHead(){try{const h=document.getElementById('siteHead');if(!h)return;let bar=document.getElementById('muChips');const net=curNet();const on=A.state.screen==='site'&&isMutu(net)&&!mvOperator(); /* lot MV : pas de puces d'affaire pour les opérateurs */
   if(!on){if(bar)bar.remove();tsBanner(null);return;}
-  if(!bar){bar=document.createElement('div');bar.id='muChips';bar.className='mu-chips';bar.setAttribute('role','group');bar.setAttribute('aria-label','Filtrer par affaire');h.insertBefore(bar,document.getElementById('facets')||null);
+  if(!bar){bar=document.createElement('div');bar.id='muChips';bar.className='mu-chips';bar.setAttribute('role','group');bar.setAttribute('aria-label','Filtrer par affaire');{const fc=document.getElementById('facets');h.insertBefore(bar,fc&&fc.parentNode===h?fc:null);} /* 07/12 : sur ordinateur, les familles sont dans la barre du haut (cadre commun du chantier) */
     bar.addEventListener('click',e=>{const b=e.target.closest('[data-muchip]');if(b)setChip(b.dataset.muchip);});
     requestAnimationFrame(()=>{try{if(A.fit)A.fit();}catch(e){}});} /* l'en-tête vient de grandir : le plan est recadré (sinon le bas du réseau passe sous l'écran) */
   const i0=chipIdx(net);const labs=labelsOf(net);

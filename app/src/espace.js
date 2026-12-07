@@ -17,7 +17,7 @@ import {affView,affAct,affInput,affAll,affState,calcAffaire,factTotaux,affFiles,
 import {dpgfFile} from './commerce.js'; // 13/10 : le dossier de A à Z // volet commerce (nuit 09→10/10)
 import {flotteView,flotteAct,flotteInput,vehAll,vehAlertes,vehDe,monVehiculeHTML,flottePhoto} from './flotte.js'; // parc véhicules (nuit 09→10/10)
 import {cmdView,cmdAct,cmdInput,dbListHTML,dbTodo,dbDe,cmdAll,dbAll,cmdState} from './commandes.js'; // bons de commande & débours (nuit 09→10/10)
-import {GD_CAS,GD_RAPPELS,GD_CYCLE,gdCase,gdSemaine,gdDetenteIdx,kmRoute,minutesRoute,anciennete,isFerie,GD_RETDAY,gdJours as gdJoursRH} from './rh.js'; // grands déplacements, ancienneté
+import {GD_CAS,GD_RAPPELS,GD_CYCLE,gdCase,gdSemaine,gdDetenteIdx,kmRoute,minutesRoute,anciennete,palierDuMois,isFerie,GD_RETDAY,gdJours as gdJoursRH} from './rh.js'; // grands déplacements, ancienneté
 import {distLL} from './geo.js';
 import {buildNavette,navetteSheet,NAV_STYLES,navWeeks,inIDF,addDay as navAddDay,CPT_H,reportBalance,HEBDO_MAX,lisserSemaine,ETAT_LISSE,gdSplitWeek} from './navette.js'; // 13/10 : navette de paie au format SCR (feuille d'heures récapitulative mensuelle)
 import {makeStyledXlsx,makeXlsx,openXlsx} from './xlsx.js';
@@ -1161,10 +1161,13 @@ function listeEnt(me){
   if(S.fSite)l=l.filter(p=>planDe(p.id,DATA.today).includes(S.fSite));
   if(q)l=l.filter(p=>(nomC(p)+' '+poste(p).label).toLowerCase().includes(q));
   if(!l.length)return `<div class="card"><div class="eq-s">Personne ne correspond.</div></div>`;
-  return '<div class="eq-ents">'+Object.keys(DATA.postes).map(k=>{ // DATA.postes est déjà rangé par famille : direction, encadrement, terrain, support
-    const g=l.filter(p=>p.poste===k).sort((a,b)=>a.nom<b.nom?-1:1);if(!g.length)return '';
+  /* 07/12 (Ethan : « séparer les intérimaires : dans l'annuaire, à part, dans une sous-section Intérim, puis classés par poste dans cette sous-section ») */
+  const groupes=L0=>Object.keys(DATA.postes).map(k=>{ // DATA.postes est déjà rangé par famille : direction, encadrement, terrain, support
+    const g=L0.filter(p=>p.poste===k).sort((a,b)=>a.nom<b.nom?-1:1);if(!g.length)return '';
     return `<div class="card eq-ent-g"><div class="eq-ent-t" style="max-width:${Math.min(g.length,3)*104-6}px"><i class="eq-dot" style="background:${DATA.familles[DATA.postes[k].fam].couleur}"></i> ${esc(DATA.postes[k].label)} <span class="hint">· ${g.length}</span></div><div class="eq-ent">${g.map(p=>
-      `<button class="eq-pers" data-act="fiche" data-v="${p.id}">${scr&&avPoste(p)?figure(avM(p,S.entVue),72):avatar(p,'eq-lg')}<span><b>${esc(p.prenom)}</b><br>${esc(p.nom)}${p.admin?' ★':''}</span>${p.type==='interim'?'<span class="eq-tag">Intérim</span>':''}${p.invite?'<span class="eq-tag">Invité</span>':''}${p.id===me.id?'<span class="eq-tag">Toi</span>':''}</button>`).join('')}</div></div>`}).join('')+'</div>';
+      `<button class="eq-pers" data-act="fiche" data-v="${p.id}">${scr&&avPoste(p)?figure(avM(p,S.entVue),72):avatar(p,'eq-lg')}<span><b>${esc(p.prenom)}</b><br>${esc(p.nom)}${p.admin?' ★':''}</span>${p.type==='interim'?'<span class="eq-tag">Intérim</span>':''}${p.invite?'<span class="eq-tag">Invité</span>':''}${p.id===me.id?'<span class="eq-tag">Toi</span>':''}</button>`).join('')}</div></div>`}).join('');
+  const sal=l.filter(p=>p.type!=='interim'),inter=l.filter(p=>p.type==='interim');
+  return (sal.length?'<div class="eq-ents">'+groupes(sal)+'</div>':'')+(inter.length?`<div class="eq-ent-sec" data-sec="interim"><h3 class="vt eq-ent-sect" style="font-size:16px;margin:14px 0 4px">Intérim <span class="hint">· ${inter.length} personne${inter.length>1?'s':''} · par poste</span></h3><div class="eq-ents">${groupes(inter)}</div></div>`:'');
 }
 function vEntreprise(me){const sub=vSub(me);if(sub!==null)return sub;if(me.type==='interim')return vAnnuaire(me); /* intérimaire : l'équipe de son chantier */
   return hubEntreprise(me);}
@@ -1182,10 +1185,15 @@ function vAnnuaire(me){
     <div id="eq-annu-liste">${listeEnt(me)}</div>`;
 }
 /* ── ancienneté & médailles (RH, direction) : date d'entrée de la fiche RH → années, prochain palier (5, 10, 15, 20…), médaille d'honneur du travail (20 / 30 / 35 / 40 ans de carrière — toutes entreprises : les RH complètent) ── */
+/* 07/12 (Ethan : « ancienneté et médailles : plutôt les paliers du mois que des 6 mois ») : les paliers qui tombent dans le MOIS affiché (ce mois-ci, ‹ › pour les autres),
+   déjà passés ou à venir dans le mois. Avant : les paliers des 180 prochains jours (un palier passé depuis le 1er du mois n'apparaissait plus). */
 function cAnciennete(me){const L=DATA.personnes.filter(p=>p.active&&p.entree).map(p=>({p,a:anciennete(p.entree,DATA.today)})).filter(x=>x.a).sort((x,y)=>String(x.p.entree)<String(y.p.entree)?-1:1);if(!L.length)return '';
-  const soon=L.filter(x=>x.a.jours!==null&&x.a.jours>=0&&x.a.jours<=180).sort((x,y)=>x.a.jours-y.a.jours);
+  const t0=String(DATA.today||todayIso()).slice(0,10).split('-').map(Number);const off=+S.ancM||0;const D0=new Date(t0[0],t0[1]-1+off,1);const Y=D0.getFullYear(),Mo=D0.getMonth()+1;
+  const moisTxt=D0.toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+  const pal=L.map(x=>Object.assign({},x,{pm:palierDuMois(x.p.entree,Y,Mo)})).filter(x=>x.pm).sort((x,y)=>x.pm.at<y.pm.at?-1:x.pm.at>y.pm.at?1:0);
   return `<div class="card"><h3>Ancienneté & médailles <span class="hint">· ${L.length} fiches avec date d'entrée</span></h3>
-    ${soon.length?`<div class="eq-lab">Paliers dans les 6 mois</div><div class="eq-list">${soon.map(x=>`<div class="eq-row"><span class="eq-grow"><span class="eq-t">${esc(nomC(x.p))} — <b>${x.a.next} ans</b> le ${fDate(x.a.nextAt)}</span><span class="eq-s">entré le ${fDate(x.p.entree)} · ${x.a.ans} ans aujourd'hui${x.a.next>=20?' · médaille d\'honneur du travail possible (vérifier la carrière totale)':''}</span></span></div>`).join('')}</div>`:'<div class="eq-s">Aucun palier d\'ancienneté dans les 6 mois.</div>'}
+    <div class="eq-acts anc-mois" style="align-items:center;margin:2px 0 6px"><button type="button" class="btn sm" data-act="ancmois" data-v="-1" aria-label="Mois précédent">‹</button><span class="eq-lab" style="margin:0;min-width:150px;text-align:center">Paliers de ${esc(moisTxt)}</span><button type="button" class="btn sm" data-act="ancmois" data-v="1" aria-label="Mois suivant">›</button>${off?'<button type="button" class="btn sm" data-act="ancmois" data-v="0">Ce mois-ci</button>':''}</div>
+    ${pal.length?`<div class="eq-list anc-pal">${pal.map(x=>`<div class="eq-row"><span class="eq-grow"><span class="eq-t">${esc(nomC(x.p))} — <b>${x.pm.n} ans</b> le ${fDate(x.pm.at)}</span><span class="eq-s">entré le ${fDate(x.p.entree)} · ${x.a.ans} an${x.a.ans>1?'s':''} aujourd'hui${x.pm.n>=20?' · médaille d\'honneur du travail possible (vérifier la carrière totale)':''}</span></span></div>`).join('')}</div>`:`<div class="eq-s">Aucun palier d'ancienneté en ${esc(moisTxt)}.</div>`}
     <details style="margin-top:6px"><summary class="eq-s" style="cursor:pointer">Toutes les anciennetés (${L.length})</summary><div class="eq-list" style="margin-top:4px">${L.map(x=>`<div class="eq-row"><span class="eq-grow"><span class="eq-t">${esc(nomC(x.p))} <span class="eq-s">· ${esc(x.p.emploi||(POSTES_ESP[x.p.poste]||{}).label||'')}</span></span><span class="eq-s">entré le ${fDate(x.p.entree)} · <b>${x.a.ans} an${x.a.ans>1?'s':''}</b>${x.a.next?' · prochain palier '+x.a.next+' ans le '+fDate(x.a.nextAt):''}${x.a.medaille?' · médaille '+x.a.medaille:''}</span></span></div>`).join('')}</div></details>
     <div class="hint" style="margin-top:6px">Paliers internes 5 / 10 / 15 / 20… ans à partir de la date d'entrée SCR (fiche RH, import de la liste du personnel). La médaille d'honneur du travail (argent 20 ans, vermeil 30, or 35, grand or 40) compte toute la carrière : à confirmer par les RH.</div></div>`;}
 
@@ -2027,8 +2035,12 @@ function accidentForm(me){const sites=DATA.chantiers.filter(c=>!c.bureau);const 
     regSet('accident',id,{type:g('type'),d:g('d')||today,h:g('h'),site:g('site')||null,lieu:g('lieu'),names:g('names'),who,circonstances:g('circ'),lesion:g('lesion'),arret:g('arret'),soins:g('soins'),temoins:g('temoins'),photos:PH.slice(),by:nomC(me),byKey:me.id,via:A.via&&A.via()?A.via():undefined,at:new Date().toISOString(),status:'declare'},demo?{local:true}:undefined);
     A.closeModal();render();msg('⚠ Déclaration enregistrée — la RH et la direction sont prévenues');};}
 /* ── 12/10 soir : COMMUNICATION INTERNE (infos publiées, sans signature) et PRÉSENTATION DE L'ENTREPRISE ── */
-function vInfos(me){const L=docsAll().filter(d=>d.kind==='info');const pub=can(me,'qse.manage')||accueilType(me)==='rh'||accueilType(me)==='direction'||me.admin;
+/* 07/12 (Ethan : « publier une info doit être réservé à la com, [une personne du bureau], le DG, les responsables d'exploitation et de secteur ; les autres, que de la consultation ») :
+   droit « com.publier » (acces.js) — d'office le gérant et les responsables d'exploitation, les autres par ajustement personnel (Réglages → Accès). Avant : QSE, RH, direction, administrateur. */
+const infoPub=me=>!!me&&me.poste!=='visiteur'&&(me.admin||can(me,'com.publier'));
+function vInfos(me){const L=docsAll().filter(d=>d.kind==='info');const pub=infoPub(me);
   return `${pub?`<div class="card"><div class="eq-acts"><button class="btn primary" data-act="infonew">📣 Publier une info</button></div><div class="hint" style="margin-top:6px">Une info se lit, elle ne se signe pas : actualités, résultats, événements, arrivées. Pour ce qui doit être signé (note de service, flash info), passe par Documents d'entreprise.</div></div>`:''}
+    ${pub?'':'<div class="hint" style="margin:0 0 8px">Les infos sont publiées par la communication, la direction et les responsables d\'exploitation ; ici, tu les lis.</div>'}
     ${L.map(d=>`<button class="ac-row" data-act="docopen" data-v="${esc(d.id)}"><span class="ic" style="background:#e3f3f3">📣</span><span class="tx"><b>${esc(d.title)}</b><small>${esc(d.by||'')} · ${fDate(String(d.at||'').slice(0,10))}${d.file?' · PDF':''}</small></span><span class="chev">${CHEV}</span></button>`).join('')||'<div class="ac-empty">Rien de publié pour l\'instant.</div>'}`;}
 function vPresentation(me){const d=docById('presentation');const edit=accueilType(me)==='rh'||accueilType(me)==='direction'||me.admin;
   return `<h2 class="vt">Présentation de l'entreprise <span class="hint">· SCR</span></h2>${d?`<div class="card"><div class="dr-doc">${d.html||''}</div>${d.file?`<a class="btn block" href="${esc(d.url||d.data||'#')}" target="_blank" rel="noopener" style="margin-top:8px">📄 ${esc(d.file)}</a>`:''}<div class="hint" style="margin-top:6px">${esc(d.by||'')} · ${fDate(String(d.at||'').slice(0,10))}</div></div>`:'<div class="card"><div class="eq-s">Pas encore de présentation : qui est SCR, le métier (soudure et manchonnage de réseaux de chaleur), les chiffres clés, l\'organisation, les valeurs — la page qu\'on montre à un nouvel arrivant.</div></div>'}
@@ -3079,6 +3091,7 @@ const ACT={
   plansem(v){S.planSem=+v;S.planJour=null;render()},
   planjour(v){S.planJour=v;render()},
   entvue(v){S.entVue=v;render()},
+  ancmois(v){S.ancM=String(v)==='0'?0:(+S.ancM||0)+(+v||0);render()}, /* 07/12 : mois des paliers d'ancienneté */
   fiche(v){S.fiche=v;render()},
   close(){S.fiche=null;render()},
   opensite(v){const [id,tab]=String(v).split('|');if(A.openSite)A.openSite(id,tab||undefined);},
@@ -3155,7 +3168,7 @@ const ACT={
   parcseg(v){S.parcSeg=v;render()},
   accnew(){if(viewing()){viewOnly();return;}accidentForm(pers(S.me))},
   acctraite(v){if(viewing()){viewOnly();return;}const me=pers(S.me);if(!(can(me,'qse.manage')||accueilType(me)==='rh'||accueilType(me)==='direction'||me.admin)){msg('Réservé à la RH / direction / QSE');return;}const x=regGet('accident',v);if(!x)return;regSet('accident',v,{status:'traite',traitePar:nomC(me),traiteAt:new Date().toISOString()},String(me.id).includes('@')?undefined:{local:true});render();msg('✓ Déclaration marquée traitée')},
-  infonew(){if(viewing()){viewOnly();return;}infoNew(pers(S.me))},
+  infonew(){if(viewing()){viewOnly();return;}const me=pers(S.me);if(!infoPub(me)){msg('Publier une info : réservé à la communication, à la direction et aux responsables d\'exploitation');return;}infoNew(me)},
   presedit(){if(viewing()){viewOnly();return;}presentationEdit(pers(S.me))},
   agweek(v){S.agWeek=+v;S.agNew=null;render()},
   agday(v){const el=$id('ag-d-'+v);if(!el)return;el.scrollIntoView({block:'start',behavior:'smooth'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),900)},

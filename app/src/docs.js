@@ -65,10 +65,18 @@ export function docsTodo(acc){if(!acc)return [];const k=docKey(acc);return docsF
    Mise en ligne = d.acc.on (pack), sinon d.on (document intégré), sinon d.at (note créée dans l'appli). */
 const docOnline=d=>{const X=(d&&d.acc)||{};return X.on||d.on||d.at||null;};
 export const DOC_DUE_MIN=7;
+/* 07/12 (Ethan : « enlève tout ce qui est retard de signature : l'appli sera ouverte à tous le lundi 4 janvier ; à partir de cette date ils ont une semaine pour signer,
+   après ce sera du retard ») : J0 n'est jamais avant l'OUVERTURE → aucun retard avant le lundi 11/01/2027 ; après l'ouverture, la règle d'avant (mise en ligne ou création
+   du compte + 7 jours au moins). Date changée ici si l'ouverture bouge. docOuverture(null) : sans date d'ouverture (tests de la règle d'avant) — gardé pour la session
+   de l'appareil (une navigation qui recharge l'appli ne le perd pas) ; revenir à la date du code efface le réglage. */
+const DOC_OUVERTURE_DEF='2027-01-04';const DOC_OUV_KEY='trace:docOuverture';
+let DOC_OUVERTURE=DOC_OUVERTURE_DEF;try{const v=localStorage.getItem(DOC_OUV_KEY);if(v==='aucune')DOC_OUVERTURE=null;else if(/^\d{4}-\d{2}-\d{2}$/.test(v||''))DOC_OUVERTURE=v;}catch(e){}
+export function docOuverture(v){if(v!==undefined){DOC_OUVERTURE=v||null;try{if(DOC_OUVERTURE===DOC_OUVERTURE_DEF)localStorage.removeItem(DOC_OUV_KEY);else localStorage.setItem(DOC_OUV_KEY,DOC_OUVERTURE||'aucune');}catch(e){}}return DOC_OUVERTURE;}
 export function docNewcomer(d,acc){if(!d||!acc||!acc.created_at)return false;const c=Date.parse(acc.created_at),on0=docOnline(d),on=on0?Date.parse(on0):NaN;if(isNaN(c))return false;return isNaN(on)||c>=on;}
 const isoDay=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
 export function docDue(d,acc){if(!d||!acc)return null;const X=d.acc||{};const t=acc.type==='interim'?'interim':'salarie';let n=X.due&&X.due[t]!=null?+X.due[t]:DOC_DUE_MIN;if(isNaN(n))n=DOC_DUE_MIN;n=Math.max(n,DOC_DUE_MIN);
-  const nc=docNewcomer(d,acc);const on0=docOnline(d);const base=nc?Date.parse(acc.created_at):(on0?Date.parse(on0):NaN);if(isNaN(base))return null;
+  const nc=docNewcomer(d,acc);const on0=docOnline(d);let base=nc?Date.parse(acc.created_at):(on0?Date.parse(on0):NaN);if(isNaN(base))return null;
+  if(DOC_OUVERTURE){const o=DOC_OUVERTURE.split('-').map(Number);const ouv=new Date(o[0],o[1]-1,o[2]).getTime();if(base<ouv)base=ouv;} /* 07/12 : rien avant l'ouverture à tous */
   const due=new Date(base);due.setHours(0,0,0,0);due.setDate(due.getDate()+n);const t0=new Date();t0.setHours(0,0,0,0);const left=Math.round((due-t0)/864e5);return {due:isoDay(due),left,late:left<0};}
 export const docDueTxt=x=>!x?'':x.late?'en retard de '+(-x.left)+' j (à signer avant le '+dFRd(x.due)+')':x.left===0?'à signer aujourd\'hui':'à signer avant le '+dFRd(x.due)+' (dans '+x.left+' j)';
 export const docDueShort=x=>!x?'':x.late?'en retard de '+(-x.left)+' j':x.left===0?'aujourd\'hui':'J-'+x.left; /* 19/10 (QF) : forme courte (pastille) */

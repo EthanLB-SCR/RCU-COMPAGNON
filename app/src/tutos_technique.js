@@ -103,7 +103,7 @@ export default {
  ],
  /* ── 📦 Catalogue des pièces (⋯ Plus ; droit « Stock ») ── */
  'chantier:catalogue':[
-  {sel:'#tabbar [data-tab="__more"], #catalogue h2.vt',titre:'Catalogue des pièces',texte:'Les cotes des pièces de chaque fournisseur : Tracé s\'en sert pour reconnaître les pièces du plan et les dessiner. Cet écran s\'ouvre par « ⋯ Plus », au bout de la barre du bas.'}, /* ⋯ est souvent hors écran (barre défilante) : le titre de l'écran en repli */
+  {sel:'#tabbar [data-tab="__more"], #catalogue h2.vt',titre:'Catalogue des pièces',texte:'Les cotes des pièces de chaque fournisseur : Tracé s\'en sert pour reconnaître et dessiner les pièces du plan. Il s\'ouvre par « ⋯ Plus », au bout des onglets (en bas, ou à gauche sur ordinateur).'} /* 07/12 : cadre commun du chantier sur ordinateur */, /* ⋯ est souvent hors écran (barre défilante) : le titre de l'écran en repli */
   {sel:'#catalogue [data-cat]',titre:'Un fournisseur à la fois',texte:'Touche une puce pour changer de fournisseur ; « · ce chantier » marque celui du chantier ouvert.'},
   {sel:'#catalogue table.cat',titre:'Les tableaux',texte:'Tubes droits (DN, Ø acier, gaines, longueurs de barre), puis coudes, tés, réductions, vannes et manchons. Glisse un tableau large sur le côté pour tout voir.'},
   {titre:'Une cote fausse ?',texte:'La source du catalogue est indiquée en haut. Une cote fausse donne un plan faux : signale-la au bureau, avec la référence du fournisseur.'}

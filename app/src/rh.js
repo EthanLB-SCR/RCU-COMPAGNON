@@ -52,6 +52,12 @@ const FER={};export function frFeries(y){if(FER[y])return FER[y];const a=y%19,b=
 export const isFerie=d=>!!d&&frFeries(+String(d).slice(0,4)).has(String(d).slice(0,10));
 /* ── ancienneté & médailles ── */
 export const PALIERS=[5,10,15,20,25,30,35,40];
-export function anciennete(entree,ref){if(!entree)return null;const d=new Date(entree);if(isNaN(d))return null;const now=ref?new Date(ref):new Date();let y=now.getFullYear()-d.getFullYear();const m=now.getMonth()-d.getMonth();if(m<0||(m===0&&now.getDate()<d.getDate()))y--;
+/* 07/12 (Ethan : « ancienneté et médailles : plutôt les paliers du mois que des 6 mois ») : le palier (5, 10, 15… ans) d'une personne dans le mois (Y, M = 1…12), passé ou à venir dans le mois → {n, at} ou null */
+export function palierDuMois(entree,Y,M){const m=String(entree||'').match(/^(\d{4})-(\d{2})-(\d{2})/);if(!m||+m[2]!==+M)return null;const n=(+Y)-(+m[1]);if(!PALIERS.includes(n))return null;
+  const dim=new Date(+Y,+M,0).getDate();return {n,at:Y+'-'+String(M).padStart(2,'0')+'-'+String(Math.min(+m[3],dim)).padStart(2,'0')};}
+/* 07/12 : une date « AAAA-MM-JJ » est lue comme un jour LOCAL (avant : minuit UTC, et le palier s'affichait la veille en France via toISOString) */
+const jourLocal=v=>{const m=String(v||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?new Date(+m[1],+m[2]-1,+m[3]):new Date(v);};
+const isoLocal=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+export function anciennete(entree,ref){if(!entree)return null;const d=jourLocal(entree);if(isNaN(d))return null;const now=ref?jourLocal(ref):new Date();let y=now.getFullYear()-d.getFullYear();const m=now.getMonth()-d.getMonth();if(m<0||(m===0&&now.getDate()<d.getDate()))y--;
   const next=PALIERS.find(p=>p>y);const nextAt=next?new Date(d.getFullYear()+next,d.getMonth(),d.getDate()):null;const jours=nextAt?Math.round((nextAt-now)/864e5):null;
-  return {ans:Math.max(0,y),next,nextAt:nextAt?nextAt.toISOString().slice(0,10):null,jours,medaille:y>=40?'grand or (40 ans)':y>=35?'or (35 ans)':y>=30?'vermeil (30 ans)':y>=20?'argent (20 ans)':null};}
+  return {ans:Math.max(0,y),next,nextAt:nextAt?isoLocal(nextAt):null,jours,medaille:y>=40?'grand or (40 ans)':y>=35?'or (35 ans)':y>=30?'vermeil (30 ans)':y>=20?'argent (20 ans)':null};}

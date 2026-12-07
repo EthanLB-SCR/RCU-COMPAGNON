@@ -85,9 +85,10 @@ export const PERMS=[
  ['rh.nav','RH : contrôler les navettes (semaines lissées, réglage à la main, choix « reporter ou prime » en fin de mois) — d\'office : responsables d\'exploitation, RH, assistante RH','🧑‍💼 Ressources humaines'], // 10/11 nuit (Ethan : « la RH ou le responsable d'exploitation »)
  ['affaires.view','Affaires : voir les affaires, chiffrages, situations et facturation','💼 Affaire et commerce'], // nuit 09→10/10 : volet commerce (chargés d'affaires, direction, exploitation)
  ['affaires.edit','Affaires : créer et modifier (affaire, DCE, chiffrage, situations, facturation)','💼 Affaire et commerce'],
- ['prix.edit','Base de prix SCR : modifier (taux, cadences, fournitures, paramètres, paniers) — d\'office : le gérant ; les autres au cas par cas','💼 Affaire et commerce'], // 13/10 (Ethan) : « consultable et modifiable par moi, Jérôme et le gérant »
+ ['prix.edit','Base de prix SCR : modifier (taux, cadences, fournitures, paramètres, paniers) — d\'office : le gérant ; les autres au cas par cas','💼 Affaire et commerce'], // 13/10 (Ethan) : « consultable et modifiable par moi, [le responsable commercial] et le gérant »
  ['flotte.manage','Flotte : parc véhicules, contrôles, affectations, alertes','🚐 Flotte'], // nuit 09→10/10 : responsable flotte, direction, exploitation
  ['mag.manage','Magasin : préparer et remettre les demandes, stock, réceptions, inventaire, catalogue et prix — d\'office : le référent magasin','📦 Magasin'], // 14/10 nuit : module magasin (Parc → Magasin)
+ ['com.publier','Communication interne : publier une info (actualités, résultats, événements) — d\'office : le gérant, les responsables d\'exploitation ; la communication et les autres au cas par cas (ajustement personnel)','📣 Communication interne'], // 07/12 (Ethan : « publier une info doit être réservé à la com, [une personne du bureau], le DG, les responsables d'exploitation et de secteur ; les autres, que de la consultation »)
 ];
 export const STEP_PERMS=['weld.step1','weld.step2','weld.step3','weld.step4'];
 export const PENDING=new Set([]); // 09/10 : tous les droits déclarés sont appliqués (plan.view à l'ouverture, dh.measure sur les états DH, pointage.*, qse.sign / manage, team.view sur la liste des personnes)
@@ -120,11 +121,12 @@ export const DEFAULT_RIGHTS={
  resp_flotte:pick(...SOCLE,'stock.edit','flotte.manage'),referent_magasin:pick(...SOCLE,'stock.edit'),
  visiteur:pick('plan.view'),
 };
-Object.keys(DEFAULT_RIGHTS).forEach(k=>{if(k!=='gerant')DEFAULT_RIGHTS[k]={...DEFAULT_RIGHTS[k],'prix.edit':false};}); // base de prix : le gérant d'office ; l'administrateur a tout ; Jérôme & co : ajustement personnel
+Object.keys(DEFAULT_RIGHTS).forEach(k=>{if(k!=='gerant')DEFAULT_RIGHTS[k]={...DEFAULT_RIGHTS[k],'prix.edit':false};}); // base de prix : le gérant d'office ; l'administrateur a tout ; [le responsable commercial] & co : ajustement personnel
 const RH_VOIR=['gerant','dir_adjointe','dir_technique','resp_rh','assist_rh','charge_dev_rh'],RH_EDIT=['resp_rh','assist_rh','charge_dev_rh']; /* mêmes listes côté serveur : sql/retours_13-10f.sql, can_rh() */
 Object.keys(DEFAULT_RIGHTS).forEach(k=>{DEFAULT_RIGHTS[k]={...DEFAULT_RIGHTS[k],'rh.voir':RH_VOIR.includes(k),'rh.edit':RH_EDIT.includes(k)};});
 const RH_ABS=['resp_exploitation','resp_rh','assist_rh','charge_dev_rh'];Object.keys(DEFAULT_RIGHTS).forEach(k=>{DEFAULT_RIGHTS[k]={...DEFAULT_RIGHTS[k],'rh.abs':RH_ABS.includes(k),'rh.nav':RH_ABS.includes(k)};}); /* 10/11 nuit : rh.nav = même liste (sql/navettes_1011.sql, can_rh()) */ /* 10/11 (Ethan) : absences et congés saisis par le responsable d'exploitation, la RH et l'assistante RH — même liste côté serveur : sql/rh_1011.sql, can_rh() */ // contrats, compteurs, cas forcés : gérant + direction voient, RH modifient ; l'administrateur (Ethan) a tout
-Object.keys(DEFAULT_RIGHTS).forEach(k=>{DEFAULT_RIGHTS[k]={...DEFAULT_RIGHTS[k],'mag.manage':k==='referent_magasin'};}); // 14/10 nuit : magasin = le référent magasin d'office ; l'administrateur a tout ; les autres par ajustement (Administrateur)
+Object.keys(DEFAULT_RIGHTS).forEach(k=>{DEFAULT_RIGHTS[k]={...DEFAULT_RIGHTS[k],'mag.manage':k==='referent_magasin'};});
+const COM_PUB=['gerant','resp_exploitation'];Object.keys(DEFAULT_RIGHTS).forEach(k=>{DEFAULT_RIGHTS[k]={...DEFAULT_RIGHTS[k],'com.publier':COM_PUB.includes(k)};}); // 07/12 : publier dans Communication interne — d'office le gérant et les responsables d'exploitation ; les noms (communication, bureau) : ajustement personnel dans Réglages → Accès (aucun nom dans le code) // 14/10 nuit : magasin = le référent magasin d'office ; l'administrateur a tout ; les autres par ajustement (Administrateur)
 // plafond par type de compte : un intérimaire garde le pur opérationnel, un visiteur regarde
 export const TYPE_CAP={
  salarie:null,
