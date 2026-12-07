@@ -26,6 +26,10 @@
 import {panierOf,panierRow,sstTypes,raccTypes} from './prix.js';
 export const CAD_KEY='cadences_prod'; /* réglage partagé (app_settings) : lisible par tout compte actif, écrit par l'administrateur */
 export const CAD_MINH=20;
+/* 07/12 (Ethan, Word du 04/12 soir, L9-L10 : « le pelleur a toujours des heures débloquées alors qu'il ne pointe rien » ; « c'est un chauffeur d'engin, il n'a pas pointé de
+   manchons ou de soudure ») — retour à la règle du 16/11 : le chauffeur d'engin CHOISIT la cadence de son équipe (S+T+P), il n'est PAS crédité lui-même (ni « chacun »,
+   ni « équipe »). Rien n'est retiré : remettre true rend la règle du 24/11 (il recevait la moyenne de ses soudeurs). */
+export const CAD_CHAUFFEUR_CREDITE=false;
 const num=v=>typeof v==='number'&&isFinite(v)?v:(v===null||v===undefined||v===''?0:(isFinite(+v)?+v:0));
 const r2=x=>Math.round(x*100)/100;
 const c01=x=>Math.max(0,Math.min(1,+x||0));
@@ -91,6 +95,7 @@ const ORD={soud:0,sst:1,bout:2,manch:3,dh:4,recu:5,pot:6,part:7};
    → { par : {clé : {m, hd, hp, hpTot, po, n, jours : {jour : {hp, hd, po, hors, eq, L : [lignes du calcul]}}}}, autres : [opérations signées par un non-opérateur] } */
 export function cadSemaine(ref,W){const out={par:{},autres:[]};if(!cadRefOk(ref)||!W)return out;
   const J=(W.jours||[]).slice();const inW=new Set(J);const G=W.gens||{};const Hh=W.h||{};const hOf=(id,d)=>num((Hh[id]||{})[d]);const met=id=>{const m=(G[id]||{}).m||'';return m==='S'||m==='T'||m==='M'?m:'';}; /* opérateur compté */
+  const CREDP=CAD_CHAUFFEUR_CREDITE||ref.creditP===true; /* 07/12 : chauffeur d'engin crédité ou non (voir CAD_CHAUFFEUR_CREDITE) */
   const EQUIPE=ref.rep==='equipe'; /* 24/11 (Ethan, recette L16 : « que ça débloque juste les heures d'un gars, à diviser entre le soudeur, les tuyauteurs et les chauffeurs d'engin de l'équipe ») :
      « chacun » (défaut) = une soudure débloque les heures d'UNE personne pour le soudeur, et autant pour chaque tuyauteur / chauffeur d'engin de son équipe (moyenne de ses soudeurs) ;
      « equipe » = les heures d'une personne débloquées par les soudures sont PARTAGÉES entre tous les membres de l'équipe du jour (soudeurs, tuyauteurs, chauffeurs), au prorata de leurs heures. */
@@ -130,15 +135,15 @@ export function cadSemaine(ref,W){const out={par:{},autres:[]};if(!cadRefOk(ref)
   const pSite=(g,id)=>!g.e&&!lettre(id,g.site)?siteS[g.d+'|'+g.site]:null;
   Object.values(GR).forEach(g=>{
     if(EQUIPE){/* 24/11 : mode « équipe » — le pot des soudures de l'équipe (heures d'une personne par soudure) partagé entre soudeurs, tuyauteurs et chauffeurs, au prorata des heures du jour */
-      const mem=[].concat(g.S,g.T,g.P).filter((x,i,a)=>a.indexOf(x)===i&&hOf(x,g.d)>0);const tot=mem.reduce((a,id)=>a+hOf(id,g.d),0);
+      const mem=[].concat(g.S,g.T,CREDP?g.P:[]).filter((x,i,a)=>a.indexOf(x)===i&&hOf(x,g.d)>0);const tot=mem.reduce((a,id)=>a+hOf(id,g.d),0);
       if(g.sumS>0&&mem.length){const LS=[];g.LS.forEach(L=>{const k=[L.t,L.dn,L.sub||'',Math.round((L.hu||0)*1000),L.by].join('|');const x=LS.find(y=>y._k===k);if(x){x.n+=1;x.h+=L.h;}else LS.push(Object.assign({},L,{_k:k}));});
         mem.forEach(id=>{const part=tot>0?hOf(id,g.d)/tot:1/mem.length;const j=Jr(id,g.d);if(g.S.length)j.avecS=true;j.L.push({t:'part',n:1,h:g.sumS*part,pot:g.sumS,part,avec:mem.filter(x=>x!==id),lignes:LS,site:g.site,e:g.e});credit(id,g.d,g.sumS*part,0);});}
-      g.T.concat(g.P).forEach(t=>{const j=Jr(t,g.d);if(g.S.length)j.avecS=true;if(g.S.length&&g.poS>0){const n=g.T.length+g.P.length;credit(t,g.d,0,g.poS/Math.max(1,n));}});}
+      g.T.concat(CREDP?g.P:[]).forEach(t=>{const j=Jr(t,g.d);if(g.S.length)j.avecS=true;if(g.S.length&&g.poS>0){const n=g.T.length+(CREDP?g.P.length:0);credit(t,g.d,0,g.poS/Math.max(1,n));}});}
     else{
     /* tuyauteurs : la moyenne des heures débloquées par les soudeurs de l'équipe ce jour-là ; pouces : le cumul de ses soudeurs, partagé entre tuyauteurs */
     g.T.forEach(t=>{const j=Jr(t,g.d);if(g.S.length)j.avecS=true;if(g.S.length&&g.sumS>0){const h=g.sumS/g.S.length;j.L.push({t:'recu',n:1,h,de:g.S.slice(),somme:g.sumS,nS:g.S.length,site:g.site,e:g.e});credit(t,g.d,h,g.poS/g.T.length);}});
     /* 24/11 : chauffeurs d'engin — comme le tuyauteur : la moyenne des heures débloquées par les soudeurs avec qui il travaillait ce jour-là (pas de pouces) */
-    g.P.forEach(t=>{const ss=pSite(g,t);const S=ss?ss.S:g.S,sum=ss?ss.sumS:g.sumS;const j=Jr(t,g.d);if(S.length)j.avecS=true;if(S.length&&sum>0&&!j.L.some(x=>x.t==='recu')){const h=sum/S.length;j.L.push({t:'recu',n:1,h,de:S.slice(),somme:sum,nS:S.length,site:g.site,e:g.e,P:1});credit(t,g.d,h,0);}});}
+    if(CREDP)g.P.forEach(t=>{const ss=pSite(g,t);const S=ss?ss.S:g.S,sum=ss?ss.sumS:g.sumS;const j=Jr(t,g.d);if(S.length)j.avecS=true;if(S.length&&sum>0&&!j.L.some(x=>x.t==='recu')){const h=sum/S.length;j.L.push({t:'recu',n:1,h,de:S.slice(),somme:sum,nS:S.length,site:g.site,e:g.e,P:1});credit(t,g.d,h,0);}});}
     /* manchonneurs : le pot de l'équipe du jour, partagé au prorata des heures pointées ce jour-là */
     if(g.potM>0&&g.M.length){const tot=g.M.reduce((a,id)=>a+hOf(id,g.d),0);const LM=[];g.LM.forEach(L=>{const k=[L.t,L.dn,L.sub||'',Math.round((L.hu||0)*1000)].join('|');const x=LM.find(y=>y._k===k);if(x){x.n+=1;x.h+=L.h;}else LM.push(Object.assign({},L,{_k:k}));});
       g.M.forEach(id=>{const part=tot>0?hOf(id,g.d)/tot:1/g.M.length;const j=Jr(id,g.d);j.L.push({t:'pot',n:1,h:g.potM*part,pot:g.potM,part,avec:g.M.filter(x=>x!==id),lignes:LM,site:g.site,e:g.e});credit(id,g.d,g.potM*part,g.poM*part);});}

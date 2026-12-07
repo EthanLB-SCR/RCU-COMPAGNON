@@ -120,7 +120,8 @@ console.log('u17) chauffeur dans l\'équipe :',J(u17));
 /* 24/11 (Ethan, recette L16) : le chauffeur d'engin est crédité avec son équipe — pa (lettre A) : la moyenne de sa (8 h) ; py (sans lettre, chantier Y) : la moyenne des
    soudeurs du chantier ce jour-là, sc (8 h) et sd (8 h) = 8 h ; ce qu'il signe reste noté à part (2 soudures) */
 u17.pa2=[R17.par.pa&&R17.par.pa.hd,R17.par.py&&R17.par.py.hd,R17.par.pa&&R17.par.pa.m,R17.par.pa&&R17.par.pa.jours[LU].L.map(l=>l.t+'/'+l.nS).join()].join();console.log('u17b) chauffeurs :',u17.pa2);
-C.u17=u17.hd==='sa:8,ta:8,sb:10,tb:10,sc:8,sd:8,td:8'&&u17.stp==='true,false,false,true'&&u17.cad==='10,8,10'&&u17.pa==='false,false,2'&&u17.pa2==='8,8,P,recu/1'&&u17.eqP==='1,0,1'&&u17.bar==='[2,1.25,1]'&&u17.un==='1,1.25,2,1.5';
+/* 07/12 (Ethan, L9-L10 : « le pelleur a toujours des heures débloquées alors qu'il ne pointe rien ») : le chauffeur n'est plus crédité (règle du 16/11) — sa ligne existe, à 0 */
+C.u17=u17.hd==='sa:8,ta:8,sb:10,tb:10,sc:8,sd:8,td:8'&&u17.stp==='true,false,false,true'&&u17.cad==='10,8,10'&&u17.pa==='false,false,2'&&u17.pa2==='0,0,P,'&&u17.eqP==='1,0,1'&&u17.bar==='[2,1.25,1]'&&u17.un==='1,1.25,2,1.5';
 // ── u18 (24/11) : répartition « équipe » — les heures d'une personne débloquées par les soudures, partagées entre soudeur, tuyauteur et chauffeur au prorata des heures
 //   équipe A : sa (10 h) + ta (10 h) + pa (5 h), 8 soudures à 1 h (cadence S+T+P 10 / jour) = 8 h → sa 3,2 h, ta 3,2 h, pa 1,6 h ; pouces : sa garde ses 32 pouces
 const refE=cadRef({mo:{hJour:10,cad:[{dn:100,pouce:4,soud:{S:5,'S+T':8,'S+T+P':10},manch:{thermo:[[10,5]]},ctrl:{}}]},op:{}},{rep:'equipe'});
@@ -128,7 +129,8 @@ const g18={sa:{m:'S'},ta:{m:'T'},pa:{m:'P'}};const h18={sa:{[LU]:10},ta:{[LU]:10
 const R18=cadSemaine(refE,{jours:JS,gens:g18,h:h18,ici:i18,eq:e18,ops:rep('sa',LU,1,8)}).par;const R18c=cadSemaine(Object.assign({},refE,{rep:'chacun'}),{jours:JS,gens:g18,h:h18,ici:i18,eq:e18,ops:rep('sa',LU,1,8)}).par;
 const u18={rep:refE.rep,hd:['sa','ta','pa'].map(id=>id+':'+R18[id].hd).join(),po:R18.sa.po,L:R18.sa.jours[LU].L.map(l=>l.t+'/'+l.pot+'/'+Math.round(l.part*100)+'/'+(l.lignes||[]).map(x=>x.t+'×'+x.n).join('+')).join(),chacun:['sa','ta','pa'].map(id=>id+':'+R18c[id].hd).join(),tot:Math.round((R18.sa.hd+R18.ta.hd+R18.pa.hd)*100)/100};
 console.log('u18) répartition équipe :',J(u18));
-C.u18=u18.rep==='equipe'&&u18.hd==='sa:3.2,ta:3.2,pa:1.6'&&u18.po===32&&u18.L==='part/8/40/soud×8'&&u18.chacun==='sa:8,ta:8,pa:8'&&u18.tot===8;
+/* 07/12 : « équipe » — le chauffeur ne prend plus de part : soudeur et tuyauteur se partagent les 8 h (10 h / 10 h) */
+C.u18=u18.rep==='equipe'&&u18.hd==='sa:4,ta:4,pa:0'&&u18.po===32&&u18.L==='part/8/50/soud×8'&&u18.chacun==='sa:8,ta:8,pa:0'&&u18.tot===8;
 // ── u19 (24/11) : typologie de SST choisie au pointage — chaque panier SST de la base est publié (sans prix) ; un point avec sa typologie prend son panier,
 //   sans typologie le panier de référence ; typologie inconnue → référence
 const TY=cadSstTypes(ref);const autreT=TY.find(t=>t.id!==ref.pan.sst.id);const R19=cadSemaine(ref,{jours:JS,gens:{s:{m:'S'}},h:{s:{[LU]:10}},ici:{s:{[LU]:['X']}},eq:{},ops:[{by:'s',d:LU,k:'sst',dn:'100',site:'X',end:'sousstation'},{by:'s',d:LU,k:'sst',dn:'100',site:'X',end:'sousstation',sstT:autreT&&autreT.id},{by:'s',d:LU,k:'sst',dn:'100',site:'X',end:'sousstation',sstT:'inconnu'}]}).par.s;

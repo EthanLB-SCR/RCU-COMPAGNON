@@ -50,6 +50,7 @@ export default {
   {sel:K('mes-demandes-de-conge'),titre:"Suivre sa demande",texte:"Dans Mes congés : ⏳ En attente, ✓ Accordée ou ✗ Refusée avec le motif. Tant qu'elle attend, rien au planning ni sur la navette ; « Annuler » reste possible."},
   {sel:K('a-signer')+', '+K('mes-demandes-de-conge'),titre:"✍ À signer",texte:"Une absence posée par le bureau avec « À faire signer par le salarié » : la personne la signe ici, au doigt. Le bureau voit « signée par le salarié »."},
   {si:ABSE,sel:'#eq-app [data-v="rh|new|rhabs"]',titre:"＋ Absence",texte:"Maladie, accident, formation… déclarée par le bureau. Coche « À faire signer par le salarié » si sa signature est attendue."},
+  {si:ABSE,sel:'#eq-app [data-rhn1]',titre:"👔 N+1 de chacun",texte:"Qui accorde les congés de qui : la règle du poste, ou le N+1 réglé par l'administrateur (« ✏️ Régler les N+1 »). Le N+1 reçoit les demandes de la personne."}, /* 07/12 (L8) */
   {sel:'#eq-app [data-abscal], '+K('absences-enregistrees'),titre:"📅 Le calendrier",texte:"Les absences du mois en couleur ; ‹ › pour changer de mois. Les jours ouvrés se comptent du lundi au vendredi."},
   {titre:"Sur la navette",texte:"Une absence accordée part sur la navette (CONGÉS PAYÉS, RTT…) et n'est pas lissée. Une demande en attente n'y est pas."}
  ],

@@ -145,7 +145,7 @@ const v1b={plan:await A.page.evaluate(()=>!!(window.TRACE.sites.SRV_A&&window.TR
 await prodEq(A);v1b.tab=(await equipe(A.page)).map(x=>x.r.join('/'));
 console.log('v1b) chantier ouvert, semaine figée :',J(Object.assign({},v1b,{etat:v1b.etat&&v1b.etat.last&&{n:v1b.etat.last.n,saute:v1b.etat.last.saute}})));
 C.v1b=v1b.plan&&J(v1b.hugo)===J({'c2026-W40':[42,40,100],'c2026-W46':[41,40,164]})&&J(v1b.theo)===J({'c2026-W46':[41,40,164]})&&J(v1b.marc)===J({'c2026-W46':[36.9,40,72]})&&v1b.chef===null
-  &&v1b.envois==='hugo:c2026-W46 marc:c2026-W46 theo:c2026-W46'&&v1b.attente===0&&v1b.tab.some(r=>/41 h 00 ▲/.test(r))&&v1b.tab.some(r=>/36 h 54 ▼/.test(r))&&!v1b.tab.some(r=>/incomplet/.test(r));
+  &&v1b.envois==='hugo:c2026-W46 marc:c2026-W46 theo:c2026-W46'&&v1b.attente===0&&v1b.tab.some(r=>/41 h 00 ▲/.test(r))&&v1b.tab.some(r=>/37 h 00 ▼/.test(r)) /* 07/12 : au quart d'heure (36 h 54) */&&!v1b.tab.some(r=>/incomplet/.test(r));
 // ── v2 : Hugo, téléphone — d'abord sans le plan, puis le chantier ouvert
 const H=await open(SOUD,{width:390,height:800},true);await home(H.page,'htEspace');await tapAct(H.page,'sub','prod',700);await W(H.page,1500);
 const v2={base:await H.page.evaluate(()=>!!window.TRACE.reg.get('prix','base')),on:await cad(H.page,'on'),avant:await carte(H.page),avis:await H.page.evaluate(()=>{const m=document.getElementById('cad-manque');return m?[...m.querySelectorAll('[data-act="opensite"]')].map(b=>b.dataset.v):null;})};
@@ -168,7 +168,7 @@ C.v2=v2.base===false&&v2.on===true&&!!v2.avant&&v2.auto===true /* 04/12 : plus d
 const K=await open(CHEF,{width:1366,height:900},false,{wide:true});await ouvrir(K,'SRV_A');await prodEq(K);await W(K.page,4000);
 const v3={rows:(await equipe(K.page)),ecrit:callsOf('Chloé','compteurs').length,etat:await cad(K.page,'figeEtat')};
 console.log('v3) cheffe de chantier :',J({rows:v3.rows.map(x=>x.r.join('/')),ecrit:v3.ecrit,last:v3.etat&&v3.etat.last&&{n:v3.etat.last.n,saute:v3.etat.last.saute}}));
-C.v3=v3.rows.length>=2&&v3.rows.every(x=>/\|⚡ Débloqué$/.test(x.th))&&v3.rows.some(x=>x.r.includes('41 h 00 ▲'))&&v3.rows.some(x=>x.r.includes('36 h 54 ▼'))&&v3.ecrit===0&&v3.etat&&v3.etat.last&&v3.etat.last.n===0&&v3.etat.last.saute===0;
+C.v3=v3.rows.length>=2&&v3.rows.every(x=>/\|⚡ Débloqué$/.test(x.th))&&v3.rows.some(x=>x.r.includes('41 h 00 ▲'))&&v3.rows.some(x=>x.r.includes('37 h 00 ▼')) /* 07/12 : au quart d'heure */&&v3.ecrit===0&&v3.etat&&v3.etat.last&&v3.etat.last.n===0&&v3.etat.last.saute===0;
 // ── v4 : Denis (conducteur) — le serveur lui refuse les compteurs : une tentative, puis plus rien
 NOCOMPT.add(COND.email);put(SOUD,S46[3],'19:00');PTS[SOUD.email+'|'+S46[3]].updated_at=nowIso(); /* jeudi corrigé : 11 h → semaine 46 d'Hugo = 41 h pointées */
 const D=await open(COND,{width:1366,height:900},false,{wide:true});await ouvrir(D,'SRV_A');await W(D.page,6000);

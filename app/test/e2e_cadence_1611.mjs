@@ -127,7 +127,7 @@ console.log('p1) Paul, tuyauteur :',J(p1));C.p1=J(p1.s46)===J([41,40,164,'dessus
 await prod('julien',-1,true);await W(300);
 const j1=await carte();const j1d=await page.evaluate(()=>{const d=document.getElementById('cad-detail');const t=s=>s.replace(/[\s  ]+/g,' ').trim();const j=d&&d.querySelector('.cad-jour');return j?{titre:t(j.querySelector('.eq-s').textContent),l:[...j.querySelectorAll(':scope > .cad-l')].map(l=>t(l.textContent))}:null;});
 console.log('j1) Julien, manchonneur :',J(j1&&{h3:j1.h3,v:j1.v,tiles:j1.tiles}),J(j1d),J(await av('l:julien')));
-C.j1=!!j1&&/semaine 46 .* figée$/.test(j1.h3)&&/^▼ En dessous de la cadence il manque 3 h 06$/.test(j1.v)&&j1.tiles[0]==='36 h 54débloquées par ta production'&&/72 pouces manchonnés/.test(j1.txt)&&/la flamme grossit/.test(j1.txt)
+C.j1=!!j1&&/semaine 46 .* figée$/.test(j1.h3)&&/^▼ En dessous de la cadence il manque 3 h 00$/.test(j1.v)&&j1.tiles[0]==='37 h 00débloquées par ta production' /* 07/12 (Ethan, L15) : heures débloquées au quart d'heure (36 h 54 → 37 h 00) */&&/72 pouces manchonnés/.test(j1.txt)&&/la flamme grossit/.test(j1.txt)
   &&!!j1d&&/^· 10 h 00 pointées → 10 h 15 débloquées · Cadence test · équipe B · seul sur le plan$/.test(j1d.titre)&&J(j1d.l)===J(['5 manchons thermo DN 100 × 2 h 00seul : 5 / jour10 h 00','5 fils DH DN 100 × 3 minfils raccordés + mesure0 h 15'])&&J(await av('l:julien'))==='[0,72]';
 // ── e1 : Pilotage → Production par équipe, semaine 46
 await as('ethan','htExpl');await click('#eq-app [data-v="prodEq"]');await click('#eq-app [data-act="peweek"][data-v="-1"]');await W(500);
@@ -136,7 +136,7 @@ await click('#eq-app [data-act="jour"][data-v="cadp|l:karim"]');
 const e1b=await page.evaluate(()=>{const t=s=>s.replace(/[\s  ]+/g,' ').trim();const td=document.querySelector('#eq-app .eq-peteam td[colspan="5"]');return td?{resume:t(td.querySelector('.eq-s').textContent),jours:td.querySelectorAll('.cad-jour').length}:null;});
 console.log('e1) production par équipe :',J(e1a),J(e1b));await shot('e1_equipe','#eq-app .eq-peteam');
 const eA=e1a.find(x=>/^Équipe A/.test(x.h)),eB=e1a.find(x=>/^Équipe B/.test(x.h));
-C.e1=!!eA&&!!eB&&eA.th==='Personne|Heures|Production|Soud./h|⚡ Débloqué'&&eA.rows.some(r=>/Karim B\..*\| 40 h 00 \| 41 soudures \(DN 100 × 41\) \| 1 \/h \| 41 h 00 ▲$/.test(r))&&eA.rows.some(r=>/Paul TESTTUY.*\| 41 h 00 ▲$/.test(r))&&eB.rows.some(r=>/Julien R\..*\| 36 h 54 ▼$/.test(r))
+C.e1=!!eA&&!!eB&&eA.th==='Personne|Heures|Production|Soud./h|⚡ Débloqué'&&eA.rows.some(r=>/Karim B\..*\| 40 h 00 \| 41 soudures \(DN 100 × 41\) \| 1 \/h \| 41 h 00 ▲$/.test(r))&&eA.rows.some(r=>/Paul TESTTUY.*\| 41 h 00 ▲$/.test(r))&&eB.rows.some(r=>/Julien R\..*\| 37 h 00 ▼$/.test(r)) /* 07/12 : au quart d'heure */
   &&!!e1b&&/^Karim B\. · 41 h 00 débloquées pour 40 h 00 pointées · au-dessus · figée$/.test(e1b.resume)&&e1b.jours===5;
 // non-administrateur (Sophie, bureau) : la carte se lit, pas de bouton Publier
 await as('sophie','htCom');const e1c=await page.evaluate(()=>{const b=document.querySelector('#eq-app [data-act=af][data-v="seg|prix"]');if(b)b.click();return !!b;});await W(500);

@@ -81,12 +81,12 @@ export default {
   {sel:'#eq-app .eq-plpub',titre:'La semaine publiée ou pas',texte:'La semaine à venir reste cachée aux compagnons tant qu\'elle n\'est pas publiée. La semaine en cours est toujours visible.'},
   {sel:'#eq-app [data-act="plpub"], #eq-app [data-act="plunpub"], #eq-app .eq-plpub',titre:'📣 Publier',texte:'Publie la semaine pour le secteur choisi, ou pour tous. Ensuite, chaque changement est vu tout de suite.'},
   {sel:'#eq-app select[data-chg="plSect"]',titre:'Par secteur',texte:'Ouest, Île-de-France, Sud-Ouest, Sud-Est ou tous : la publication, le PDF et le mail suivent le secteur choisi.'},
-  {sel:'#eq-app [data-act="plexport"]',titre:'🖨 Le PDF du secteur',texte:'Le planning du secteur en A4 paysage, à imprimer ou à joindre au mail.'},
+  {sel:'#eq-app [data-act="plexport"]',titre:'🖨 Le PDF du secteur',texte:'Le planning du secteur en A4 paysage : une page par chantier (adresse, équipe jour par jour), puis la grille. À imprimer ou à joindre au mail.'},
   {sel:'#eq-app [data-act="plmail"]',titre:'✉ Préparer le mail',texte:'Les compagnons du secteur en destinataires, la RH et les conducteurs en copie : le mail s\'ouvre prêt, ou copie les adresses.'},
   {sel:'#eq-app [data-act="plpubregle"]',titre:'Obligatoire ou libre',texte:'Réglage de l\'entreprise : publication obligatoire (semaine cachée avant) ou libre (tout se voit dès que c\'est placé).',si:a=>vu('#eq-app [data-act="plpubregle"]')} /* bouton de l'administrateur seulement */
  ],
  'pilotage:grille':[
-  {sel:'#eq-app [data-act="plvue"][data-v="grille"]',titre:'📅 La grille',texte:'Les personnes à gauche, les jours à droite : toute la semaine d\'un coup d\'œil. « 🏗 Par chantier » pour revenir.'},
+  {sel:'#eq-app [data-act="plvue"][data-v="grille"]',titre:'📅 La grille',texte:'Les personnes à gauche, les jours à droite, rangées par chantier (son adresse en tête) puis par équipe : toute la semaine d\'un coup d\'œil. « 🏗 Par chantier » pour revenir.'},
   {sel:'#eq-app .eq-plgrille [data-act="plposte"], #eq-app [data-act="plposte"]',titre:'Par métier',texte:'Soudeurs, tuyauteurs, manchonneurs… : la grille ne garde que ce métier. La recherche en haut marche aussi.'},
   {sel:'#eq-app .pg-cell',titre:'Une case = un jour',texte:'Une case vide (＋) est à placer ; une case en couleur, c\'est le chantier. Touche-la pour placer, changer ou libérer la journée.'},
   {sel:'#eq-app .pg-leg, #eq-app .eq-plgrille',titre:'Les couleurs',texte:'Une couleur par chantier, rappelée sous la grille.'},
@@ -129,7 +129,7 @@ export default {
   {sel:'#eq-app [data-act="valjour"].active, #eq-app [data-act="valpers"].active, #eq-app [data-act="valjour"]',titre:"Choisis le jour",texte:"Le chiffre sur un jour : pointages à valider ; en rouge : quelqu'un de placé n'a rien pointé. Le lundi, le vendredi d'avant est proposé."},
   {sel:'#eq-app [data-act="toutvalider"]',titre:"✅ Tout valider",texte:"Valide d'un coup les journées complètes et cohérentes. Fin manquante, pas de pause, plus de 12 h : ces lignes se traitent à part."},
   {sel:'#eq-app .eq-vrow',titre:"Une journée",texte:"Début → fin, pause, objectif et production du jour, et l'état. « ⚠ aucune fiche de soudure ce jour-là » : vérifie avant de valider."},
-  {sel:'#eq-app [data-act="corr"]',titre:"✏️ Corriger",texte:"Un seul formulaire Début · Pause · Fin pré-rempli, l'écart affiché, motif obligatoire ; chantier, trajet inter-chantier et trajets du jour aussi. La personne voit qui a corrigé."},
+  {sel:'#eq-app [data-act="corr"]',titre:"✏️ Corriger",texte:"Début · Pause · Fin pré-rempli, ou « 🧮 Heures par chantier » (heures de chaque chantier, trajet entre eux) ; « 🌙 Fin le lendemain » pour une nuit. Motif obligatoire, la personne voit qui corrige."},
   {sel:'#eq-app [data-act="pi"][data-v^="saisie|"]',titre:"Pas de pointage",texte:"Quelqu'un de placé n'a rien pointé : « ✏️ Saisir ses heures » avec un motif. La journée est enregistrée et validée à ton niveau.",si:()=>vu('#eq-app [data-act="pi"][data-v^="saisie|"]')},
   {titre:"Qui valide quoi",texte:"Le chef de chantier valide d'abord, puis le conducteur : les heures deviennent définitives pour la paie. La personne suit chaque étape dans Compagnon → Heures."}
  ],

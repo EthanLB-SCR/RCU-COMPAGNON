@@ -110,7 +110,7 @@ const evs=x=>x.events.map(e=>e.t+'@'+e.at.slice(11)).join();
 let P=await open(CHEF,{width:390,height:844},true);let o={};
 await hub(P.page);await hubRow(P.page,/Pointages à valider/);
 await tapAct(P.page,'corr',K(TUY,F),500);
-const resume=(pg,pfx)=>pg.evaluate(pfx=>{const r=document.getElementById(pfx+'res');const f=r&&r.closest('.eq-corrform');return {r:r?[...r.children].map(d=>d.textContent.replace(/\s+/g,' ').trim()):null,blocs:f?[...f.querySelectorAll('.eq-cbloc b')].map(b=>b.textContent.trim()):[],
+const resume=(pg,pfx)=>pg.evaluate(pfx=>{const r=document.getElementById(pfx+'res');const f=r&&r.closest('.eq-corrform');return {r:r?[...r.children].map(d=>d.textContent.replace(/\s+/g,' ').trim()):null,blocs:f?[...f.querySelectorAll('.eq-cbloc b')].filter(b=>b.offsetParent) /* 07/12 : les blocs « heures par chantier » sont là, cachés (façon d'avant par défaut) */.map(b=>b.textContent.trim()):[],
   plus:!!(f&&f.querySelector('details.pt-ctadd')),plusTxt:f&&f.querySelector('details.pt-ctadd summary')?f.querySelector('details.pt-ctadd summary').textContent.trim():''};},pfx);
 o.k1a=await resume(P.page,'eq-c-');
 await P.page.fill('#eq-c-h1','17:00');await W(P.page,250);o.k1b=await resume(P.page,'eq-c-');

@@ -14,6 +14,7 @@ import {TRAME_TYPES,TRAME_DNS,typeOfKind} from './trame.js';
 import {iqState,iqSourceHTML,iqPanelHTML,iqWire,iqCounted,IQ_KINDS} from './importq.js'; // 13/10 soir : écran d'import commun (étude, commande, BL) + lecture automatique du fichier fournisseur
 import {qsynth} from './qcalc.js';
 import {qOptsOf} from './qlen.js'; // 29/10 (lot 2910a) : ml de tranchée d'une étude = longueur du fournisseur, sinon tubes + pièces (catalogue)
+import {quantiHTML,quantiDownload,quantiCss} from './quanti.js'; // 07/12 : le quantitatif propre d'un tracé, en tête de l'onglet Quantités
 import {qCompare} from './qcompare.js'; // 27/10 soir (lot 2710i) : le tracé en face d'un quantitatif fournisseur, pièce par pièce
 import {initQz,qzAct,qzTraceHTML,qzRefExtra} from './qzones.js'; // 14/10 soir (lot Q) : extrémités, purges / vidanges, tranches, zones du traceur → zones du chiffrage, répartition
 import {extAdd} from './qtrace.js';
@@ -62,7 +63,11 @@ function qTable(rows,tot,opts){opts=opts||{};const COLS=opts.cols||QCOLS;const M
 const QCOLS_ET=QCOLS.slice(0,2).concat([['mlPc','ml de pièces']],QCOLS.slice(2)); /* 29/10 (lot 2910a) : une étude montre aussi le ml de ses pièces (coudes, tés, vannes, réductions) */
 const QO=s=>qOptsOf(s&&s.meta,s&&s.nom); /* 29/10 (lot 2910a) : options du ml de tranchée d'une étude (catalogue du fournisseur, longueur de tranchée annoncée) */
 /* l'onglet « 3 · Quantités » : la référence (ce qui part au chiffrage) en tête, puis les quantitatifs fournisseurs, le tracé et le comparatif */
-export function quantitesTabHTML(a,canEdit,ctx){return `<div class="card soft cm-qflow"><b>Quantités</b> · ① importe le quantitatif de chaque fournisseur → ② compare (avec le tracé s'il existe) → ③ choisis la <b>référence ★</b> → ④ <b>préremplis le chiffrage</b>. La référence reste modifiable à la main.</div>`+quantitesHTML(a,canEdit)+qsetsHTML(a,canEdit,ctx);}
+/* 07/12 (Ethan, Word du 04/12 soir : « le commerce dessine et veut le quantitatif : linéaire par DN, pièces, soudures, SST, pénétrations, vannes, purges… ») : en tête de l'onglet,
+   le QUANTITATIF propre de chaque tracé de l'affaire (quanti.js : même calcul que « Tracé » plus bas), avec son Excel */
+function quantiTraces(a,ctx){let T=[];try{T=traceSets(a,ctx);}catch(e){T=[];}if(!T.length)return '';quantiCss();
+  return T.map(t=>{const sid=t.siteId||t.id;let q=null;try{q=ctx&&ctx.traceQty?ctx.traceQty(sid):null;}catch(e){q=null;}return quantiHTML(q,{titre:'Quantitatif du tracé',sous:t.site||t.nom||sid,id:sid,btn:q&&q.rows&&q.rows.length?`<button class="btn sm" data-act="af" data-v="qtxlsx|${esc(sid)}">⤓ Excel</button>`:''});}).join('');}
+export function quantitesTabHTML(a,canEdit,ctx){return quantiTraces(a,ctx)+`<div class="card soft cm-qflow"><b>Quantités</b> · ① importe le quantitatif de chaque fournisseur → ② compare (avec le tracé s'il existe) → ③ choisis la <b>référence ★</b> → ④ <b>préremplis le chiffrage</b>. La référence reste modifiable à la main.</div>`+quantitesHTML(a,canEdit)+qsetsHTML(a,canEdit,ctx);}
 /* ═════════ LA CARTE ═════════ */
 export function qsetsHTML(a,canEdit,ctx){const S=setsOf(a);const TR=traceSets(a,ctx);const TRok=TR.filter(t=>!t.empty);const SUM=traceSum(TR); /* 14/10 (somme des tracés) : la puce Σ dès 2 tracés chiffrés */
   if(QS.sel&&!S.some(s=>s.id===QS.sel)&&!TR.some(t=>t.id===QS.sel)&&!(SUM&&QS.sel===SUM.id))QS.sel=null;if(!QS.sel)QS.sel=S.length?S[S.length-1].id:(SUM||TRok[0]||TR[0]||{}).id||null;const cur=S.find(s=>s.id===QS.sel)||null;const curT=SUM&&QS.sel===SUM.id?SUM:(TR.find(t=>t.id===QS.sel)||null);const ro=!canEdit;
@@ -127,7 +132,8 @@ function takeInto(a,rows,tot,src,extra){const q=Object.assign({rows:[]},a.quanti
   q.rows=rows.filter(r=>r.dn&&(r.soud||r.mlTr)).map(r=>{const o={dn:r.dn,soud:Math.round(r.soud),ml:Math.round(r.mlTr*10)/10};const p=old.find(x=>+x.dn===r.dn);if(p&&p.nAnt!==undefined&&p.nAnt!==null&&p.nAnt!=='')o.nAnt=Math.min(o.soud,num(p.nAnt));return o;});
   if(tot){q.ml=Math.round(tot.mlTr*10)/10;q.coudes=tot.coudes;q.tes=tot.tes;q.reductions=tot.red;q.vannes=tot.vannes;}else q.ml=Math.round(rows.reduce((s,r)=>s+r.mlTr,0)*10)/10;
   q.src=Object.assign({id:src.id,nom:src.nom},src.sites?{sites:src.sites.slice()}:{},{at:new Date().toISOString(),by:A.userName?A.userName():''});affSet(a.num,{quantites:q});return q.rows.length;} /* 14/10 (somme des tracés) : src.sites = les chantiers additionnés */
-export function qsetsAct(k,arg,arg2,ctx){if(/^qz(mk|split|re)$/.test(k))return qzAct(k,arg,arg2,ctx); /* 14/10 soir (lot Q) : zones du chiffrage depuis le tracé, répartition, reprise */if(!/^qs(sel|imp|new|rm|ladd|lrm|take)$/.test(k))return false;const a=A.cur?A.cur():null;if(!a)return true;const canEdit=ctx.canEdit;const render=()=>{if(ctx.render)ctx.render();};const say=t=>A.toast&&A.toast(t);
+export function qsetsAct(k,arg,arg2,ctx){if(/^qz(mk|split|re)$/.test(k))return qzAct(k,arg,arg2,ctx); /* 14/10 soir (lot Q) : zones du chiffrage depuis le tracé, répartition, reprise */if(k==='qtxlsx'){const a0=A.cur?A.cur():null;let q=null;try{q=ctx&&ctx.traceQty?ctx.traceQty(arg):null;}catch(e){q=null;}const t=a0?traceSets(a0,ctx).find(x=>(x.siteId||x.id)===arg):null;quantiDownload(q,(a0&&a0.num?a0.num+' ':'')+(t?(t.site||''):'')).then(fn=>{if(A.toast)A.toast('Excel du quantitatif : '+fn);}).catch(e=>{if(A.toast)A.toast('Excel impossible : '+(e&&e.message||e));});return true;} /* 07/12 : l'Excel du quantitatif d'un tracé */
+  if(!/^qs(sel|imp|new|rm|ladd|lrm|take)$/.test(k))return false;const a=A.cur?A.cur():null;if(!a)return true;const canEdit=ctx.canEdit;const render=()=>{if(ctx.render)ctx.render();};const say=t=>A.toast&&A.toast(t);
   switch(k){
     case 'qssel':QS.sel=arg;render();return true;
     case 'qsimp':if(!canEdit)return true;importModal(a,ctx,arg||null);return true;

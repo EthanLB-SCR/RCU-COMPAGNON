@@ -66,6 +66,7 @@ const o7=await page.evaluate(()=>{const T=window.TRACE;const l=T.lines['L1'];con
   T.state.userId='karim';T.role&&T.role('soudeur');T.openJoint('L1','A',sstEnd.i);const sh=document.getElementById('sheet');const txt=sh.textContent.replace(/[\s  ]+/g,' ');
   const before={shStat:(document.getElementById('shStat')||{}).textContent||'',steps:sh.querySelectorAll('.dstep').length,sstTitle:/Point de bout de ligne — Point SST/.test(txt),noMan:!/Manchon — 4 sous-étapes/.test(txt),btn:!!sh.querySelector('[data-gostep="1"]')&&/Prendre le point : Point SST/.test(txt),chip:/Point SST — pas une soudure comptée/.test(txt),noDh:!sh.querySelector('[data-act="dh-here"]')};
   const j=sstEnd.j;j.steps={1:{photos:['data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==']}};T.renderAll();
+  {const f=sh.querySelector('input[name=st1-fils][value=sans]');if(f)f.checked=true;} /* 07/12 (L14) : le point demande aussi les fils */
   const ok=sh.querySelector('[data-stepok="1"]');if(ok)ok.click();
   const today=new Date().toISOString().slice(0,10);T.state.act={from:today,to:today,who:''};const st=T.act.stats();const ops=T.act.ops(j,l).map(o=>o.kind);
   const needs=T.fourniture.needs();const sl=Object.entries(needs.need||{}).filter(([k])=>k.startsWith('sleeve:')).reduce((a,[,v])=>a+v,0);
