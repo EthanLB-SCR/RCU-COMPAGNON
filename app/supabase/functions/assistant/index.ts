@@ -18,7 +18,9 @@
 // Appel : supabase.functions.invoke('assistant', {body:{mode:'chat'|'resume', type:'bug'|'idee', messages:[{role,content}], contexte, manuel?, profil?}})
 //   → {ok:true, texte} (chat) · {ok:true, titre, texte} (resume) · {error} sinon.
 // Déploiement : voir README.md à côté (Dashboard → Edge Functions → Deploy a new function → Via Editor, nom « assistant », Verify JWT coché, secret ANTHROPIC_API_KEY).
-import { createClient } from 'npm:@supabase/supabase-js@2';
+// 07/12/2026 soir (Ethan, Word v2 L12 : « fail lors du déploiement ») : AUCUN import — plus de « npm:@supabase/supabase-js » à télécharger et empaqueter au moment du
+//   déploiement (une étape de moins qui peut échouer dans l'éditeur du tableau de bord). Le jeton et « compte actif » sont vérifiés par deux appels directs au serveur
+//   (auth/v1/user, rest/v1/rpc/is_active) avec le jeton de la personne : même contrôle qu'avant, sans la clé de service.
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -83,17 +85,19 @@ async function handle(req: Request): Promise<Response> {
   const auth = req.headers.get('Authorization') || '';
   const jwt = /^Bearer\s+(\S+)$/i.exec(auth.trim())?.[1] || '';
   if (!jwt) return json({ error: 'non connecté' }, 401);
-  const url = Deno.env.get('SUPABASE_URL') || '';
+  const url = (Deno.env.get('SUPABASE_URL') || '').replace(/\/+$/, '');
   const anon = keyFrom('SUPABASE_ANON_KEY', 'SUPABASE_PUBLISHABLE_KEYS');
-  const service = keyFrom('SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEYS');
-  if (!url || !anon || !service) return json({ error: 'configuration serveur incomplète (clés Supabase absentes)' }, 500);
-  const base = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } };
-  const srv = createClient(url, service, base);
-  const asCaller = createClient(url, anon, { ...base, global: { headers: { Authorization: 'Bearer ' + jwt } } });
-  const { data: who, error: eWho } = await srv.auth.getUser(jwt);
-  if (eWho || !who?.user) return json({ error: 'session expirée : reconnecte-toi' }, 401);
-  const { data: actif, error: eAct } = await asCaller.rpc('is_active');
-  if (eAct || actif !== true) return json({ error: 'compte inactif' }, 403);
+  if (!url || !anon) return json({ error: 'configuration serveur incomplète (adresse ou clé Supabase absente)' }, 500);
+  const asCaller = { apikey: anon, Authorization: 'Bearer ' + jwt };
+  // 1) le jeton : le serveur d'authentification rend la personne, sinon session expirée
+  const ru = await fetch(url + '/auth/v1/user', { headers: asCaller }).catch(() => null);
+  // deno-lint-ignore no-explicit-any
+  const who: any = ru && ru.ok ? await ru.json().catch(() => null) : null;
+  if (!who || !who.id) return json({ error: 'session expirée : reconnecte-toi' }, 401);
+  // 2) compte actif : is_active() appelée AVEC le jeton de la personne
+  const ra = await fetch(url + '/rest/v1/rpc/is_active', { method: 'POST', headers: { ...asCaller, 'Content-Type': 'application/json' }, body: '{}' }).catch(() => null);
+  const actif = ra && ra.ok ? await ra.json().catch(() => null) : null;
+  if (actif !== true) return json({ error: 'compte inactif' }, 403);
 
   const key = Deno.env.get('ANTHROPIC_API_KEY') || '';
   if (!key) return json({ error: 'clé ANTHROPIC_API_KEY absente : Supabase → Edge Functions → Secrets' }, 500);

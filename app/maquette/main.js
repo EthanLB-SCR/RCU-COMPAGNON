@@ -537,7 +537,12 @@ function commitJoin(t,J){const T=state.lines.find(x=>x.id===J.line);if(!T)return
   return 'pas de prolongement en cours';}
 // ✂ Retirer un tronçon PK a → b : l'amont garde la ligne (bout ouvert), l'aval devient « … (suite) » au départ libre. Renvoie le message (ou false).
 function gapLine(l,a,b){if(!l)return false;const L=polyLen(l.pts);a=+(+a).toFixed(2);b=+(+b).toFixed(2);if(a>b){const x=a;a=b;b=x;}
-  if(a<0.5||b>L-0.5){flash(`Le tronçon touche un bout de « ${l.name} » : utilise ✂ Raccourcir (ou supprime la ligne)`,4000);return false;}
+  /* 07/12 soir (Ethan, Word v2 L7 : « quand on part du bout de ligne ça ne marche pas ; le message "utilise Raccourcir" n'était pas clair ; ça me dit antenne alors
+     qu'elles sont beaucoup plus loin » — ✂ Raccourcir coupe toujours la FIN : utilisé pour retirer le DÉBUT, il bloquait sur les antennes de l'autre bout) :
+     un tronçon qui touche un bout de la ligne retire CE bout, tout seul — la fin (raccourcir) ou le début (la ligne repart de là, départ libre) */
+  if(a<0.5&&b>L-0.5){flash(`Ce tronçon, c'est toute la ligne « ${l.name} » : pour l'enlever, 🗑 Supprimer la ligne`,5000);return false;}
+  if(b>L-0.5){if(a<0.5)return false;return shortenLine(l,a)?`Fin retirée (${fmt(L-a)} m) : « ${l.name} » s'arrête maintenant à ${fmt(polyLen(l.pts))} m.`:false;}
+  if(a<0.5)return trimStart(l,b);
   if(b-a<0.2){flash('Tronçon trop court (20 cm mini)');return false;}
   const kids=state.lines.filter(x=>x.parent&&x.parent.line===l.id&&+x.parent.m>=a-0.01&&+x.parent.m<=b+0.01);
   if(kids.length){flash(`Impossible : ${kids.length>1?'les antennes':'l\'antenne'} ${kids.map(k=>`« ${k.name} » (PK ${fmt(k.parent.m)} m)`).join(', ')} ${kids.length>1?'partent':'part'} de ce tronçon — déplace son départ ou supprime-la d'abord`,5000);return false;}
@@ -569,10 +574,32 @@ function gapLine(l,a,b){if(!l)return false;const L=polyLen(l.pts);a=+(+a).toFixe
   const z=(state.zones||[]).find(z=>Array.isArray(z.lines)&&z.lines.includes(l.id));if(z)z.lines.push(id);
   state.lines.splice(state.lines.indexOf(l)+1,0,B);state.selV=[];state.sel={kind:'line',id:l.id};state.tab='sel';rebuild();
   return `Tronçon retiré (${fmt(b-a)} m) : « ${l.name} » finit là (◉ fin libre), la suite devient « ${B.name} » (◉ départ libre). Pour recoller : Tracer, clic sur la fin ◉, trace, clic sur le départ ◉.`;}
+/* 07/12 soir : retirer le DÉBUT d'une ligne (PK 0 → b) — la ligne repart de b, départ libre ; tout ce qui est repéré au PK recule de b (pièces, coupes, drapeaux,
+   soudures faites sur place, antennes) ; refusé si une antenne part du morceau retiré, ou si la ligne est elle-même une antenne (son début est sur le té de sa ligne mère) */
+function trimStart(l,b){if(!l)return false;const L=polyLen(l.pts);b=+(+b).toFixed(2);if(b<0.2){flash('Tronçon trop court (20 cm mini)');return false;}
+  if(l.parent){const P=state.lines.find(x=>x.id===l.parent.line);flash(`« ${l.name} » part d'un té de « ${P?P.name:'sa ligne mère'} » : son début ne se retire pas — retire plutôt par son autre bout, ou supprime l'antenne`,6000);return false;}
+  const kids=state.lines.filter(x=>x.parent&&x.parent.line===l.id&&+x.parent.m<=b+0.01);
+  if(kids.length){flash(`Impossible : ${kids.length>1?'les antennes':'l\'antenne'} ${kids.map(k=>`« ${k.name} » (PK ${fmt(k.parent.m)} m)`).join(', ')} ${kids.length>1?'partent':'part'} du morceau à retirer (PK 0 → ${fmt(b)} m) — supprime-la d'abord, ou retire un morceau plus court`,6000);return false;}
+  const inR=m=>m!=null&&isFinite(+m)&&+m<=b+0.01;
+  const lbl=sp=>sp.type==='tee'&&sp.vert?pvLabel(sp):sp.type==='tee'?'té':sp.type==='valve'?'vanne':sp.type==='reducer'?'réduction →DN'+sp.dn2:sp.type;
+  const gone=(l.specials||[]).filter(sp=>!sp.atEnd&&(inR(sp.m)||inR(sp.mR)));const goneD=(l.drapeaux||[]).filter(d=>+d.m0<b+0.01);const goneX=(l.splits||[]).filter(x=>inR(x.m));
+  const done=faitesSur(l,0,b);const parts=[];if(gone.length)parts.push(`• ${gone.length} pièce(s) retirée(s) : ${gone.map(sp=>lbl(sp)+' PK '+fmt(sp.m)).join(', ')}`);if(goneD.length)parts.push(`• ${goneD.length} drapeau(x) retiré(s)`);
+  if(goneX.length)parts.push(`• ${goneX.length} soudure(s) ajoutée(s) sur place retirée(s) du plan`);
+  const quoi=`Retirer le début de « ${l.name} » (PK 0 → ${fmt(b)} m)`;
+  if(done.length){if(!avertFaites(done,quoi,parts))return false;}else if(!confirm(`${quoi} : la ligne repartira de là (départ libre)${parts.length?'\n'+parts.join('\n'):''}\nContinuer ?`))return false;
+  snapshot();const W=wmOf(l);const old=l.pts;const dn=dnAtLine(l,b);
+  l.pts=dedupePts(subPoly(old,b,L));if(l.pts.length<2){const q=ptAt(old,b);l.pts=[[q.x,q.y],old[old.length-1].slice()];}
+  l.specials=(l.specials||[]).filter(sp=>!gone.includes(sp));l.drapeaux=(l.drapeaux||[]).filter(d=>!goneD.includes(d));if(!l.drapeaux.length)delete l.drapeaux;
+  l.cuts=(l.cuts||[]).filter(c=>+c.m>b+0.01);if(!l.cuts.length)delete l.cuts;['splits','merges'].forEach(k=>{l[k]=(l[k]||[]).filter(x=>+x.m>b+0.01);if(!l[k].length)delete l[k];});
+  shiftLine(l,-b,wmClip(W,b,L));l.dn=dn;l.startType='libre';delete l.riserStart;
+  state.selV=[];state.sel={kind:'line',id:l.id};state.tab='sel';rebuild();
+  return `Début retiré (${fmt(b)} m) : « ${l.name} » part maintenant de là (◉ départ libre) et fait ${fmt(polyLen(l.pts))} m.`;}
 function gapClick(p){const g=state.gap;const l=g&&state.lines.find(x=>x.id===g.line);if(!l){setMode('select');return;}const pr=projOnPoly(l.pts,p);
   if(pr.d>Math.max(1.5,8/state.view.k)){flash(`Clique SUR la ligne « ${l.name} »`);return;}
   if(g.m1==null){g.m1=pr.m;renderDraft();$('#hint').textContent=`✂ Début du tronçon : PK ${fmt(pr.m)} m — clique maintenant sa FIN sur « ${l.name} ». Échap pour annuler.`;return;}
-  const msg=gapLine(l,g.m1,pr.m);if(msg){setMode('select');flash(msg,7000);}}
+  const msg=gapLine(l,g.m1,pr.m);if(msg){setMode('select');flash(msg,7000);return;}
+  /* 07/12 soir : refusé ou annulé → on repart du DÉBUT (avant : la FIN restait attendue, le clic suivant reprenait l'ancien début) */
+  g.m1=null;renderDraft();const re=`✂ « ${l.name} » : clique à nouveau le DÉBUT du tronçon, puis sa FIN. Échap pour annuler.`;if(flashT&&flashOld)flashOld.txt=re;else $('#hint').textContent=re;}
 // repère du tronçon sous le curseur (début posé → le morceau qui partira en rouge)
 function gapSVG(){const g=state.gap;if(!g||state.mode!=='gap')return '';const l=state.lines.find(x=>x.id===g.line);if(!l)return '';const k=state.view.k;let h='';
   const mk=(m,lbl,col)=>{const q=ptAt(l.pts,m);return `<circle cx="${q.x}" cy="${q.y}" r="${7/k}" fill="none" stroke="${col}" stroke-width="${2/k}"/><text x="${q.x+9/k}" y="${q.y-6/k}" font-size="${11/k}" font-weight="700" fill="${col}" stroke="#fff" stroke-width="${3/k}" paint-order="stroke">${lbl}</text>`;};
@@ -674,7 +701,7 @@ $('#panel').addEventListener('click',e=>{const el=e.target.closest('[data-act]')
   // 14/10 (édition du tracé) : reprendre une ligne en pause, raccourcir (clic ou longueur), supprimer / montrer un sommet
   if(act==='resumeLine')resumeLine(el.dataset.line);
   if(act==='resumeStart')resumeStart(el.dataset.line); /* 03/12/2026 */
-  if(act==='gapLine'){const l=state.lines.find(x=>x.id===el.dataset.line);if(!l)return;if(state.mode==='gap'&&state.gap&&state.gap.line===l.id){setMode('select');return;}setMode('gap');state.gap={line:l.id,m1:null,cursor:null};state.sel={kind:'line',id:l.id};render();renderPanel();$('#hint').textContent=`✂ « ${l.name} » (${fmt(polyLen(l.pts))} m) : clique sur la ligne le DÉBUT du tronçon à retirer, puis sa FIN. Échap pour annuler.`;} /* 03/12/2026 */
+  if(act==='gapLine'){const l=state.lines.find(x=>x.id===el.dataset.line);if(!l)return;if(state.mode==='gap'&&state.gap&&state.gap.line===l.id){setMode('select');return;}setMode('gap');state.gap={line:l.id,m1:null,cursor:null};state.sel={kind:'line',id:l.id};render();renderPanel();$('#hint').textContent=`✂ « ${l.name} » (${fmt(polyLen(l.pts))} m) : clique sur la ligne le DÉBUT du tronçon à retirer, puis sa FIN — jusqu'à un bout de la ligne, c'est ce bout qui part. Échap pour annuler.`;} /* 03/12/2026 · 07/12 soir : bouts de ligne */
   if(act==='shortenLine'){const l=state.lines.find(x=>x.id===el.dataset.line);if(!l)return;if(state.mode==='shorten'&&state.shorten&&state.shorten.line===l.id){setMode('select');return;}setMode('shorten');state.shorten={line:l.id,cursor:null};state.sel={kind:'line',id:l.id};render();renderPanel();$('#hint').textContent=`✂ « ${l.name} » (${fmt(polyLen(l.pts))} m) : clique sur la ligne à l'endroit où elle doit s'arrêter — sommets et pièces au-delà retirés. Échap pour annuler.`;}
   if(act==='shortenTo'){const l=state.lines.find(x=>x.id===el.dataset.line);const v=parseFloat(String(($('#shortLen')||{}).value||'').replace(',','.'));if(!l)return;if(!isFinite(v)){flash('Saisis la longueur voulue (m)');return;}shortenLine(l,v);}
   if(act==='delVertex'){const l=state.lines.find(x=>x.id===el.dataset.line);if(l){delVertex(l,+el.dataset.i);shapeBar();}}

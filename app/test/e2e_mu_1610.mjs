@@ -171,7 +171,7 @@ await page.evaluate(()=>{const b=[...document.querySelectorAll('#muChips button'
 out.p26=await plan();await shot(page,'pc_5_chantier_puce_2026');
 await page.evaluate(()=>{const T=window.TRACE;T.state.tab='liste';T.renderAll();});await wait(300);
 out.liste=await T(()=>[...document.querySelectorAll('#liste .wrow')].map(r=>r.dataset.line));
-await page.evaluate(()=>{const T=window.TRACE;T.state.tab='recap';T.renderAll();});await wait(300);
+await page.evaluate(()=>{const T=window.TRACE;T.state.tab='recap';T.state.recapVue='avanc' /* 07/12 soir : Récap = Avancement | Quantitatif (rien de soudé → Quantitatif d'office) */;T.renderAll();});await wait(300);
 out.recap=await T(()=>{const h=[...document.querySelectorAll('#recap h3')].find(x=>/par ligne/.test(x.textContent));const tb=h&&h.nextElementSibling;return tb?[...tb.querySelectorAll('tr')].slice(1,-1).map(r=>r.cells[0].textContent):[];});
 await page.evaluate(()=>{const b=document.querySelector('#muChips [data-muchip="-1"]');if(b)b.click();const T=window.TRACE;T.state.tab='plan';T.renderAll();});await wait(500);
 /* soudure sur une ligne 2026 (étape 1 : photo, procédé, contrôle visuel) */

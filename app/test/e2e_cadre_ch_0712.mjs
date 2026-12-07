@@ -5,7 +5,7 @@
 //  k2  Technique : les onglets en colonne à gauche (empilés, titre « Technique »), le contenu à droite sur toute la hauteur ; un vrai clic sur un onglet l'ouvre
 //  k3  Vie du chantier : Bureau, Conversation… dans la colonne ; un vrai clic sur « Plan » (barre du haut) → plus de colonne
 //  k4  fiche d'une soudure : toujours à droite, par-dessus
-//  k5  téléphone : inchangé (familles sous la barre, onglets en bas) ; 900 px de large : affichage d'avant ; secours « trace:classique » : affichage d'avant
+//  k5  téléphone et 900 px de large : la barre unique (07/12 soir, Ethan L21 : les familles DANS la barre, onglets en bas) ; secours « trace:classique » : affichage d'avant
 //  k6  retour à la liste des chantiers : le cadre ne s'applique plus ; console propre
 import { chromium, devices } from 'playwright';
 const BASE = process.env.BASE || 'http://localhost:8765'; const J = x => JSON.stringify(x); const C = {};
@@ -46,7 +46,7 @@ const etat = page => page.evaluate(() => { const g = s => { const e = document.q
   const { ctx: c2, page: p9 } = await ouvrir({ viewport: { width: 900, height: 700 } }, true); await p9.evaluate(() => document.querySelector('#facets [data-facet="tech"]').click()); await p9.waitForTimeout(500); const e900 = await etat(p9); await c2.close();
   const { ctx: c3, page: pc } = await ouvrir({ viewport: { width: 1534, height: 728 } }, true, 'trace:classique'); await pc.evaluate(() => document.querySelector('#facets [data-facet="tech"]').click()); await pc.waitForTimeout(500); const cl = await etat(pc); await c3.close();
   console.log('k5) téléphone / 900 / classique :', J({ tel: { cadre: tel.cadre, facIn: tel.facIn, tabbar: tel.tabbar, vh: tel.vh }, e900: { cadre: e900.cadre, facIn: e900.facIn, tabbar: e900.tabbar }, cl: { cadre: cl.cadre, facIn: cl.facIn, tabbar: cl.tabbar } }));
-  C.k5 = !tel.cadre && tel.facIn === 'siteHead' && tel.tabbar && tel.tabbar.t > tel.vh - 120 && !e900.cadre && e900.facIn === 'siteHead' && e900.tabbar && e900.tabbar.w >= 880 && !cl.cadre && cl.facIn === 'siteHead' && cl.tabbar && cl.tabbar.w >= 1500; }
+  C.k5 = !tel.cadre && tel.facIn === 'barre' && tel.tabbar && tel.tabbar.t > tel.vh - 120 && !e900.cadre && e900.facIn === 'barre' && e900.tabbar && e900.tabbar.w >= 880 && !cl.cadre && cl.facIn === 'siteHead' && cl.tabbar && cl.tabbar.w >= 1500; }
 console.log('k7) console :', J(logs)); C.k7 = !logs.length;
 const ko = Object.entries(C).filter(([k, v]) => !v).map(([k]) => k);
 console.log(ko.length ? 'RESULTAT: ECHEC ' + ko.join(' ') : 'RESULTAT: TOUT VERT');

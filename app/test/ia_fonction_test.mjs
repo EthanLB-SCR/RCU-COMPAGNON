@@ -10,13 +10,16 @@
 import fs from 'fs';import path from 'path';import os from 'os';import {fileURLToPath,pathToFileURL} from 'url';import * as M from 'node:module';
 const HERE=path.dirname(fileURLToPath(import.meta.url));const C={};const J=x=>JSON.stringify(x);
 const src=fs.readFileSync(path.join(HERE,'..','supabase','functions','assistant','index.ts'),'utf8');
-const imp="import { createClient } from 'npm:@supabase/supabase-js@2';";if(!src.includes(imp))throw new Error('import du client Supabase introuvable');
-const js=M.stripTypeScriptTypes(src.replace(imp,'const createClient=(...a)=>globalThis.__createClient(...a);'));
+/* 07/12/2026 soir : la fonction n'importe plus rien (plus de client Supabase) : jeton et compte actif vérifiés par fetch (auth/v1/user, rest/v1/rpc/is_active) — simulés ici */
+if(/^\s*import\s/m.test(src))throw new Error('la fonction ne doit plus rien importer');
+const js=M.stripTypeScriptTypes(src);
 const tmp=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'iafn-')),'index.mjs');fs.writeFileSync(tmp,js);
 let ENV={},HANDLER=null,ACTIF=true,LAST=null,NEXT=null;
 globalThis.Deno={env:{get:k=>ENV[k]},serve:h=>{HANDLER=h;}};
-globalThis.__createClient=()=>({auth:{getUser:async jwt=>jwt==='bon'?{data:{user:{id:'u1'}},error:null}:{data:null,error:{message:'jwt'}}},rpc:async()=>({data:ACTIF,error:null})});
-globalThis.fetch=async(url,init)=>{LAST={url:String(url),headers:init.headers,body:JSON.parse(init.body)};const r=NEXT||{status:200,body:{content:[{type:'text',text:'1. Ouvre le chantier → ☰ Menu → « ⏳ Préfabrication (en attente) ».'}],stop_reason:'end_turn'}};NEXT=null;return new Response(JSON.stringify(r.body),{status:r.status,headers:{'content-type':'application/json'}});};
+globalThis.fetch=async(url,init)=>{const u=String(url);const tok=String((init&&init.headers&&(init.headers.Authorization||init.headers.authorization))||'').replace(/^Bearer /,'');
+  if(/\/auth\/v1\/user$/.test(u))return tok==='bon'?new Response(JSON.stringify({id:'u1'}),{status:200,headers:{'content-type':'application/json'}}):new Response('{"msg":"jwt"}',{status:401});
+  if(/\/rest\/v1\/rpc\/is_active$/.test(u))return new Response(JSON.stringify(ACTIF),{status:200,headers:{'content-type':'application/json'}});
+  LAST={url:String(url),headers:init.headers,body:JSON.parse(init.body)};const r=NEXT||{status:200,body:{content:[{type:'text',text:'1. Ouvre le chantier → ☰ Menu → « ⏳ Préfabrication (en attente) ».'}],stop_reason:'end_turn'}};NEXT=null;return new Response(JSON.stringify(r.body),{status:r.status,headers:{'content-type':'application/json'}});};
 await import(pathToFileURL(tmp).href);if(typeof HANDLER!=='function')throw new Error('Deno.serve non appelé');
 const BASEENV={SUPABASE_URL:'https://exemple.supabase.co',SUPABASE_ANON_KEY:'anon',SUPABASE_SERVICE_ROLE_KEY:'service',ANTHROPIC_API_KEY:'cle-de-test'};
 const appel=async(body,o={})=>{const r=await HANDLER(new Request('https://exemple.supabase.co/functions/v1/assistant',{method:o.method||'POST',headers:Object.assign({'content-type':'application/json'},o.jwt===null?{}:{Authorization:'Bearer '+(o.jwt||'bon')}),body:o.method==='OPTIONS'?undefined:JSON.stringify(body)}));let j=null;try{j=await r.json();}catch(e){}return {status:r.status,j,cors:r.headers.get('access-control-allow-origin')};};

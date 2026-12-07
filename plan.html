@@ -36,13 +36,18 @@ html,body{margin:0;height:100%;background:#f4f3ee;color:#24221f;font:15px/1.45 s
     if(String(url).indexOf(PFX)!==0){say('Lien coupé','Ce lien n’est plus valable : demande un nouveau lien à l’expéditeur.');return;}
     fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'}).then(function(r){
       if(!r.ok){if(r.status===400||r.status===401||r.status===403)say('Lien expiré','Ce lien n’est plus valable : demande un nouveau lien à l’expéditeur.');else if(r.status===404)say('Plan introuvable','Ce plan a été retiré : demande un nouveau lien à l’expéditeur.');else say('Plan indisponible','Le serveur ne répond pas ('+r.status+') : réessaie dans un instant.');return null;}
-      return r.text();
+      return r.arrayBuffer().then(texte); /* 07/12 soir : plan compressé (.html.gz, reconnu à ses 2 premiers octets) ou non (anciens liens) */
     }).then(function(html){
       if(html==null)return;
       if(!/<html[\s>]/i.test(html)||!/Plan interactif/.test(html)){say('Plan illisible','Le fichier reçu n’est pas un plan interactif.');return;}
       var m=html.match(/<title>([^<]{1,200})<\/title>/i);if(m){var tmp=document.createElement('textarea');tmp.innerHTML=m[1];document.title=tmp.value;}
       frame.srcdoc=html;frame.style.display='block';msg.style.display='none';
     }).catch(fail);}
+  function texte(buf){var u=new Uint8Array(buf);
+    if(u.length>2&&u[0]===0x1f&&u[1]===0x8b){
+      if(typeof DecompressionStream==='undefined'){say('Navigateur trop ancien','Ce navigateur ne sait pas ouvrir ce plan : mets-le à jour, ou ouvre le lien dans Chrome, Edge, Safari ou Firefox récents.');return null;}
+      return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();}
+    return new TextDecoder('utf-8').decode(u);}
   var h=new URLSearchParams(String(location.hash||'').replace(/^#/,''));
   var k=h.get('k');
   if(k!=null){ /* 28/10 (lot 2810f) : lien court et permanent #k=<code> → l'adresse du dernier plan publié (fonction partage_url du serveur) */
@@ -53,7 +58,7 @@ html,body{margin:0;height:100%;background:#f4f3ee;color:#24221f;font:15px/1.45 s
       .catch(fail);
     return;}
   var p=h.get('p')||'',t=h.get('t')||''; /* lien long (28/10, lot 2810d) : #p=<chemin>&t=<jeton> */
-  if(!/^[^\/]{1,120}\/partages\/[^\/]{1,160}\.html$/.test(p)||p.indexOf('..')>=0||!/^[\w.\-]{20,4000}$/.test(t)){say('Lien incomplet','Le lien a été coupé en route : demande à l’expéditeur de te le renvoyer (ou copie-le en entier dans la barre d’adresse).');return;}
+  if(!/^[^\/]{1,120}\/partages\/[^\/]{1,160}\.html(\.gz)?$/.test(p)||p.indexOf('..')>=0||!/^[\w.\-]{20,4000}$/.test(t)){say('Lien incomplet','Le lien a été coupé en route : demande à l’expéditeur de te le renvoyer (ou copie-le en entier dans la barre d’adresse).');return;}
   show(PFX+p.split('/').map(encodeURIComponent).join('/')+'?token='+encodeURIComponent(t));
 })();
 </script>

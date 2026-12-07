@@ -50,4 +50,5 @@ export const QUANTI_CSS=`.qt-h{display:flex;justify-content:space-between;align-
 .qt-ks{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px;margin:0 0 8px}.qt-k{border:1px solid var(--line,#e5e2da);border-radius:10px;padding:6px 8px;background:var(--surface,#fff)}.qt-k b{display:block;font-size:16px;font-variant-numeric:tabular-nums}.qt-k span{font-size:11.5px;color:var(--muted,#6b6880)}
 .qt-tw{overflow:auto;margin:0 0 8px}.qt-t td.num{text-align:right;font-variant-numeric:tabular-nums}.qt-t th{white-space:nowrap}
 .qt-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px;margin:0 0 8px}.qt-gc{border:1px solid var(--line,#e5e2da);border-left:4px solid #6b4bd6;border-radius:10px;padding:6px 8px}.qt-gc[data-qt=pen]{border-left-color:#b8560f}
-.qt-d>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px}`;
+.qt-d>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px}
+.recapSeg{display:flex;gap:3px;padding:3px;background:#F1EFF8;border-radius:12px}.recapSeg button{flex:1;min-height:44px;border:0;border-radius:10px;background:none;font:inherit;font-size:14px;font-weight:700;color:var(--nuit,#2b1e5a);cursor:pointer}.recapSeg button.on{background:var(--nuit,#2b1e5a);color:#fff;box-shadow:0 2px 6px rgba(43,30,90,.25)}`;

@@ -5,7 +5,8 @@
 //      raccordements, fins de ligne), pénétrations ESTIMÉES (une par sous-station / chaufferie, dit comme tel), pièces variante par variante ; le reste de l'onglet inchangé
 //  k2  « ⤓ Excel » : un classeur (Par DN, Extrémités, Pièces)
 //  k3  Tracé Chantier → Récap du même tracé (rien de soudé) : le quantitatif en tête, mêmes chiffres, « ⤓ Excel du quantitatif »
-//  k4  un chantier en cours (démo, soudures faites) : le quantitatif replié après l'avancement ; téléphone 390 : rien ne déborde ; console propre
+//  k4  un chantier en cours (démo, soudures faites) : en tête « 📊 Avancement · 📋 Quantitatif », l'avancement d'abord ; « 📋 Quantitatif » → le quantitatif déplié, seul
+//      (07/12 soir, Ethan : « caché, replié en bas du Récap ») ; téléphone 390 : rien ne déborde ; console propre
 import { chromium } from 'playwright';
 import { unzipSync, strFromU8 } from 'fflate';
 import fs from 'fs';import path from 'path';import {fileURLToPath} from 'url';
@@ -100,9 +101,12 @@ C.k3=!!k3&&!k3.avant&&k3.ordre[0]==='QT'&&k3.soud.includes('38 soudures')&&k3.bt
 // ══ k4 · chantier en cours (démo) + téléphone
 await page.evaluate(async()=>{const T=window.TRACE;T.state.userId='ethan';await T.openSiteFromHome('saintlo');});await wait(2200);
 await page.evaluate(()=>{const T=window.TRACE;T.state.tab='recap';T.renderAll();});await wait(700);
-const k4=await page.evaluate(()=>{const el=document.getElementById('recap');const d=el&&el.querySelector('details.qt-rep');return {rep:!!d,ouvert:d?d.open:null,qt:!!(d&&d.querySelector('.card.qt'))};});
-await page.setViewportSize({width:390,height:844});await wait(400);await page.evaluate(()=>{const d=document.querySelector('#recap details.qt-rep');if(d)d.open=true;});await wait(300);
+const k4=await page.evaluate(()=>{const el=document.getElementById('recap');const seg=[...el.querySelectorAll('.recapSeg [data-recapvue]')].map(b=>b.textContent.trim()+(b.classList.contains('on')?'*':''));return {seg,qtAvant:!!el.querySelector('.card.qt'),h3:[...el.querySelectorAll('h3')].some(h=>/Soudures par/.test(h.textContent))};});
+await page.evaluate(()=>document.querySelector('#recap [data-recapvue="quanti"]').click());await wait(400);
+k4.apres=await page.evaluate(()=>{const el=document.getElementById('recap');const c=el.querySelector('.card.qt');return {qt:!!c,dansDetails:!!(c&&c.closest('details')),h3:[...el.querySelectorAll('h3')].some(h=>/Soudures par/.test(h.textContent)),on:(el.querySelector('.recapSeg .on')||{}).textContent||''};});
+await page.setViewportSize({width:390,height:844});await wait(400);
 const ov=await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);
-console.log('k4) chantier en cours :',J({k4,ov}),'console :',J(logs));C.k4=k4.rep&&k4.ouvert===false&&k4.qt&&ov&&!logs.length;
+console.log('k4) chantier en cours :',J({k4,ov}),'console :',J(logs));C.k4=J(k4.seg)===J(['📊 Avancement*','📋 Quantitatif'])&&!k4.qtAvant&&k4.h3&&k4.apres.qt&&!k4.apres.dansDetails&&!k4.apres.h3&&/Quantitatif/.test(k4.apres.on)&&ov&&!logs.length;
+await page.evaluate(()=>{window.TRACE.state.recapVue=null;});
 console.log('RÉSULTATS',J(C));const ko=Object.keys(C).filter(k=>!C[k]);console.log(ko.length?'RESULTAT: ECHEC '+ko.join(','):'RESULTAT: TOUT VERT');
 await browser.close();process.exit(ko.length?1:0);

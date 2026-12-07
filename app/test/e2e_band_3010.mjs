@@ -3,6 +3,7 @@
 //  c1  écran Entreprise (Administrateur → 🏢 Entreprise) : envoi d'un logo PNG (rapport 112 × 36), aperçus téléphone + PC, « Enregistrer » → le logo est dans le bandeau
 //  c2  390 px : accueil (Moi → « Tracé Compagnon »), chantier (« Tracé Chantier », 2e ligne ⌂ · chantier ▾ … 🔍 ☰), pire cas « Concepteur » forcé : rien ne déborde, nom du module
 //      entier, logo entreprise ≤ 112 × 36 et entier, bandeau 56 px, 2e ligne ≥ 44 px, pastille dans la 2e ligne
+//      07/12 soir (Ethan, Word v2 L21) : dans un chantier, UNE barre (⌂ · chantier ▾ · Plan / Vie / Tech · ☰) — plus le bandeau du module ; 🔍 est dans ☰
 //  c3  360 px : mêmes contrôles
 //  c4  traceur (« Tracé Concepteur ») à 390 et 360 px : rien ne déborde, nom entier, logo entreprise repris
 //  c5  menu des modules (toucher « Tracé … ») : modules ouverts à la personne ; « Compagnon » → onglet Moi ; affichage large : bandeau 64 px, logo ≤ 132 × 40, pastille dans le bandeau
@@ -44,6 +45,7 @@ const measure=(sel)=>page.evaluate(sel=>{const tb=document.querySelector(sel);if
     modRight:rm?Math.round(rm.right):0,coLeft:rc?Math.round(rc.left):0,coRight:rc?Math.round(rc.right):0,img:ri?{w:Math.round(ri.width*10)/10,h:Math.round(ri.height*10)/10,inside:ri.left>=rc.left-0.5&&ri.right<=rc.right+0.5&&ri.top>=rc.top-0.5&&ri.bottom<=rc.bottom+0.5}:null,
     over:document.documentElement.scrollWidth>W,maxRight:Math.max(0,...kids.map(k=>k.right)),kids:kids.filter(k=>k.right>W).map(k=>k.id)};},sel);
 /* 31/10 matin (Ethan : « le bandeau avec mon nom on s'en fout ») : plus de 2e ligne sur l'accueil (line2=false → hauteur 0) ; le chantier garde la sienne (⌂, chantier, 🔍, ☰, ?) */
+const okBarre=m=>!!m&&!m.over&&m.maxRight<=m.W&&m.bandH===0&&m.ctxH>=56&&m.ctxH<=60; /* 07/12 soir : la barre unique du chantier (téléphone) */
 const okBand=(m,ph=true,line2=true)=>!!m&&!m.over&&m.maxRight<=m.W&&m.modFull&&m.modBtnFull&&m.modRight<=m.coLeft&&m.coRight<=m.W&&(!m.img||(m.img.inside&&m.img.w<=(ph?112.5:132.5)&&m.img.h<=(ph?36.5:40.5)))&&(ph?m.bandH===56:m.bandH===64)&&(line2?m.ctxH>=(ph?44:48):m.ctxH===0);
 const phone=async(W)=>{await page.setViewportSize({width:W,height:800});await wait(200);const out={};
   await page.evaluate(()=>{const T=window.TRACE;T.showScreen('home');document.getElementById('htEspace').click();});await wait(400);
@@ -51,15 +53,16 @@ const phone=async(W)=>{await page.setViewportSize({width:W,height:800});await wa
   if(SHOTS)await page.screenshot({path:SHOTS+`/band_moi_${W}.png`,clip:{x:0,y:0,width:W,height:220}});
   await page.evaluate(()=>{document.getElementById('tbHomeModName').textContent='Concepteur';});out.pire=await measure('#tbHome');await page.evaluate(()=>window.TRACE.band.render());
   await page.evaluate(()=>{const T=window.TRACE;const id=Object.keys(T.sites).find(k=>k!=='__vide'&&T.sites[k]&&T.sites[k].lines);T.showScreen('site');if(T.state.siteId!==id)T.switchSite(id);T.state.tab='plan';T.renderAll();});await wait(600);
-  out.site=await measure('#tbSite');out.site.btns=await page.evaluate(()=>['btnHome','siteSel','btnSearch','btnMenu'].map(id=>{const e=document.getElementById(id);return !!e&&e.offsetParent!==null&&e.getBoundingClientRect().right<=window.innerWidth;}));
+  out.site=await measure('#tbSite');out.site.btns=await page.evaluate(()=>['btnHome','siteSel','facets','btnMenu'].map(id=>{const e=document.getElementById(id);return !!e&&e.offsetParent!==null&&e.getBoundingClientRect().right<=window.innerWidth&&(id!=='facets'||!!e.closest('.tbCtx'));}));
+  out.site.cache=await page.evaluate(()=>['btnSearch'].map(id=>{const e=document.getElementById(id);return !e||e.offsetParent===null;}));
   out.site.hidden=await page.evaluate(()=>['btnWide','btnHelp'].map(id=>getComputedStyle(document.getElementById(id)).display));
   if(SHOTS)await page.screenshot({path:SHOTS+`/band_chantier_${W}.png`,clip:{x:0,y:0,width:W,height:260}});
   return out;};
 /* ── c2 / c3 */
 o=await phone(390);console.log('c2) 390 px :',J(o));
-C.c2=okBand(o.moi,true,false)&&/Compagnon/.test(o.moi.modTxt)&&o.moi.avaCtx&&!/\bMoi\b/.test(o.moi.ctxTxt)&&/Ethan/.test(o.moi.ctxTxt) /* 31/10 : 2e ligne = la personne, plus « Moi » (31/10 matin : ligne cachée sur l'accueil) */&&okBand(o.pire,true,false)&&/Concepteur/.test(o.pire.modTxt)&&okBand(o.site)&&/Chantier/.test(o.site.modTxt)&&o.site.btns.every(Boolean)&&o.site.hidden.every(d=>d==='none');
+C.c2=okBand(o.moi,true,false)&&/Compagnon/.test(o.moi.modTxt)&&o.moi.avaCtx&&!/\bMoi\b/.test(o.moi.ctxTxt)&&/Ethan/.test(o.moi.ctxTxt) /* 31/10 : 2e ligne = la personne, plus « Moi » (31/10 matin : ligne cachée sur l'accueil) */&&okBand(o.pire,true,false)&&/Concepteur/.test(o.pire.modTxt)&&okBarre(o.site)&&o.site.btns.every(Boolean)&&o.site.cache.every(Boolean)&&o.site.hidden.every(d=>d==='none'); /* 07/12 soir : barre unique */
 o=await phone(360);console.log('c3) 360 px :',J(o));
-C.c3=okBand(o.moi,true,false)&&o.moi.avaCtx&&okBand(o.pire,true,false)&&/Concepteur/.test(o.pire.modTxt)&&okBand(o.site)&&o.site.btns.every(Boolean);
+C.c3=okBand(o.moi,true,false)&&o.moi.avaCtx&&okBand(o.pire,true,false)&&/Concepteur/.test(o.pire.modTxt)&&okBarre(o.site)&&o.site.btns.every(Boolean)&&o.site.cache.every(Boolean);
 /* ── c4 : traceur */
 const tr={};for(const W of [390,360,1366]){const p2=await ctx.newPage();p2.on('pageerror',e=>logs.push('PAGEERROR (traceur): '+e.message.slice(0,200)));await p2.setViewportSize({width:W,height:800});await p2.goto(BASE+'/traceur.html');await p2.waitForTimeout(1200);
   tr[W]=await p2.evaluate(()=>{const tb=document.getElementById('tbTr');const band=tb.querySelector('.tbBand');const mb=tb.querySelector('.tbMod');const mod=tb.querySelector('.tbModName');const co=tb.querySelector('.tbCo');const img=co.querySelector('.tbCoImg');const W=window.innerWidth;

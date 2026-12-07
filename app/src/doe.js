@@ -489,11 +489,11 @@ const planBase=base=>{const here=String(location.href).split('#')[0];return base
 /* 28/10 (lot 2810f) : lien COURT et PERMANENT — plan.html#k=<code> (table partages, sql/retours_28-10.sql) ; le même pour tout le chantier */
 export function shortLinkOf(code,base){if(!/^[A-Za-z0-9]{10}$/.test(String(code||'')))return null;const u=new URL('plan.html',planBase(base));u.search='';u.hash='k='+code;return u.href;}
 export function shareLinkOf(signedUrl,base){const m=String(signedUrl||'').match(/\/storage\/v1\/object\/sign\/photos\/([^?#]+)\?(?:[^#]*&)?token=([^&#]+)/);if(!m)return null; /* https://…/storage/v1/object/sign/photos/<chemin>?token=<jeton> → plan.html#p=<chemin>&t=<jeton> */
-  let path,t;try{path=decodeURIComponent(m[1]);t=decodeURIComponent(m[2]);}catch(e){return null;}if(!/^[^/]{1,120}\/partages\/[^/]{1,160}\.html$/.test(path)||path.includes('..'))return null;
+  let path,t;try{path=decodeURIComponent(m[1]);t=decodeURIComponent(m[2]);}catch(e){return null;}if(!/^[^/]{1,120}\/partages\/[^/]{1,160}\.html(\.gz)?$/.test(path)||path.includes('..'))return null; /* 07/12 soir : .html.gz (plan compressé) */
   const u=new URL('plan.html',planBase(base));u.search='';u.hash='p='+encodeURIComponent(path)+'&t='+encodeURIComponent(t);return u.href;}
 async function shareUpload(site,html,base,n){let r=null;try{r=SHARE_UP?await SHARE_UP(site.id,base,html):(A.sync&&A.sync.sharePut?await A.sync.sharePut(site.id,base,html):A.sync&&A.sync.uploadShare?await A.sync.uploadShare(site.id,base,html):{err:'indisponible ici'});}catch(e){r={err:(e&&e.message)||String(e)};}
   const link=r&&!r.err?(r.code?shortLinkOf(r.code):r.url?shareLinkOf(r.url):null):null; /* 28/10 (lot 2810f) : le lien court si la table partages existe, sinon le lien long */
-  if(!link){A.toast('Lien impossible : '+((r&&r.err)||'adresse du serveur illisible')+' — en attendant : 📧 Plan interactif (.zip) par WeTransfer ou OneDrive');return null;}
+  if(!link){A.toast('Lien impossible : '+((r&&r.err)||'adresse du serveur illisible')+' — le plan hors ligne reste dans ③ Dossier DOE complet',9000);return null;} /* 07/12 soir : plus de .zip dans ① */
   shareModal(link,site,n,{code:r.code||null,created:!!r.created});return link;}
 function shareModal(link,site,n,o){o=o||{};const name=site.name;const perm=!!o.code;const subj=`Plan interactif — ${name}`;
   const body=`Bonjour,\n\nVoici le plan interactif du réseau « ${name} » :\n${link}\n\nIl s'ouvre directement dans le navigateur, sur ordinateur comme sur téléphone (connexion internet nécessaire, rien à installer). Touchez une soudure pour voir son numéro et son historique.${perm?"\nCe lien reste le même pendant tout le chantier : il montre toujours la dernière version publiée.":''}\n\nCordialement,`;
@@ -525,8 +525,7 @@ export function renderExport(){const el=document.getElementById('exportview');if
   <div class="card doeSec" data-doe-sec="envoi"><h3 style="margin-top:0">① Envoyer le plan interactif</h3>
    <div class="hint" style="margin:0 0 8px">Le plan avec chaque soudure : son état, ses photos, son historique. Il s'ouvre dans le navigateur, sur PC comme sur téléphone, sans rien installer.</div>
    <div class="doeMain"><button class="btn primary" id="doeLink" title="Le plan interactif mis en ligne : un lien à coller dans le mail, qui s'ouvre dans le navigateur (PC, téléphone) — rien en pièce jointe">🔗 Plan interactif : lien à envoyer</button><span class="hint">← le bon choix pour un mail : un lien à coller, rien en pièce jointe.</span></div>
-   <div class="doeAlt"><span class="hint">Sans lien (clé USB, WeTransfer, OneDrive) :</span><button class="btn sm" id="doeViewer" title="Le fichier .html à ouvrir sur ce PC ; seul, il affiche les photos depuis le serveur (connexion)">🧭 Plan interactif (.html)</button><button class="btn sm" id="doeMail" title="La même maquette dans un .zip avec un Lisez-moi — pour WeTransfer, OneDrive ou une clé USB">📧 Plan interactif (.zip)</button></div>
-   <div class="hint" style="margin-top:6px">Les messageries bloquent les fichiers .html, même zippés (les tiennes comme celles des clients) : pour un client, envoie le lien.</div></div>
+   <div class="hint" style="margin-top:8px">Le client ouvre le lien : le plan s'affiche, il touche une soudure pour voir ses photos et son historique. Refais 🔗 pour lui montrer l'avancement. Le plan qui marche sans internet (clé USB, archive) est dans ③, le dossier DOE.</div></div></div>
   <div class="card doeSec" data-doe-sec="imprimer"><h3 style="margin-top:0">② Imprimer un document</h3><div class="doeBtns"><button class="btn" id="doeCarnet">📕 Carnet de soudage (imprimable)</button><button class="btn" id="doePlan">🗺 Plan des soudures numérotées (imprimable)</button><button class="btn" id="doeTs">📝 Modifications du tracé</button><button class="btn" id="doeCsv">⤓ CSV soudures</button></div>
    <div class="hint" style="margin-top:6px">Ils s'ouvrent dans un nouvel onglet avec « Imprimer / enregistrer en PDF ». Format, échelle et fond du plan : les réglages de ③.</div></div>
   <div class="card doeSec" data-doe-sec="dossier"><h3 style="margin-top:0">③ Dossier DOE complet (zip) <span class="hint">· fin de chantier</span></h3>
@@ -548,10 +547,10 @@ export function renderExport(){const el=document.getElementById('exportview');if
   const fresh=()=>doeData();
   el.querySelector('#doeCarnet').onclick=()=>{const d=fresh();const pr=o.parts.plan?planPrintHTML(d,o):null;openHTML(carnetHTML(d,{all:o.all,planches:pr?pr.planches:{}}));};
   el.querySelector('#doePlan').onclick=()=>{const d=fresh();const r=planPrintHTML(d,o);if(!r.html){A.toast('Rien à dessiner');return;}openHTML(r.html);if(r.note)A.toast(r.note);};
-  el.querySelector('#doeViewer').onclick=()=>{const r=viewerDeliver(fresh(),o,{});A.toast(r.msg);};
   el.querySelector('#doeLink').onclick=()=>{const b=el.querySelector('#doeLink');if(b.disabled)return;b.disabled=true;b.textContent='⏳ Mise en ligne…';let r=null;try{r=viewerDeliver(fresh(),o,{link:true});A.toast(r.msg);}catch(e){console.warn(e);A.toast('Échec : '+(e&&e.message||e));}
     Promise.resolve(r&&r.pending).catch(()=>null).then(()=>{b.disabled=false;b.textContent='🔗 Plan interactif : lien à envoyer';});};
-  el.querySelector('#doeMail').onclick=()=>{const b=el.querySelector('#doeMail');b.disabled=true;b.textContent='⏳ Compression…';setTimeout(()=>{try{const r=viewerDeliver(fresh(),o,{zip:true});A.toast(r.msg);}catch(e){console.warn(e);A.toast('Échec : '+(e&&e.message||e));}b.disabled=false;b.textContent='📧 Plan interactif (.zip)';},30);};
+  /* 07/12 soir (Ethan, Word v2 L32 : « le lien existe parce que le .html et le .zip ne marchent pas : retire-les ») : plus de .html / .zip dans ① — viewerDeliver les fabrique
+     toujours (plan interactif hors ligne du dossier DOE ③, export d'une étude depuis Commerce) */
   el.querySelector('#doeTs').onclick=()=>A.ts.export();
   el.querySelector('#doeCsv').onclick=()=>{const d=fresh();download(`soudures_${slug(d.site.name)}.csv`,new Blob([weldsCSV(d,o)],{type:'text/csv;charset=utf-8'}));};
   el.querySelector('#doeZip').onclick=async()=>{const b=el.querySelector('#doeZip');const pg=el.querySelector('#doeProg');if(b.disabled)return;b.disabled=true;b.textContent='⏳ Fabrication…';const d=fresh();const reset=()=>{b.disabled=false;b.textContent='📁 Fabriquer le dossier DOE';};

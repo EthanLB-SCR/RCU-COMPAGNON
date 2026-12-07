@@ -24,6 +24,8 @@ Les onglets **🐞 Un bug** et **💡 Une idée** n'ont pas besoin de cette fonc
 
 **Mise à jour du code** (quand `index.ts` change, par exemple le 11/11 après-midi) : Supabase → Edge Functions → `assistant` → onglet **Code** → Ctrl+A → Suppr → coller tout le nouveau `index.ts` → **Deploy**. Les secrets restent.
 
+**Depuis le 07/12 soir** : `index.ts` n'importe plus rien (plus de `npm:@supabase/supabase-js` à télécharger au déploiement — l'étape qui peut échouer dans l'éditeur). Il vérifie le jeton et le compte actif par deux appels directs au serveur ; la clé de service n'est plus utilisée. Testé hors ligne par `test/unit_assistant_fn_0712.mjs` (faux serveur, faux modèle). Si **Deploy** échoue encore : une capture du message rouge (ou de l'onglet **Logs**) suffit pour trouver la cause.
+
 ## 2. Coût et limites
 - Chaque question envoie au plus les 20 derniers messages (4 000 caractères chacun) et le manuel (≈ 70 000 à 100 000 caractères selon le poste, soit ≈ 20 000 à 30 000 jetons) ; réponse limitée à 3 000 jetons (la réflexion du modèle compte dedans).
 - Prix (Claude Haiku 5.5, novembre 2026) : entrée 0,10 $ / million de jetons, sortie 0,50 $, écriture du cache 1 h 0,20 $, relecture du cache 0,01 $. Une question coûte donc ≈ 0,6 centime de dollar quand le manuel entre en cache, moins d’un dixième de centime ensuite : quelques dollars par mois. Avec Sonnet 5.5 : environ 20 fois plus.

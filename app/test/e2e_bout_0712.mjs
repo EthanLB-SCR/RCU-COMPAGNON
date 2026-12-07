@@ -6,6 +6,7 @@
 //      « Constats du point » ; L3 (attente) : « raccordés (boîtier / existant) »
 //  b3  valider sans répondre aux fils → refusé (la question) ; « Oui » avec une seule photo → « 2e photo : les fils » ; deux photos → l'aller ET le retour pris (même photo,
 //      réponse « ok », le retour marqué « duoDe ») ; au serveur : les deux soudures « soudée » ; pas d'alerte « photo identique »
+//  b3bis (07/12 soir) le point « Oui » remplit l'état DH du bout (aller + retour) ; le pont relie les deux tubes sur le plan
 //  b4  production : UNE SST au compteur (aller + retour en un point) ; cadence : deux opérations (½ + ½ du panier = le panier)
 //  b5  le retour (liste des soudures) : sa fiche dit le point pris ; annuler le point annule les deux côtés
 //  b6  donnée d'avant : l'aller pris seul → « ◆ Prendre aussi le retour (…) — même photo » → pris ; « Constats du point » ouvre la fiche du point de contrôle
@@ -131,6 +132,9 @@ const srvW=Object.values(WELDS).filter(r=>[e2.A.id,e2.R.id].includes(r.weld_id))
 console.log('b3) valider :',J({t0,e0,t1,e1,garde,t2,e2,dup,srvW}));
 C.b3=/Oui, pas encore ou sans fils/.test(t0)&&!e0.A.done&&/2e photo obligatoire : les fils/.test(t1)&&!e1.A.done&&garde==='ok'&&e2.A.done&&e2.R.done&&e2.A.fils==='ok'&&e2.R.fils==='ok'&&e2.R.duo===e2.A.id&&e2.R.ph===2&&e2.R.h===0&&e2.A.st==='soudee'&&e2.R.st==='soudee'&&/\(aller \+ retour\)/.test(t2)&&dup===0
   &&J(srvW)===J([e2.A.id+':soudee',e2.R.id+':soudee'].sort());
+// b3bis (07/12 soir, Ethan L6) : le point pris (« Oui », SST) remplit l'état DH du bout (aller + retour : « bouclé sortie de coiffe », d'après le point) ; le pont relie les deux tubes
+const b3b=await page.evaluate(()=>{const T=window.TRACE;const l=T.lines.L2;const dd=T.net.dhData||{ends:{}};const ends=['A','R'].map(c=>{const els=l.cond[c].els;const el=els[els.length-1];const e=dd.ends&&dd.ends['L2:'+el.id];return {kind:el.kind,st:e&&e.state,from:e&&e.from};});T.closeSheet();T.state.tab='plan';T.renderAll();return {ends,pont:document.querySelectorAll('#net .boutPont').length};});
+console.log('b3bis) bout → DH :',J(b3b));C.b3bis=b3b.ends.every(e=>e.kind==='endpoint'&&e.st==='sortie'&&e.from==='bout')&&b3b.pont>=1;
 // ══ b4 · production
 const b4=await page.evaluate(([cid,me])=>{const T=window.TRACE;const P=T.espace.prod();const p=P.personnes.find(x=>/Claude/.test(x.prenom||'')||/Claude/.test(x.acc||''));const pr=p?P.productions[p.id]||{}:{};const sst=Object.values(pr).reduce((a,d)=>a+(d.sst||0),0);
   const ops=T.espace.cad().ops().filter(o=>o.site===cid&&o.k==='sst').length;return {sst,ops};},[CID,CHEF.email]);

@@ -132,7 +132,7 @@ await openSite('ethan','recap');o.wR=await where();o.recap=await run('chantier:r
 await openSite('karim','liste');o.wL=await where();o.liste=await run('chantier:liste','karim');
 await page.evaluate(()=>document.getElementById('btnTuto').click());await wait(350);o.help=await page.evaluate(()=>window.TRACE.tuto.open());await page.evaluate(()=>window.TRACE.tuto.close(null));
 console.log('c5) where',o.wE,o.wR,o.wL);report('chantier:export (Ethan)',o.export);report('chantier:recap (Ethan)',o.recap);report('chantier:liste (Karim)',o.liste);console.log('   ? sur la liste →',J(o.help));
-C.c5=o.wE==='chantier:export'&&o.wR==='chantier:recap'&&o.wL==='chantier:liste'&&o.export.ok&&o.export.n===7&&o.recap.ok&&o.recap.n===6&&o.liste.ok&&o.liste.n===6&&o.help&&o.help.k==='chantier:liste';
+C.c5=o.wE==='chantier:export'&&o.wR==='chantier:recap'&&o.wL==='chantier:liste'&&o.export.ok&&o.export.n===6&& /* 07/12 soir : plus d'étape .html / .zip */o.recap.ok&&o.recap.n===6&&o.liste.ok&&o.liste.n===6&&o.help&&o.help.k==='chantier:liste';
 
 /* ── c6 : passe à 360 px ── */
 o={};await page.setViewportSize({width:360,height:740});

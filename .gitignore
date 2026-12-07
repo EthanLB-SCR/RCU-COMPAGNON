@@ -32,6 +32,14 @@ SCR-PRIVE/
 !/docs/version.json
 # 03/12/2026 : sw.js (service worker) — l'appli gardée sur l'appareil : ouverture sans réseau, et sans attendre un réseau lent
 !/docs/sw.js
+# 07/12/2026 soir (Ethan, Word v2 L32 : « la création de lien ne marche pas ») : GitHub Pages sert /docs — plan.html (la page du LIEN du plan interactif), l'icône et le manifest
+# n'y étaient jamais publiés (ignorés par /docs/*) → le lien du plan ouvrait une page 404. Ils sont livrés dans docs/ à chaque build, comme à la racine.
+!/docs/plan.html
+!/docs/manifest.webmanifest
+!/docs/favicon.svg
+!/docs/icons/
+# 07/12/2026 soir : photos d'exemple des étapes de soudure (« 👁 Voir un exemple »)
+!/docs/exemples/
 
 # 14/10/2026 (nuit) : export PDF du mémoire — moteur (pdfmake, licence MIT) et police (Carlito, licence OFL) servis À CÔTÉ de l'appli, publiés aussi dans docs/
 !/docs/vendor/

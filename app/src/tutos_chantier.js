@@ -50,7 +50,7 @@ export default {
  /* ── VUE D'ENSEMBLE d'un chantier ouvert : bandeau, 2e ligne, familles, puis une étape par onglet ── */
  chantier:[
   {sel:'#shName, #siteSel, #canvas',titre:"Bienvenue dans Tracé Chantier",texte:"Le chantier ouvert. Ici, toute l'équipe, du terrain au bureau, trouve le plan, la vie du chantier (sécurité, conversation, dossier) et la technique."}, /* 01/11 soir (lot 0111n) : le plan d'ensemble n'a plus le bandeau nom + % (le nom est sur la 2e ligne) → l'étape montre le plan — 03/12/2026 : bandeau épuré partout → le nom du chantier en haut (#siteSel), le plan sinon */
-  {sel:'#tbSiteMod',titre:"Le bandeau : Tracé Chantier ▾",texte:"Le module où tu es. Touche-le pour passer à un autre module, revoir le tutoriel de l'écran ou ouvrir 📚 Tous les tutoriels."},
+  {sel:'#app:not(.chBarre) #tbSiteMod, #app.chBarre #tbSite .tbCtx',titre:"La barre du chantier",texte:"⌂ revient aux chantiers (et aux autres modules), le nom ▾ change de chantier, Plan · Vie · Tech change de famille, ☰ ouvre le menu."}, /* 07/12 soir : barre unique sur téléphone */
   {sel:'#siteSel',titre:"2e ligne : le chantier ouvert",texte:"Touche son nom pour changer de chantier, ⌂ pour revenir à tes chantiers. À droite : ? relance le tutoriel de l'onglet, 🔍 cherche une soudure, ☰ ouvre le menu."},
   {sel:'#facets',titre:"Plan · Vie du chantier · Technique",texte:"Les onglets sont rangés en trois familles. Touche une famille : ses onglets s'affichent dans la barre du bas (glisse-la s'il y en a d'autres), ou dans la colonne de gauche sur ordinateur."} /* 07/12 : cadre commun du chantier sur ordinateur */,
   {sel:'#facets [data-facet="plan"]',titre:"📐 Plan d'ensemble",texte:"Le réseau et toutes ses soudures, en plein écran. Touche une soudure pour ouvrir sa fiche, ＋ pour poser une note, une photo ou une soudure faite sur place."},
@@ -79,7 +79,7 @@ export default {
   {titre:"👥 Pour le compte du soudeur",texte:"Tuyauteur, manchonneur, pelleur : le soudeur a fini ? Ouvre la soudure, « Soudé par » : choisis-le, prends la photo du cordon et valide. La soudure compte pour lui, ton nom reste dans l'historique.",si:a=>C(a,'weld.step1.for')},
   {sel:'#planFab, #btnMenu',titre:"＋ Poser sur le plan",texte:"Le ＋ orange en bas du plan : une note avec photo, une soudure faite sur place, ⏳ « Soudure faite, pas sur le plan » (préfabrication)… Choisis, puis suis la barre.",si:a=>C(a,'phasage.edit','stock.edit','conv.post','site.tracer')}, /* 01/11 soir : ＋ remis, en bas au milieu (il chevauchait la colonne zoom) */
   {sel:'.zoomctl [data-z="eye"]',titre:"👁 Ce qui s'affiche",texte:"Les calques : DN, longueurs, n° de soudure, fils, notes, points… « Épuré » allège le plan, « Par défaut » remet tout. 📅 juste dessous : qui a fait quoi, et quand."},
-  {sel:'#btnSearch',titre:"🔍 Retrouver une soudure",texte:"Tape son n° (ex. 24) puis Entrée : le plan se centre dessus et sa fiche s'ouvre. Le même menu ☰ filtre le plan : « Pour moi », « À souder »…"},
+  {sel:'#app:not(.chBarre) #btnSearch, #app.chBarre #btnMenu',titre:"🔍 Retrouver une soudure",texte:"☰ puis la recherche : tape son n° (ex. 24) et Entrée, le plan se centre dessus et sa fiche s'ouvre. Le même menu filtre le plan : « Pour moi », « À souder »…"},
   {sel:'#pxPlanBtn',titre:"📄 Mes plans",texte:"Les plans d'exé du chantier, ceux de ta zone en premier. Depuis la fiche d'une soudure, « 📄 Plan d'exé » ouvre directement la bonne planche.",si:a=>F(a,'plansexe')}
  ],
  /* ── 🏢 le Bureau du chantier ── */
@@ -99,10 +99,10 @@ export default {
   {sel:'#convview .cvChans',titre:"Les conversations",texte:"💬 Général et vos fils à part (« ＋ Conversation » : organisation des chefs, photos des barrières…). Un message part dans la conversation choisie."}, /* 07/12 */
   {sel:'#cvList',titre:"Le fil du chantier",texte:"Messages, notes posées sur le plan, tâches : tout reste ici, daté et signé. Le 📍 d'une note la montre sur le plan."},
   {sel:'#convview .cvFilters',titre:"Retrouver un message",texte:"Filtre : 💬 Messages, 📍 Sur le plan, ☐ À faire, 👤 Mes tâches, ✓ Faites. 📅 Période et Type valent aussi pour les pastilles du plan."},
-  {sel:'#convview .cvCats',titre:"Le type du message",texte:"Choisis d'abord le type (🚧 Balisage, ⛏️ Tranchée, 🦺 Sécurité…) : son icône apparaît sur le plan et sert de filtre.",si:a=>C(a,'conv.post')},
-  {sel:'#cvPose',titre:"📍 Sur le plan, 📷 en photo",texte:"« 📍 Placer sur le plan », puis touche l'endroit : la note y apparaît en pastille. « 📷 Photo » ajoute une ou plusieurs photos.",si:a=>C(a,'conv.post')},
-  {sel:'#convview label.pill',titre:"☐ Tâche à faire",texte:"Coche « Tâche à faire » et choisis pour qui. La personne la voit dans « 👤 Mes tâches » et la déclare faite, photo à l'appui.",si:a=>C(a,'conv.task')},
-  {sel:'#cvText, #cvSend',titre:"Écrire et envoyer",texte:"Écris ton message, puis « Envoyer ». Sans réseau, il est gardé sur le téléphone et part au retour du réseau.",si:a=>C(a,'conv.post')},
+  {sel:'#convview .cvCatPick',titre:"Le type du message",texte:"Touche le type (ou ＋) : 🚧 Balisage, ⛏️ Tranchée, 🦺 Sécurité… Son icône apparaît sur le plan et sert de filtre. Par défaut : Divers.",si:a=>C(a,'conv.post')}, /* 07/12 soir : le type et la tâche sont derrière ＋ */
+  {sel:'#cvPose',titre:"📍 Sur le plan, 📷 en photo",texte:"📍 puis touche l'endroit : la note y apparaît en pastille sur le plan. 📷 ajoute une ou plusieurs photos.",si:a=>C(a,'conv.post')},
+  {sel:'#convview .cvPlus',titre:"＋ Une tâche à faire",texte:"＋ puis « C'est une tâche à faire », et choisis pour qui. La personne la voit dans « 👤 Mes tâches » et la déclare faite, photo à l'appui.",si:a=>C(a,'conv.task')},
+  {sel:'#cvText, #cvSend',titre:"Écrire et envoyer",texte:"Écris ton message, puis ➤. Sans réseau, il est gardé sur le téléphone et part au retour du réseau.",si:a=>C(a,'conv.post')},
   {titre:"Une tâche pour toi",texte:"Elle est dans « 👤 Mes tâches » et au Bureau. « 👋 Je la prends » si elle n'est à personne, puis « ✓ Déclarer fait (photo) » une fois le travail fait."}
  ],
  /* ── 🗂 le Dossier du chantier ── */
@@ -111,13 +111,13 @@ export default {
   {sel:'#admin .dx-p',titre:"Une ligne par pièce",texte:"DT / DICT, PPSPS, PGC, plans d'exé… : ✓ présente, ✗ manquante, ⚠ à mettre à jour (échéance). Touche une pièce présente pour l'ouvrir."},
   {sel:'#admin .dx-dep, #admin .dx-man',titre:"📎 Déposer une pièce",texte:"« 📎 Déposer », puis choisis le fichier (PDF, photo…). DICT, arrêté, qualification : indique la date de fin, l'appli prévient 15 jours avant.",si:a=>C(a,'dossier.edit')},
   {sel:'#admin .dx-man',titre:"⋯ Versions, échéance, sans objet",texte:"Le ⋯ d'une pièce : ses versions, sa date de fin, « à mettre à jour », ou « sans objet » sur ce chantier (elle sort alors du compteur).",si:a=>C(a,'dossier.edit')},
-  {sel:'#dx-drive-in, #dx-drive-open, #admin .dx-drvNo',titre:"📁 Le Drive du chantier",texte:"Tout ce qui n'est pas obligatoire vit dans le dossier partagé (Drive, SharePoint…). Son lien https:// s'enregistre une fois, puis « 📁 Ouvrir le Drive du chantier »."},
   {sel:'#px-sec',titre:"📄 Plans d'exé",texte:"Une planche par page (n°, indice, date), rattachée à sa zone du plan. Le chef ou le bureau les importe, les équipes les ouvrent depuis « 📄 Mes plans ».",si:a=>F(a,'plansexe')},
-  {sel:'#dx-fold',titre:"Autres documents",texte:"BL, épreuves, plans, accueil, émargements QSE… : touche pour déplier, tout est rangé par catégorie."}
+  {sel:'#dx-fold',titre:"Autres documents",texte:"BL, épreuves, plans, accueil, émargements QSE… : touche pour déplier, tout est rangé par catégorie."},
+  {sel:'#dx-drive-in, #dx-drive-open, #admin .dx-drvNo',titre:"📁 Le Drive du chantier",texte:"Tout ce qui n'est pas obligatoire vit dans le dossier partagé (Drive, SharePoint…). Son lien https:// s'enregistre une fois, puis « 📁 Ouvrir le Drive du chantier »."},
  ],
  /* ── ⛑️ QSE du chantier ── */
  'chantier:qse':[
-  {sel:'#qse [data-qse-base]',titre:"La base de chaque chantier",texte:"Deux signatures pour chacun : ① l'accueil chantier, ② le PPSPS. Le PPSPS déposé au Dossier est à signer d'office."}, /* 07/12 */
+  {sel:'#qse [data-qse-base]',titre:"La base de chaque chantier",texte:"Deux signatures pour chacun : ① l'accueil chantier, ② le PPSPS, déposé au Dossier, à signer d'office. ③ Les DICT : à consulter, sans signature."}, /* 07/12 · 07/12 soir : DICT */
   {sel:'#qse-parcours, #qse .okbox',titre:"🦺 Ton accueil chantier",texte:"Une fois par chantier, avant de commencer : PPSPS, 10 points (DICT, prévention), signature au doigt. 10 à 15 minutes, ta fiche d'accueil est produite à la fin.",si:a=>C(a,'qse.sign')},
   {sel:'#qse-acc',titre:"Le registre des accueils",texte:"L'émargement de chaque arrivant sur ce chantier, avec la date. « 🖨 Feuille d'émargement » en sort une version papier."},
   {sel:'#qse-accext',titre:"👤 Accueillir sans compte",texte:"Un intérimaire, un sous-traitant ou un visiteur sans compte : déroule son accueil sur ton téléphone, il signe au doigt.",si:a=>C(a,'qse.manage')},
@@ -128,8 +128,7 @@ export default {
  ],
  /* ── 📷 DOE et exports ── */
  'chantier:export':[
-  {sel:'#doeLink',titre:"① 🔗 Le lien pour le client",texte:"« Plan interactif : lien à envoyer » : à coller dans un mail, il s'ouvre sur PC comme sur téléphone. Les messageries bloquent les fichiers .html."},
-  {sel:'#doeViewer, #doeMail',titre:"Sans lien : .html ou .zip",texte:"Le même plan en .html ou en .zip, pour WeTransfer, OneDrive ou une clé USB. Dans le dossier DOE, il marche même hors ligne."},
+  {sel:'#doeLink',titre:"① 🔗 Le lien pour le client",texte:"« Plan interactif : lien à envoyer » : à coller dans un mail, il s'ouvre sur PC comme sur téléphone. Refais-le pour montrer l'avancement."},
   {sel:'#doeCarnet, #doePlan',titre:"② Imprimer : carnet et plan",texte:"📕 Carnet de soudage, 🗺 Plan des soudures numérotées : ils s'ouvrent dans un nouvel onglet, avec « Imprimer / enregistrer en PDF »."},
   {sel:'#exportview .doeParts',titre:"③ 📁 Le dossier DOE complet",texte:"Coche ce qu'il contient : carnet de soudage, plan numéroté, photos par n° de soudure, plan interactif, modifications, dossier administratif, données."},
   {sel:'#exportview .doeOpts',titre:"Les réglages du plan",texte:"Soudures documentées ou toutes, photos, format (A4 à A0), échelle et orientation des planches."},
@@ -143,7 +142,7 @@ export default {
   {sel:'#liste .wrow .badge',titre:"Son statut, à droite",texte:"À souder, S Soudée, ✓ Contrôlée, M Manchonnée, ! À reprendre : les mêmes couleurs que sur le plan."},
   {sel:'#liste .wrow',titre:"Touche une soudure",texte:"Le plan s'ouvre, centré sur elle, avec sa fiche : tu y fais ton étape comme d'habitude."},
   {sel:'#btnMenu',titre:"Seulement tes soudures",texte:"Sur le plan, ☰ → Filtrer le plan (« Pour moi », « À souder », « À reprendre »…) : la liste reprend ce filtre."},
-  {sel:'#btnSearch',titre:"🔍 Aller droit au but",texte:"Tape le n° d'une soudure puis Entrée : le plan s'ouvre dessus. Les totaux sont dans « ⋯ Plus » → Récapitulatif."}
+  {sel:'#app:not(.chBarre) #btnSearch, #app.chBarre #btnMenu',titre:"🔍 Aller droit au but",texte:"☰ puis le n° d'une soudure et Entrée : le plan s'ouvre dessus. Les totaux sont dans « ⋯ Plus » → Récapitulatif."}
  ],
  /* ── 📊 Récapitulatif (⋯ Plus) ── */
  'chantier:recap':[
