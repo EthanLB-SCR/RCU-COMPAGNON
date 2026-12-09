@@ -144,12 +144,14 @@ export function lzAgg(id){need(id);return A.traceAgg(id);}
 export function lzPhases(id){need(id);return A.tracePhases(id);}
 /* l'onglet de l'affaire pendant le chargement d'un tracé lié : « ⏳ chargement du tracé… » (et pas « 0 » / « rien de tracé ») */
 const nameOf=id=>'« '+esc((siteOf(id)&&siteOf(id).name)||(metaOf(id)&&metaOf(id).name)||id)+' »';
-export function lzGate(a,tab,body,consult){if(!A||!a||consult||!['quantites','chiffrage','sites'].includes(tab))return body;const L=(a.sites||[]).filter(id=>{need(id);return isLoading(id);}); /* onglets qui montrent les quantités des tracés : chargement lancé dès l'ouverture de l'onglet */
+export function lzGate(a,tab,body,consult){if(!A||!a||consult||!['quantites','chiffrage','sites','troncons'].includes(tab))return body; /* 09/12 (lot D) : + Tronçons */const L=(a.sites||[]).filter(id=>{need(id);return isLoading(id);}); /* onglets qui montrent les quantités des tracés : chargement lancé dès l'ouverture de l'onglet */
   const F=tab==='sites'?[]:(a.sites||[]).filter(id=>LOAD[id]&&LOAD[id].st==='fail');
   const ko=F.length?`<div class="warnbox" style="margin:0 0 8px">⚠ ${F.map(nameOf).join(', ')} : tracé pas sur cet appareil (${esc(LOAD[F[0]].why||'')}) — ses quantités arriveront dès qu'il sera chargé (connexion).</div>`:'';
   if(!L.length)return ko+body;
   const card=`<div class="card lz-loading"><div class="spin"></div><div><b>⏳ chargement du tracé…</b><div class="eq-s">${L.map(nameOf).join(', ')} ${L.length>1?'ne sont':'n\'est'} pas encore sur cet appareil : ${L.length>1?'ils arrivent':'il arrive'} du serveur, les quantités s'affichent dans un instant.</div></div></div>`;
-  if(tab==='quantites')return card;if(tab==='chiffrage')return card+ko+body;return body;}
+  if(tab==='quantites'||tab==='troncons')return card;if(tab==='chiffrage')return card+ko+body;return body;}
+/* 09/12 (lot D) : Tronçons d'une étude — fiches d'arrière-plan prêtes ('ok'), en chargement ('loading') ou pas sur l'appareil ('fail') */
+export function lzNeed(id){return need(id);}
 /* ＋ Nouvelle version / Repartir de : pas pendant qu'un tracé lié se charge (l'instantané garderait « rien de tracé ») */
 export function lzBusy(a){if(!A||!a)return false;const L=(a.sites||[]).filter(id=>{need(id);return isLoading(id);});if(!L.length&&Date.now()-loadedAt>2500)return false;A.toast('⏳ chargement du tracé… réessaie dans un instant');return true;}
 /* ═════════ 5 · ONGLET « TRACÉ & CHANTIERS » ═════════ */

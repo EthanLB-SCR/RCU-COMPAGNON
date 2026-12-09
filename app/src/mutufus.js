@@ -102,6 +102,12 @@ export function mergeSites(C,E,T,o){o=o||{};const aff=String(o.aff||'');if(!aff)
   if(ez.length&&S.traceur){const zs=Array.isArray(S.traceur.zones)?S.traceur.zones:(S.traceur.zones=[]);const zid=new Set(zs.map(z=>String(z.id)));
     ez.forEach(z=>{if(!z)return;let id=String(z.id);while(zid.has(id))id='mu'+aff.replace(/[^\w]/g,'')+'_'+id;zid.add(id);zs.push(Object.assign(cl(z),{id,lines:(z.lines||[]).map(x=>idMap[String(x)]).filter(Boolean),aff}));addedZones.push(id);});}
   else if(ez.length)warnings.push('zones de chiffrage de l\'étude non reprises (chantier importé d\'un DXF, sans traceur)');
+  /* 7 bis · 09/12/2026 (lot D, Ethan : « en mode chantier les mêmes options, ça ne doit pas se perdre ») : les TRONÇONS de l'étude (phases exé du phasage : plages, dates,
+     équipes) suivent ses lignes dans le chantier, avec leur affaire */
+  const addedPh=[];const ep=(E.phasage&&Array.isArray(E.phasage.phases))?E.phasage.phases.filter(p=>p&&!p.deleted&&p.level!=='marche'&&(p.tr||[]).some(t=>t&&idMap[String(t.line)])):[];
+  if(ep.length){const PS=S.phasage&&typeof S.phasage==='object'?S.phasage:(S.phasage={week:(E.phasage&&E.phasage.week)===5?5:4,phases:[],groups:[],seq:1});if(!Array.isArray(PS.phases))PS.phases=[];if(!Array.isArray(PS.groups))PS.groups=[];
+    PS.seq=Math.max(+PS.seq||1,1+PS.phases.reduce((m,p)=>Math.max(m,parseInt(String((p&&p.id)||'').replace(/\D/g,''),10)||0),0));
+    ep.forEach(p0=>{const p=cl(p0);let id;do{id='PH'+String(PS.seq++).padStart(3,'0');}while(PS.phases.some(x=>x&&x.id===id));p.id=id;p.tr=(p.tr||[]).filter(t=>t&&idMap[String(t.line)]).map(t=>Object.assign({},t,{line:idMap[String(t.line)]}));p.parent=null;p.aff=aff;PS.phases.push(p);addedPh.push(id);});}
   /* 8 · tracé marché de l'affaire rattachée (figé au gain) : à part, pour SES lignes seulement */
   let M2;if(E.marche&&Array.isArray(E.marche.lines)&&E.marche.lines.length){M2=cl(E.marche);M2.lines=M2.lines.map(x=>Object.assign(x,{id:idMap[String(x.id)]||x.id,axis:(x.axis||[]).map(P)}));}
   else M2=marcheSnapshot(newLines,{source:'traceur',by:o.by||'',gain:aff});M2.aff=aff;M2.mutu=true;S.marchesAff=Object.assign({},S.marchesAff||{},{[aff]:M2});
@@ -113,11 +119,11 @@ export function mergeSites(C,E,T,o){o=o||{};const aff=String(o.aff||'');if(!aff)
   const orig=o.orig!==undefined?String(o.orig||''):(Array.isArray(S.affaires)&&S.affaires.length?String(S.affaires[0]||''):'');
   S.affaires=Array.isArray(S.affaires)&&S.affaires.length?S.affaires.slice():[orig];if(!S.affaires.includes(aff))S.affaires.push(aff);
   const nom=String(o.nom||((S.mutu&&S.mutu.nom)||commonName(S.name))).trim()||S.name;
-  const added={lines:newLines.map(l=>l.id),plans:addedPlans,zones:addedZones,welds:Object.values(wmap),ts:addedTs};
+  const added={lines:newLines.map(l=>l.id),plans:addedPlans,zones:addedZones,welds:Object.values(wmap),ts:addedTs,ph:addedPh};
   S.mutu=Object.assign({},S.mutu||{},{nom,hist:((S.mutu&&S.mutu.hist)||[]).concat([{aff,at,by:o.by||'',etude:E.id||null,etudeNom:E.name||'',T:{tx:r3(T.tx),ty:r3(T.ty),rot:+(+T.rot).toFixed(6),k:T.k},k:o.k||1,how:o.how||'',nom,prev,added,prolong}])});S.name=nom;
   frame(S);
   if(S.traceur)S.traceur.savedAt=at; /* plus récent que la copie du serveur : renvoyé par le même chemin qu'un enregistrement du traceur s'il n'est pas parti tout de suite */
-  return {site:S,info:{aff,lines:newLines.length,welds:Object.keys(wmap).length,plans:addedPlans.length,zones:addedZones.length,ts:addedTs.length,idMap,wmap,prolong,warnings,nom}};}
+  return {site:S,info:{aff,lines:newLines.length,welds:Object.keys(wmap).length,plans:addedPlans.length,zones:addedZones.length,ts:addedTs.length,ph:addedPh.length,idMap,wmap,prolong,warnings,nom}};}
 /* ═════════ ANNULATION : le chantier sans l'affaire rattachée (lignes, plans, zones, marché, TS…) — l'instantané « prev » remet nom, cadrage, rapport et format ═════════ */
 export function unmergeSite(C,aff,o){o=o||{};aff=String(aff||'');const at=o.at||new Date().toISOString();const {drawing:D0,...rest}=C||{};const S=cl(rest);S.drawing=Array.isArray(D0)?D0.slice():D0;
   const H=(S.mutu&&Array.isArray(S.mutu.hist))?S.mutu.hist:[];const ent=[...H].reverse().find(h=>h&&h.aff===aff&&!h.undoneAt)||null;const first=H.find(h=>h&&h.prev)||null;const P0=first?first.prev:null; /* P0 : le chantier tel qu'il était avant le 1er rattachement */
@@ -126,6 +132,7 @@ export function unmergeSite(C,aff,o){o=o||{};aff=String(aff||'');const at=o.at||
   S.lines=(S.lines||[]).filter(l=>!(l&&rm.has(String(l.id))));if(S.traceur&&Array.isArray(S.traceur.lines))S.traceur.lines=S.traceur.lines.filter(l=>!(l&&rm.has(String(l.id))));
   if(S.affaires&&Array.isArray(S.affaires)){S.affaires=S.affaires.filter(x=>String(x)!==aff);if(S.affaires.length<=1)delete S.affaires;}const still=isMutu(S);
   if(S.traceur&&Array.isArray(S.traceur.zones)){S.traceur.zones=S.traceur.zones.filter(z=>z&&z.aff!==aff).map(z=>Object.assign(z,{lines:(z.lines||[]).filter(id=>!rm.has(String(id)))}));if(!still&&P0&&!P0.hadZones&&!S.traceur.zones.length)delete S.traceur.zones;}
+  if(S.phasage&&Array.isArray(S.phasage.phases)){const addPh=new Set(((ent&&ent.added&&ent.added.ph)||[]).map(String));S.phasage.phases=S.phasage.phases.filter(p=>!(p&&addPh.has(String(p.id)))).map(p=>p&&Array.isArray(p.tr)?Object.assign(p,{tr:p.tr.filter(t=>!(t&&rm.has(String(t.line))))}):p);} /* 09/12 (lot D) : tronçons apportés par l'étude retirés */
   if(Array.isArray(S.plans)){const rmI=new Set();S.plans.forEach((p,i)=>{if(p&&p.mutuAff===aff)rmI.add(i);});
     if(rmI.size){const keep=S.plans.map((p,i)=>i).filter(i=>!rmI.has(i));const re={};keep.forEach((i,j)=>{re[i]=j;});S.plans=keep.map(i=>S.plans[i]);
       if(Array.isArray(S.drawing))S.drawing=S.drawing.filter(d=>!(d&&d.p!==undefined&&rmI.has(d.p))).map(d=>(d&&d.p!==undefined&&re[d.p]!==d.p)?Object.assign({},d,{p:re[d.p]}):d);

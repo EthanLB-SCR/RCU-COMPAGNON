@@ -17,6 +17,7 @@ export const NOMS={
  'chantier:hydro':'Hydraulique',
  'chantier:stock':'Stockage',
  'chantier:fourniture':'Fournitures',
+ 'chantier:troncons':'Tronçons', /* 09/12 (lot D) */
  'chantier:phasage':'Phasage',
  'chantier:ts':'Modifications',
  'chantier:points':'Points de contrôle',
@@ -67,6 +68,16 @@ export default {
   {sel:'#fourniture [data-fzui="trucks"]',titre:'Camions · planning des livraisons',texte:'Les camions se calculent depuis les zones datées (livraison = début de zone − délai). « → Stock » annonce le camion dans l\'onglet Stockage, où se fait le pointage.'},
   {titre:'Pièces en plus',texte:'Plus bas, le pli « Pièces en plus » : casse, chutes, réserve, modif terrain → « ＋ Ajouter des pièces en plus ». Elles s\'ajoutent au besoin, avec qui et pourquoi.'}, /* plis du bas de page : carte au centre (le moteur ne les fait pas remonter au-dessus de la barre d'onglets) */
   {titre:'Hypothèses · délai et camions',texte:'Tout en bas : délai avant le début de zone, plateau, hauteur, charge utile. Ce sont des ordres de grandeur pour planifier les camions ; le fournisseur confirme.'}
+ ],
+ /* ── ✂️ Tronçons (09/12, lot D ; droit « Phasage ») : découper le réseau — métré, jours de soudure, dates ; les mêmes que les phases exé du Phasage ── */
+ 'chantier:troncons':[
+  {sel:'#tabbar [data-tab="troncons"]',titre:'Tronçons',texte:'Découpe le chantier en tronçons : métré, soudures, pièces, jours de soudure et dates de chacun. Ce sont les phases du Phasage, reprises du Commerce.'},
+  {sel:'#troncons .trc-new',titre:'➕ Nouveau tronçon',texte:'Crée un tronçon, puis montre sur le plan la partie du réseau qu\'il couvre. Il prend une couleur et un numéro.'},
+  {sel:'#troncons .trc-modes',titre:'Entourer, ligne entière, retirer',texte:'⭕ Entourer : dessine au doigt autour d\'une partie du réseau ; 👆 Ligne entière : touche une ligne. 🧽 Retirer enlève, ↶ annule la dernière découpe.'},
+  {sel:'#troncons .trc-svgw',titre:'Le plan des tronçons',texte:'Chaque tronçon a sa couleur et son numéro, le reste est gris (hors tronçon). Glisse pour déplacer, molette ou deux doigts pour zoomer.'},
+  {sel:'#troncons .trc-side',titre:'Dates et équipes',texte:'Sur chaque tronçon : début de la soudure, puis « ⟳ Caler la fin » d\'après les jours calculés. Équipes + / − divise les jours ; le planning est dessous.'},
+  {titre:'Le détail d\'un tronçon',texte:'Touche un tronçon : linéaire et soudures par DN, SST, raccordements, purges, vidanges, pénétrations, pièces pré-isolées et calcul des jours de soudure.'},
+  {sel:'#troncons .trc-ex',titre:'Excel, PDF et DXF',texte:'⤓ Excel et 📄 PDF pour partager la découpe ; 📐 DXF : notre dessin pour le BE, dans un fichier à part, aux coordonnées du plan d\'origine.'}
  ],
  /* ── 📅 Phasage (droit « Phasage » : chef, conducteur, bureau) ── */
  'chantier:phasage':[

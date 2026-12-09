@@ -53,6 +53,7 @@
   .searchrow{display:flex;gap:6px}.searchrow input{flex:1;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:16px;background:var(--page)}
   .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
   .chip{white-space:nowrap;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 10px;font-size:12.5px;color:var(--ink2);display:inline-flex;align-items:center;gap:6px}
+  .chip[hidden],.btn[hidden]{display:none!important} /* 09/12 (lot D) : un onglet masqué (Commerce : chiffrage, mémoire, DPGF) reste masqué malgré display:inline-flex */
   .chip .dot{width:9px;height:9px;border-radius:50%;display:inline-block}.chip.active{background:var(--ink);color:#fff;border-color:var(--ink)}
   .tools{display:flex;gap:6px;flex-wrap:wrap}
   .btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 12px;font-size:13.5px;color:var(--ink);display:inline-flex;align-items:center;gap:6px;justify-content:center;line-height:1.2}
@@ -1341,13 +1342,14 @@ setTimeout(function(){gone('filet')},25000); /* filet : jamais plus de 25 s, mê
     <section id="view-fourniture" class="view"><div class="pad" id="fourniture"></div></section>
     <section id="view-liste" class="view"><div class="pad" id="liste"></div></section>
     <section id="view-recap" class="view"><div class="pad" id="recap"></div></section>
+    <section id="view-troncons" class="view"><div class="pad" id="troncons"></div></section>
     <section id="view-phasage" class="view"><div class="pad" id="phasage"></div></section>
     <section id="view-ts" class="view"><div class="pad" id="tsview"></div></section>
     <section id="view-catalogue" class="view"><div class="pad" id="catalogue"></div></section>
     <section id="view-export" class="view"><div class="pad" id="exportview"></div></section>
     <section id="view-conv" class="view"><div class="pad" id="convview"></div></section>
   </main>
-  <nav class="tabbar icoTabs" id="tabbar"><button data-tab="plan" data-ic="📐" class="active">Plan d'ensemble</button><button data-tab="bouclage" data-ic="💧">Détection d'humidité</button><button data-tab="hydro" data-ic="🌊">Hydraulique</button><button data-tab="stock" data-ic="🚚">Stockage</button><button data-tab="fourniture" data-ic="🧾">Fournitures</button><button data-tab="phasage" data-ic="📅">Phasage</button><button data-tab="ts" data-ic="✍️">Modifications</button><button data-tab="conv" data-ic="💬">Conversation</button><button data-tab="liste" data-ic="🎖">Liste des soudures</button><button data-tab="recap" data-ic="📊">Récapitulatif</button><button data-tab="catalogue" data-ic="📦">Catalogue des pièces</button><button data-tab="export" data-ic="📷">DOE et exports</button></nav>
+  <nav class="tabbar icoTabs" id="tabbar"><button data-tab="plan" data-ic="📐" class="active">Plan d'ensemble</button><button data-tab="bouclage" data-ic="💧">Détection d'humidité</button><button data-tab="hydro" data-ic="🌊">Hydraulique</button><button data-tab="stock" data-ic="🚚">Stockage</button><button data-tab="fourniture" data-ic="🧾">Fournitures</button><button data-tab="troncons" data-ic="✂️">Tronçons</button><button data-tab="phasage" data-ic="📅">Phasage</button><button data-tab="ts" data-ic="✍️">Modifications</button><button data-tab="conv" data-ic="💬">Conversation</button><button data-tab="liste" data-ic="🎖">Liste des soudures</button><button data-tab="recap" data-ic="📊">Récapitulatif</button><button data-tab="catalogue" data-ic="📦">Catalogue des pièces</button><button data-tab="export" data-ic="📷">DOE et exports</button></nav>
   <div class="backdrop" id="backdrop"></div><div class="sheet" id="sheet"></div><div class="modal" id="modal"></div><div class="toast" id="toast"></div><div class="toolpanel" id="toolPanel" style="display:none"></div>
 </div>
 <script type="module" src="./src/app.js"></script>

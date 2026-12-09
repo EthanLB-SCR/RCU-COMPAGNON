@@ -187,7 +187,7 @@ await click('mlbtc|');await page.evaluate(()=>{document.querySelectorAll('#m2-al
 await page.click('#m2-allok');await wait(500);
 out={tile:await tile(),nav:await nav(),tab:await page.evaluate(()=>{const b=document.querySelector('#eq-app [data-v="tab|memoire"]');return b?b.textContent.trim():'';}),opt:await page.evaluate(()=>document.querySelectorAll('#memoire-scroll .memoire-o').length),tc:await page.evaluate(()=>!!document.querySelector('[data-v="mlbtc|"]'))};
 console.log('12) prêt :',JSON.stringify(out));
-C.c12=/^0 ?aucun trou : prêt$/.test(out.tile)&&/Aucun trou : prêt à exporter/.test(out.nav)&&/^✓ 5 · Mémoire/.test(out.tab)&&out.opt>=3&&!out.tc;
+C.c12=/^0 ?aucun trou : prêt$/.test(out.tile)&&/Aucun trou : prêt à exporter/.test(out.nav)&&/^✓ (5 · )?Mémoire/ /* 09/12 (lot D) : étape masquée, sans numéro */.test(out.tab)&&out.opt>=3&&!out.tc;
 await ctx.close();
 // ── 13) téléphone (390 px) : rien ne déborde ; barre des trous et « Tout compléter » (une colonne, champs pleine largeur, boutons et puces ≥ 34 px)
 ({ctx,page}=await open({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2}));

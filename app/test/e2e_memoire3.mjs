@@ -67,7 +67,7 @@ await click('mlbv|delai');await page.fill('#memoire-vv','12 semaines');await pag
 await page.evaluate(()=>document.querySelector('#memoire-p-t-acteurs-1 button.memoire-h').click());await wait(250);out={same:await page.evaluate(()=>!!document.getElementById('memoire-hall'))};await page.fill('#memoire-hv','BET Fictif');await page.keyboard.press('Enter');await wait(400);
 out.holes=await holes();out.stat=await page.evaluate(()=>document.getElementById('memoire-nholes').textContent.replace(/\s+/g,' ').trim());out.tab=await tabOk();out.txt=await prev();out.next=await page.evaluate(()=>!!document.querySelector('#eq-app [data-v="mlbnext|"]'));
 console.log('6) plus de trou :',JSON.stringify({...out,txt:undefined}));
-C.c6=!out.same&&out.holes===0&&/aucun trou : prêt/.test(out.stat)&&/^✓ 5 · Mémoire/.test(out.tab)&&/12 semaines/.test(out.txt)&&/BET Fictif/.test(out.txt)&&!out.next;
+C.c6=!out.same&&out.holes===0&&/aucun trou : prêt/.test(out.stat)&&/^✓ (5 · )?Mémoire/ /* 09/12 (lot D) : étape masquée, sans numéro */.test(out.tab)&&/12 semaines/.test(out.txt)&&/BET Fictif/.test(out.txt)&&!out.next;
 // ── 5 bis) export Word (trous comblés en 6) : vrai .docx au gabarit du pack (styles, puces, tableaux), page de garde, en-tête / pied « page n / N », sommaire ; 16/10 soir (lot AM) : plus de rouge
 let [dl]=await Promise.all([page.waitForEvent('download'),page.evaluate(()=>document.querySelector('#eq-app [data-act=af][data-v="mword|"]').click())]);const zip=unzipSync(new Uint8Array(fs.readFileSync(await dl.path())));const Z=k=>zip[k]?strFromU8(zip[k]):'';
 const dx=Z('word/document.xml'),sx=Z('word/styles.xml'),nx=Z('word/numbering.xml'),hx=Z('word/header1.xml'),fx=Z('word/footer1.xml');const txt=dx.replace(/<[^>]+>/g,'');let html=dx;
@@ -103,13 +103,13 @@ await click('mplan|');out.secs=await page.evaluate(()=>document.querySelectorAll
 [dl]=await Promise.all([page.waitForEvent('download'),page.evaluate(()=>document.querySelector('#eq-app [data-act=af][data-v="mword|"]').click())]);html=fs.readFileSync(await dl.path(),'utf8');out.oldWord=(html.match(/<h2>/g)||[]).length===10&&!/WordSection1/.test(html);
 await click('mlbmode|lib');out.back={txt:/Jean Test/.test(await prev()),tab:await tabOk(),secs:(await A()).memoire.sections.length};
 console.log('10) ancien mode :',JSON.stringify(out));
-C.c10=out.old.empty&&out.old.plan&&out.old.chip.join()==='✎ Sections libres'&&out.secs===10&&!/✓/.test(out.tab)&&out.kept.mode==='sections'&&out.kept.fill==='Jean Test'&&out.kept.secs===10&&out.oldWord&&out.back.txt&&/^✓ 5 · Mémoire/.test(out.back.tab)&&out.back.secs===10;
+C.c10=out.old.empty&&out.old.plan&&out.old.chip.join()==='✎ Sections libres'&&out.secs===10&&!/✓/.test(out.tab)&&out.kept.mode==='sections'&&out.kept.fill==='Jean Test'&&out.kept.secs===10&&out.oldWord&&out.back.txt&&/^✓ (5 · )?Mémoire/ /* 09/12 (lot D) : étape masquée, sans numéro */.test(out.back.tab)&&out.back.secs===10;
 // ── 11) une affaire existante (sections libres, sans memoire.lib) reste en mode sections, inchangée
 await page.evaluate(async()=>{const T=window.TRACE;T.affaires.set('O2610-32',{num:'O2610-32',nom:'Ancienne',client:'X',etat:'devis',memoire:{sections:[{id:'S1',titre:'Présentation de SCR',etat:'pret',texte:'Texte existant.'}]}});T.affaires.state().cur='O2610-32';T.affaires.state().view='fiche';T.affaires.state().tab='memoire';document.getElementById('htCom').click();await new Promise(r=>setTimeout(r,300));});
 out=await page.evaluate(()=>{const a=window.TRACE.affaires.get('O2610-32');return {secs:document.querySelectorAll('#eq-app .cm-ms').length,txt:/Texte existant\./.test((document.querySelector('#eq-app .cm-msb')||{}).textContent||''),chip:[...document.querySelectorAll('#eq-app .memoire-modes .chip.active')].map(c=>c.textContent.trim()),lib:!!a.memoire.lib,mode:a.memoire.mode||null,tab:([...document.querySelectorAll('#eq-app [data-v^="tab|memoire"]')][0]||{}).textContent};});
 out.overflow=await noOverflow();
 console.log('11) affaire existante :',JSON.stringify(out));
-C.c11=out.secs===1&&out.txt&&/Sections libres/.test(out.chip.join())&&!out.lib&&out.mode===null&&/^✓ 5 · Mémoire/.test((out.tab||'').trim())&&out.overflow;
+C.c11=out.secs===1&&out.txt&&/Sections libres/.test(out.chip.join())&&!out.lib&&out.mode===null&&/^✓ (5 · )?Mémoire/ /* 09/12 (lot D) : étape masquée, sans numéro */.test((out.tab||'').trim())&&out.overflow;
 await ctx.close();
 // ── 12) téléphone (390 px) : parcours court — décocher, combler un trou, fiche d'un paragraphe — sans débordement horizontal
 ({ctx,page}=await open({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2},'O2610-33','Réseau tel'));

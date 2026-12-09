@@ -83,7 +83,7 @@ for(const k of KEYS){const L=TUT[k];if(!L){lint.push(k+' : absente');continue;}c
     const nP=(s.texte.match(/[.!](\s|$)/g)||[]).length;if(nP>2||(!k.includes(':')&&i>0&&nP>1))lint.push(k+' · trop de phrases ('+nP+') : '+s.titre); /* vue d'ensemble : une phrase par option */if(/\bgars\b/i.test(s.titre+' '+s.texte))lint.push(k+' · vocabulaire : '+s.titre);
     [...s.texte.matchAll(/«\s*([^»]+?)\s*»/g)].forEach(m=>LABELS.push([k,m[1]]));if(/^[^\p{L}\d]/u.test(s.titre))LABELS.push([k,s.titre]);});
   if(new Set(L.map(s=>s.titre)).size!==L.length)lint.push(k+' : deux étapes ont le même titre');}
-['Le responsable et moi','Je suis seul','Continuer ›','7 · Offre','Tracé & chantiers','Facturation','Fiche'].forEach(l=>LABELS.push(['titres',l])); /* titres qui sont des libellés de l'écran */
+['Le responsable et moi','Je suis seul','Continuer ›','5 · Offre','3 · Quantités','4 · Tronçons','Tracé & chantiers','Facturation','Fiche'] /* 09/12 (lot D) : 5 · Offre, + 3 · Quantités, 4 · Tronçons */.forEach(l=>LABELS.push(['titres',l])); /* titres qui sont des libellés de l'écran */
 if(Object.keys(TUT).sort().join()!==KEYS.slice().sort().join())lint.push('clés en trop / en moins : '+Object.keys(TUT).join());
 if(Object.keys(NOMS).sort().join()!==KEYS.filter(k=>k.includes(':')).sort().join())lint.push('NOMS : '+Object.keys(NOMS).join());
 /* ── préparation (sans tutos automatiques : robot) : données fictives par l'interface ── */
@@ -119,7 +119,7 @@ const keyOk=(o,k)=>k.includes(':')?o.where===k&&o.best===k:(o.where===k||String(
 /* ── c2 : 390 px, chaque clé sur son écran ── */
 await S.commerce();R.commerce=await run('commerce',{shot:{step:2,name:'tuto_commerce_390.png'}});
 R.aff1=(await S['commerce:aff']())?await run('commerce:aff',{label:'commerce:aff (devis, depuis Aujourd\'hui, onglet 7 · Offre)'}):{key:'commerce:aff',started:false,steps:[]};
-await click('#homeBody [data-act="af"][data-v="tab|offre"]');await snap(); /* relit l'onglet 7 · Offre (libellés cités) */
+await click('#homeBody [data-act="af"][data-v="tab|offre"]');await snap(); /* relit l'onglet 5 · Offre (libellés cités) */
 await S['commerce:aff#2']();R.aff2=await run('commerce:aff',{label:'commerce:aff (affaire en cours, même sous-vue)',shot:{step:1,name:'tuto_commerce_aff_390.png'}});
 for(const t of ['quantites','chiffrage','memoire','dpgf','fact','debours','sites']){await click(`#homeBody [data-act="af"][data-v="tab|${t}"]`);await snap();} /* relit les onglets cités */
 await S.flotte();R.flotte=await run('flotte');

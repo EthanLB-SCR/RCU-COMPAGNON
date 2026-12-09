@@ -1,0 +1,70 @@
+// unit_troncons.mjs — 09/12/2026 (lot D) : quantités par tronçon (qtrace.traceQtyRanges), plages / lasso / jours de soudure / planning (trcalc.js), DXF (dxfexport.js).
+// Données 100 % FICTIVES. node test/unit_troncons.mjs → « TOUT VERT » ou la liste des écarts.
+import {traceQtyRanges,traceQtyOf} from '../src/qtrace.js';
+import {ivMerge,ivSub,ivSnap,trAssign,trRemove,trToBy,trFromBy,lassoLine,ivPath,posAt,trJours,demiJ,endAfter,workDays} from '../src/trcalc.js';
+import {dxfOf} from '../src/dxfexport.js';
+import {parseDXF} from '../src/dxfimport.js';
+const KO=[];const ok=(c,m)=>{if(!c)KO.push(m);};const near=(a,b,t)=>Math.abs(a-b)<=(t===undefined?0.051:t);
+// ── un tracé remis par le traceur (format brut) : une ligne de 37,3 m, SST au départ, kit au bout ; une antenne avec piquage
+const T=(kind,dn,len,x)=>Object.assign({kind,dn,len},x||{});
+const TL=(id,els,o,y)=>{let m=0;els.forEach(e=>{e.m0=m;m+=e.len;e.m1=m;e.axis=[[[e.m0,y],[e.m1,y]]];e.from=[e.m0,y];e.to=[e.m1,y];});
+  const welds=els.slice(0,-1).map((e,i)=>({idx:i,dn:e.dn,m:e.m1,weldId:id+'-'+i,sst:(i===0&&els[0].kind==='endpoint')||els[i+1].kind==='endcap'?true:undefined}));
+  return Object.assign({id,name:id,dn:els[0].dn||els[1].dn,bar:12,traceur:true,axis:[[0,y],[m,y]],e:0.35,cond:{A:{els,welds,length:m},R:{els:JSON.parse(JSON.stringify(els)),welds:JSON.parse(JSON.stringify(welds)),length:m}}},o||{});};
+const L1=TL('L1',[T('endpoint',150,0),T('pipe',150,12),T('pipe',150,12),T('bend',150,1,{angle:90}),T('pipe',150,12),T('endcap',150,0.3)],{ends:{start:{type:'sousstation',dn:150},end:{type:'kit',dn:150}},pens:[{id:'p1',m:5}]},0);
+const L2=TL('L2',[T('pipe',80,12),T('pipe',80,6),T('endcap',80,0.3)],{parent:'L1',parentM:12,ends:{start:null,end:{type:'sousstation',dn:80}}},20);
+const LINES=[L1,L2];
+const Q=(groups)=>traceQtyRanges({lines:LINES,sess:false,meta:LINES},groups);
+const sum=(q,k)=>q.rows.reduce((s,r)=>s+(r[k]||0),0);
+{ // tracé entier = la somme
+  const all=traceQtyOf({lines:LINES,sess:false,meta:LINES});
+  const R=Q([]);ok(R.groups.length===0&&R.hors,'r0 : sans tronçon, tout est hors tronçon');
+  ok(R.hors.tot.soud===all.tot.soud,'r0 soudures hors = total ('+R.hors.tot.soud+' / '+all.tot.soud+')');ok(near(R.hors.tot.mlTr,all.tot.mlTr),'r0 ml hors = total');
+  ok(all.tot.soud===8,'r0 : 8 soudures au total (3 × 2 sur L1, 1 × 2 sur L2 — la soudure du kit est un point de bout de ligne) — '+all.tot.soud);
+}
+{ // deux tronçons qui se touchent au milieu d'un tube
+  const R=Q([{id:'T1',tr:[{line:'L1',m0:0,m1:18}]},{id:'T2',tr:[{line:'L1',m0:18,m1:37.3}]}]);const [a,b]=R.groups;
+  ok(a.tot.soud===2,'r1 T1 : 1 soudure × 2 conduites ('+a.tot.soud+')');ok(near(a.tot.mlTr,18),'r1 T1 : 18 m ('+a.tot.mlTr+')');ok(a.reprise===0,'r1 T1 : pas de reprise');
+  ok(a.ext.sousstation&&a.ext.sousstation[150]===1,'r1 T1 : la SST du départ');ok(!a.ext.kit,'r1 T1 : pas le kit du bout');ok(a.pen===1,'r1 T1 : la pénétration au PK 5');
+  ok(b.tot.soud===6,'r1 T2 : 2 × 2 + 2 de reprise ('+b.tot.soud+')');ok(b.reprise===2,'r1 T2 : 2 reprises');ok(near(b.tot.mlTr,19.3),'r1 T2 : 19,3 m ('+b.tot.mlTr+')');
+  ok(b.ext.kit&&b.ext.kit[150]===1,'r1 T2 : le kit');ok(b.tot.coudes===2,'r1 T2 : le coude (× 2)');ok(b.pen===0,'r1 T2 : pas de pénétration');
+  ok(R.hors&&R.hors.lines.join()==='L2','r1 : hors tronçon = L2 seule ('+(R.hors&&R.hors.lines)+')');ok(R.hors.tot.piq===2,'r1 hors : le piquage de L2 (× 2)');
+  ok(R.hors.ext.sousstation&&R.hors.ext.sousstation[80]===1,'r1 hors : la SST de L2');
+}
+{ // antenne coupée, tronçon sur deux lignes
+  const R=Q([{id:'T3',tr:[{line:'L2',m0:0,m1:10},{line:'L1',m0:24,m1:37.3}]}]);const g=R.groups[0];
+  ok(g.tot.piq===2,'r2 : le piquage compte avec le départ de l\'antenne');ok(!g.ext.sousstation||!g.ext.sousstation[80],'r2 : pas la SST du bout de L2');
+  ok(near(g.len,23.3),'r2 : longueur 23,3 m ('+g.len+')');
+  const H=R.hors;ok(H.reprise===2,'r2 hors : la reprise au PK 10 de L2 ('+H.reprise+')');
+}
+// ── plages
+ok(JSON.stringify(ivMerge([[5,8],[0,2],[1.9,3],[8.02,9]]))==='[[0,3],[5,9]]','iv1 fusion '+JSON.stringify(ivMerge([[5,8],[0,2],[1.9,3],[8.02,9]])));
+ok(JSON.stringify(ivSub([[0,10]],[[2,3],[8,12]]))==='[[0,2],[3,8]]','iv2 soustraction '+JSON.stringify(ivSub([[0,10]],[[2,3],[8,12]])));
+ok(JSON.stringify(ivSnap([[0.8,11.2]],[12,24],37.3,1.5))==='[[0,12]]','iv3 calage '+JSON.stringify(ivSnap([[0.8,11.2]],[12,24],37.3,1.5)));
+{ const phs=[{id:'A',tr:[{line:'L1',m0:0,m1:20}]},{id:'B',tr:[{line:'L1',m0:20,m1:37.3}]},{id:'C',locked:true,tr:[{line:'L2',m0:0,m1:5}]}];
+  const r=trAssign(phs,'B',{L1:[[10,25]],L2:[[0,18.3]]},['L1','L2']);
+  ok(JSON.stringify(trToBy(phs[0].tr))==='{"L1":[[0,10]]}','iv4 A perd 10 → 20 '+JSON.stringify(phs[0].tr));ok(JSON.stringify(trToBy(phs[1].tr))==='{"L1":[[10,37.3]],"L2":[[5,18.3]]}','iv4 B gagne, sans prendre au figé '+JSON.stringify(phs[1].tr));
+  ok(near(r.kept,5),'iv4 : 5 m gardés par le tronçon figé ('+r.kept+')');ok(r.changed.sort().join()==='A,B','iv4 : A et B modifiés');
+  ok(trRemove(phs,'B',{L2:[[0,30]]})&&!trToBy(phs[1].tr).L2,'iv5 retrait');ok(!trRemove(phs,'C',{L2:[[0,30]]}),'iv5 : un figé ne bouge pas');
+  ok(trFromBy({L2:[[1,2]],L1:[[3,4]]},['L1','L2'])[0].line==='L1','iv6 ordre des lignes');}
+// ── lasso : un rectangle autour de x ∈ [5, 20] sur la ligne y = 0
+{ const els=L1.cond.A.els.map(e=>({m0:e.m0,m1:e.m1,axis:[e.axis[0].map(p=>({x:p[0],y:p[1]}))]}));
+  const I=lassoLine([[5,-3],[20,-3],[20,3],[5,3]],els);ok(I.length===1&&near(I[0][0],5)&&near(I[0][1],20),'la1 lasso '+JSON.stringify(I));
+  const P=ivPath(els,5,20);ok(P.length===1&&near(P[0][0].x,5)&&near(P[0][P[0].length-1].x,20),'la2 tracé de la plage');
+  const p=posAt(els,30);ok(p&&near(p.x,30),'la3 point au PK 30');}
+// ── jours de soudure
+{ const ref={v:1,H:10,dn:[{dn:80,s:[10,14,16]},{dn:150,s:[6,8,9]}],pan:{sst:{t:'SST',u:2,dn:{80:[8,4],150:[12,6]}},fonds:{t:'Fonds',u:2,dn:{150:[3,1]}}}};
+  const q={rows:[{dn:150,soud:16},{dn:80,soud:7}],ext:{sousstation:{150:1,80:2},kit:{150:1}}};
+  const J=trJours(q,ref,1);ok(J&&near(J.j1,16/8+7/14+1.2+1.6+0.3,0.001),'cj1 jours 1 équipe '+(J&&J.j1));const J2=trJours(q,ref,2);ok(near(J2.j,J.j1/2,0.001),'cj2 deux équipes');
+  ok(demiJ(5.6)===6&&demiJ(5.5)===5.5&&demiJ(5.01)===5.5,'cj3 demi-jours');ok(trJours(q,null,1)===null,'cj4 sans cadence : rien');}
+// ── planning (semaine de 4 jours, 11/11 férié)
+{ const H=new Set(['2026-11-11']);const isW=k=>{const d=new Date(k+'T00:00');const wd=(d.getDay()+6)%7;return wd<4&&!H.has(k);};
+  ok(endAfter('2026-11-09',3,isW)==='2026-11-12','pl1 3 jours ouvrés depuis le lundi 09/11 (11/11 férié) → jeudi 12 ('+endAfter('2026-11-09',3,isW)+')');ok(workDays('2026-11-09','2026-11-20',isW)===7,'pl2 7 jours ouvrés ('+workDays('2026-11-09','2026-11-20',isW)+')');}
+// ── DXF : nos calques, coordonnées d'origine
+{ const sl=LINES.map(L=>({id:L.id,name:L.name,dn:L.dn,cond:{A:{els:L.cond.A.els.map(e=>Object.assign({},e,{axis:[e.axis[0].map(p=>({x:p[0],y:p[1]+0.175}))]})),joints:L.cond.A.welds.map(w=>({idx:w.idx,weldId:w.weldId,sst:w.sst}))},R:{els:L.cond.R.els.map(e=>Object.assign({},e,{axis:[e.axis[0].map(p=>({x:p[0],y:p[1]-0.175}))]})),joints:L.cond.R.welds.map(w=>({idx:w.idx,weldId:w.weldId+'r',sst:w.sst}))}},pts:L.axis.map(p=>({x:p[0],y:p[1]}))}));
+  const txt=dxfOf({lines:sl,name:'Essai été',origin:{x0:1350000,y1:7200000},troncons:[{id:'T1',name:'Tronçon 1',color:'#2a78d6',tr:[{line:'L1',m0:0,m1:18}]}],opts:{soudures:true,textes:true,troncons:true}});
+  ok(/AC1009/.test(txt)&&/\nEOF\s*$/.test(txt),'dx1 DXF R12 complet');const D=parseDXF(txt);const lay=new Set(D.ents.map(e=>e.layer));
+  ['SCR_ALLER','SCR_RETOUR','SCR_SOUDURES','SCR_TEXTES','SCR_TRONCONS'].forEach(k=>ok(lay.has(k),'dx2 calque '+k+' ('+[...lay].join(',')+')'));
+  const pl=D.ents.find(e=>e.layer==='SCR_ALLER'&&e.pts&&e.pts.length);ok(pl&&near(pl.pts[0][0],1350000,0.01)&&near(pl.pts[0][1],7200000-0.175,0.01),'dx3 coordonnées d\'origine (x0 + x, y1 − y) '+JSON.stringify(pl&&pl.pts[0]));
+  ok(D.ents.some(e=>e.type==='TEXT'&&/L1-1/.test(e.text||'')),'dx4 n° de soudure');ok(D.ents.some(e=>e.type==='TEXT'&&/Tron\\U\+00E7on 1|Tronçon 1/.test(e.text||'')),'dx5 nom du tronçon (accent échappé) '+(D.ents.filter(e=>e.type==='TEXT').map(e=>e.text).slice(-3).join(' | ')));
+  const mm=dxfOf({lines:sl,origin:{x0:10,y1:20},opts:{mm:true}});const D2=parseDXF(mm);const p2=D2.ents.find(e=>e.layer==='SCR_ALLER'&&e.pts&&e.pts.length);ok(p2&&near(p2.pts[0][0],10000,0.5),'dx6 en millimètres');}
+console.log(KO.length?'ÉCARTS ('+KO.length+') :\n - '+KO.join('\n - '):'TOUT VERT');process.exit(KO.length?1:0);

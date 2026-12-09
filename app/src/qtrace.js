@@ -89,3 +89,51 @@ export function splitLR(total,weights){const W=(weights||[]).map(w=>Math.max(0,n
   for(let k=ord.length-1;rest<0&&k>=0;k--,rest++)fl[ord[k].i]--;return fl;}
 /* en dixièmes (ml) */
 export const splitLR1=(total,weights)=>splitLR(Math.round(num(total)*10),weights).map(x=>x/10);
+/* ═════════ 09/12/2026 (lot D) — QUANTITÉS PAR TRONÇON ═════════
+   Ethan : « entourer une partie du plan ou sélectionner comme pour poser un objectif, et que ça sorte le linéaire par DN, le nombre de soudures, vidanges, purges, SST,
+   raccordements… les pièces pré-isolées ; plusieurs tronçons pour découper tout le chantier ». Un tronçon = des plages de PK par ligne [{line, m0, m1}] (les phases
+   d'exécution du Phasage ont déjà cette forme). Même calcul que le tracé entier (qtyLines), restreint à la plage :
+   · un élément compte si son MILIEU est dans la plage ; un TUBE compte pour sa longueur DANS la plage (coupé au besoin) ;
+   · une soudure si son PK (fin de l'élément qui la précède, comme le Phasage) est dans [m0, m1[ — bout de ligne compris ;
+   · une extrémité (SST, raccordement, fin de ligne) si la plage touche ce bout ; un piquage avec le départ de l'antenne ; une pénétration à son PK ;
+   · + SOUDURES DE REPRISE : une plage qui commence au milieu d'un tube = 1 soudure par conduite (la jonction avec le tronçon d'à côté, comptée une seule fois).
+   traceQtyRanges(o, groups) — o comme traceQtyOf, groups = [{id, tr:[{line, m0, m1}]}] → {groups:[{id, rows, tot, ext, pcs, pen, len, reprise, lines}], hors:{…}|null}
+   (hors = ce qui n'est dans AUCUN tronçon, mêmes champs ; null s'il ne reste rien). */
+function pkOf(els){const m0=[],m1=[];const ok=els.length>0&&els.every(e=>e&&isFinite(+e.m0)&&isFinite(+e.m1)&&e.m0!==null&&e.m1!==null);let acc=0;
+  els.forEach((e,i)=>{if(ok){m0[i]=+e.m0;m1[i]=+e.m1;}else{const l=num(e&&e.len);m0[i]=acc;acc+=l;m1[i]=acc;}});return {m0,m1,L:els.length?Math.max(...m1):0};}
+/* plages d'un tronçon par ligne, fusionnées et triées : {lineId:[[a,b],…]} */
+export function trByLine(tr){const by={};(tr||[]).forEach(t=>{if(!t||t.line===undefined||t.line===null)return;const a=Math.min(num(t.m0),num(t.m1)),b=Math.max(num(t.m0),num(t.m1));if(!(b-a>0.02))return;(by[String(t.line)]=by[String(t.line)]||[]).push([a,b]);});
+  Object.keys(by).forEach(k=>{by[k]=ivMergeQ(by[k]);});return by;}
+function ivMergeQ(I){const s=(I||[]).filter(x=>x&&x[1]-x[0]>0.02).map(x=>[x[0],x[1]]).sort((x,y)=>x[0]-y[0]);const out=[];s.forEach(iv=>{const L=out[out.length-1];if(L&&iv[0]<=L[1]+0.05)L[1]=Math.max(L[1],iv[1]);else out.push(iv);});return out;}
+/* une ligne remise à plat (norm) restreinte à des plages de PK → ligne « coupée » pour qtyLines, + les soudures de reprise */
+function cutLine(x,I0){const els=x.els||[];const P=pkOf(els);const LL=P.L||num(x.l&&x.l.length);if(!(LL>0.02))return null;
+  const I=ivMergeQ((I0||[]).map(([a,b])=>[Math.max(0,a),Math.min(LL,b)]));if(!I.length)return null;
+  const inIv=m=>I.some(([a,b])=>(m>=a-0.01&&m<b-0.01)||(b>=LL-0.01&&m>=a-0.01&&m<=LL+0.01));
+  const startIn=I.some(([a])=>a<=0.05),endIn=I.some(([,b])=>b>=LL-0.05);
+  const E=[];els.forEach((e,i)=>{if(!e)return;const a0=P.m0[i],b0=P.m1[i];
+    if(e.kind==='pipe'&&b0-a0>0.01){let ov=0;I.forEach(([a,b])=>{ov+=Math.max(0,Math.min(b,b0)-Math.max(a,a0));});if(ov>=(b0-a0)-0.01)E.push(e);else if(ov>0.01)E.push(Object.assign({},e,{len:num(e.len)*ov/(b0-a0)}));}
+    else if(inIv((a0+b0)/2))E.push(e);});
+  let cond=null;
+  if(x.jc&&x.cond){cond={};['A','R'].forEach(c=>{const C=x.cond[c];if(!C)return;const CE=Array.isArray(C.els)?C.els:[];const PC=pkOf(CE);cond[c]={els:CE,joints:(C.joints||[]).filter(j=>{const k=+j.idx;const m=PC.m1[k];return m!==undefined&&inIv(m);})};});}
+  else if(Array.isArray(x.l&&x.l.joints)){const J=x.l.joints.filter(j=>{const m=P.m1[+j.idx||0];return m!==undefined&&inIv(m);}).map(j=>({idx:+j.idx||0}));cond={A:{els,joints:J}};if(x.nC>1)cond.R={els,joints:J};}
+  /* reprises : une plage qui démarre au milieu d'un tube (hors soudure ± 5 cm) — 1 par conduite, au DN du tube */
+  let rep=0;const repDn={};I.forEach(([a])=>{if(a<=0.05||a>=LL-0.05)return;if(P.m1.some(m=>Math.abs(m-a)<0.05))return;const i=els.findIndex((e,k)=>e&&a>P.m0[k]+0.02&&a<P.m1[k]-0.02);const e=els[i];if(!e||e.kind!=='pipe')return;
+    let dn=num(e.dn);for(let k=1;!dn&&k<els.length;k++){const p=els[i-k],q=els[i+k];dn=num(p&&p.dn)||num(q&&q.dn);}dn=dn||num(x.l&&x.l.dn);if(!dn)return;rep+=x.nC;repDn[dn]=(repDn[dn]||0)+x.nC;});
+  const m=x.meta||{};const meta=Object.assign({},m);
+  if(m.ends&&typeof m.ends==='object')meta.ends={start:startIn?m.ends.start:null,end:endIn?m.ends.end:null};else{if(!startIn)delete meta.startType;if(!endIn)delete meta.endType;}
+  if(Array.isArray(m.pens))meta.pens=m.pens.filter(p=>p&&isFinite(+p.m)&&inIv(+p.m));
+  const l2=Object.assign({},x.l,{parent:startIn?(x.l&&x.l.parent):null,joints:undefined});if(!els.length)l2.length=I.reduce((s,[a,b])=>s+Math.max(0,b-a),0);
+  return {x:{id:x.id,l:l2,els:E,cond,jc:!!cond,nC:x.nC,meta,tr:x.tr},rep,repDn,len:I.reduce((s,[a,b])=>s+(b-a),0)};}
+export function traceQtyRanges(o,groups){o=o||{};const src=o.lines||[];const M={};(o.meta||[]).forEach(m=>{if(m&&m.id!==undefined&&!M[m.id])M[m.id]=m;});
+  const L=src.filter(l=>l&&!l.ghost).map(l=>norm(l,!!o.sess,M[l.id]));const ids=new Set(L.map(x=>x.id));
+  const lenOf=x=>pkOf(x.els||[]).L||num(x.l&&x.l.length);
+  const one=byLine=>{const cuts=[];let rep=0;const repDn={};let len=0;const lines=[];
+    L.forEach(x=>{const I=byLine[String(x.id)];if(!I||!I.length)return;const c=cutLine(x,I);if(!c)return;cuts.push(c.x);rep+=c.rep;len+=c.len;lines.push(String(x.id));Object.keys(c.repDn).forEach(dn=>{repDn[dn]=(repDn[dn]||0)+c.repDn[dn];});});
+    const q=qtyLines(cuts,ids);const rows=q.rows.map(r=>Object.assign({},r));
+    Object.keys(repDn).forEach(dn=>{const d=+dn;let r=rows.find(x=>x.dn===d);if(!r){r={dn:d,barres:0,mlTube:0,mlTr:0,soud:0,coudes:0,tes:0,piq:0,red:0,vannes:0,kits:0,purges:0,vidanges:0};rows.push(r);rows.sort((a,b)=>b.dn-a.dn);}r.soud+=repDn[dn];r.reprise=(r.reprise||0)+repDn[dn];});
+    const tot=Object.assign({},q.tot,{soud:q.tot.soud+rep});return {rows,tot,ext:q.ext,pcs:q.pcs,pen:q.pen,len:r1(len),reprise:rep,lines};};
+  const G=(groups||[]).map(g=>Object.assign({id:g&&g.id},one(trByLine(g&&g.tr))));
+  /* hors tronçon : le complément de TOUS les tronçons, ligne par ligne */
+  const U={};(groups||[]).forEach(g=>{const b=trByLine(g&&g.tr);Object.keys(b).forEach(k=>{(U[k]=U[k]||[]).push(...b[k]);});});
+  const H={};let hl=0;L.forEach(x=>{const LL=lenOf(x);if(!(LL>0.05))return;const I=ivMergeQ(U[String(x.id)]||[]);let cur=0;const gaps=[];I.forEach(([a,b])=>{if(a-cur>0.05)gaps.push([cur,a]);cur=Math.max(cur,b);});if(LL-cur>0.05)gaps.push([cur,LL]);if(gaps.length){H[String(x.id)]=gaps;hl+=gaps.reduce((s,[a,b])=>s+(b-a),0);}});
+  return {groups:G,hors:hl>0.05?Object.assign({id:'_hors'},one(H)):null};}

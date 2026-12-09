@@ -25,7 +25,7 @@ const BASE=process.env.BASE||'http://localhost:8765';const SHOTS=process.env.SHO
 const here=path.dirname(fileURLToPath(import.meta.url));
 const TU=await import('data:text/javascript;base64,'+Buffer.from(fs.readFileSync(path.join(here,'..','src','tutos_technique.js'),'utf8')).toString('base64'));
 const DEF=TU.default,NOMS=TU.NOMS;
-const TABS=['bouclage','hydro','stock','fourniture','phasage','ts','points','catalogue'];
+const TABS=['bouclage','hydro','stock','fourniture','troncons','phasage','ts','points','catalogue']; /* 09/12 (lot D) : + Tronçons */
 const LEGIT_ABSENT={'chantier:points':['Mode opératoire hydraulique'],concepteur:['🕑 Versions']};
 const EMPTY_ABSENT={'chantier:stock':['📦 Le camion est arrivé','Une carte par zone','Besoin / livré / reste à poser'],'chantier:ts':['Les modifs déclarées']};
 const C={};const logs=[];const J=x=>JSON.stringify(x);
@@ -45,7 +45,7 @@ for(const [k,st] of Object.entries(DEF)){const opt=k.startsWith('chantier:');if(
     if(s.sel&&/:nth-|:contains|:first-child|:last-child/.test(s.sel))o.bad.push(w+' sélecteur fragile');if(REAL.test(s.titre+' '+s.texte))o.bad.push(w+' donnée réelle');if(/les gars/i.test(s.texte))o.bad.push(w+' « les gars »');
     if(s.si&&typeof s.si!=='function')o.bad.push(w+' si');});}
 console.log('t0) fichier :',J(o));
-C.t0=o.keys.join()==='chantier:bouclage,chantier:hydro,chantier:stock,chantier:fourniture,chantier:phasage,chantier:ts,chantier:points,chantier:catalogue,chantier:fzcheck,concepteur' /* 24/11 nuit : + Ai-je la fourniture ? (déroulé par e2e_tuto_nv_2411) */&&TABS.every(t=>NOMS['chantier:'+t])&&!o.bad.length;
+C.t0=o.keys.join()==='chantier:bouclage,chantier:hydro,chantier:stock,chantier:fourniture,chantier:troncons,chantier:phasage,chantier:ts,chantier:points,chantier:catalogue,chantier:fzcheck,concepteur' /* 24/11 nuit : + Ai-je la fourniture ? (déroulé par e2e_tuto_nv_2411) */&&TABS.every(t=>NOMS['chantier:'+t])&&!o.bad.length;
 /* ── outils ── */
 const fresh=async()=>{await page.goto(BASE+'/index.html');await wait(400);await page.evaluate(()=>localStorage.clear());await page.evaluate(()=>new Promise(r=>{try{const q=indexedDB.deleteDatabase('trace-kv');q.onsuccess=q.onerror=q.onblocked=()=>r();}catch(e){r();}}));
   await page.reload();await wait(1500);const sk=await page.$('#loginSkip');if(sk&&await sk.isVisible())await sk.click();await wait(700);};

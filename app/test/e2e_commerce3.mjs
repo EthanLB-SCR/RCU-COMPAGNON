@@ -29,7 +29,7 @@ out.after=await page.evaluate(()=>{const b=document.querySelector('#eq-app .cm-n
 await page.evaluate(()=>{const c=[...document.querySelectorAll('.cm-ndrawer input[type=checkbox]')].find(x=>!x.checked);if(c)c.click();});await wait(400);out.done=await page.evaluate(()=>{const b=document.querySelector('#eq-app .cm-nbub');return b?b.className:'';});
 await click('notesdrawer|');out.closed=await page.evaluate(()=>!document.querySelector('.cm-ndrawer'));
 console.log('1-2) bulle des notes, onglets :',JSON.stringify(out));
-C.c12=out.tabs.join('|').includes('1 · Dossier|2 · Lecture|3 · Quantités|4 · Chiffrage|5 · Mémoire|6 · DPGF|7 · Offre')&&!out.tabs.some(t=>/Points/.test(t))&&/Notes du DCE 2/.test(out.bub)&&out.longList===0&&out.drawer&&out.drawer.n===2&&/Notes du DCE 1/.test(out.after)&&/\bok\b/.test(out.done)&&out.closed;
+C.c12=out.tabs.join('|').includes('1 · Dossier|2 · Lecture|3 · Quantités|4 · Tronçons|5 · Offre') /* 09/12 (lot D) */&&!out.tabs.some(t=>/Points/.test(t))&&/Notes du DCE 2/.test(out.bub)&&out.longList===0&&out.drawer&&out.drawer.n===2&&/Notes du DCE 1/.test(out.after)&&/\bok\b/.test(out.done)&&out.closed;
 // ── 3) Quantités : le tracé (chantier de démo lié)
 await page.evaluate(n=>{window.TRACE.affaires.set(n,{sites:['bain']});},NUM);await click('tab|quantites');
 out={chips:await page.evaluate(()=>[...document.querySelectorAll('#eq-app .cm-qschips .chip')].map(c=>c.textContent.replace(/\s+/g,' ').trim())),

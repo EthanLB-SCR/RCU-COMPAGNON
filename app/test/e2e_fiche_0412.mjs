@@ -8,7 +8,7 @@
 import { chromium, devices } from 'playwright';
 const BASE = process.env.BASE || 'http://localhost:8765'; const J = x => JSON.stringify(x); const C = {};
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined });
-const ctx = await browser.newContext({ ...devices['iPhone 13'] }); const page = await ctx.newPage();
+const ctx = await browser.newContext({ ...devices['iPhone 13'] }); await ctx.addInitScript(() => { try { localStorage.setItem('trace:saisie', 'complete'); } catch (e) { } }); /* 09/12 (lot D) : ce test vise la fiche COMPLÈTE (le téléphone a maintenant la saisie terrain par défaut) */ const page = await ctx.newPage();
 const logs = []; page.on('pageerror', e => logs.push('PAGEERROR ' + e.message.slice(0, 200))); page.on('console', m => { if (m.type() === 'error' && !/supabase|Failed to fetch|net::ERR|404|geopf|open-meteo|geo\.api/i.test(m.text())) logs.push(m.text().slice(0, 200)); });
 await page.route(/supabase\.co|geopf|open-meteo|geo\.api/, r => r.abort());
 await page.goto(BASE + '/traceur.html'); await page.waitForTimeout(600);

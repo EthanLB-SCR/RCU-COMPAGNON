@@ -43,9 +43,10 @@ export default {
   {sel:'#homeBody .af-head',titre:'L\'affaire en un coup d\'œil',texte:'Numéro, état en couleur, client ; montant du devis, facturé et restant à facturer. Dessous, les onglets suivent le dossier : au téléphone, fais-les glisser.'},
   {sel:'#homeBody [data-afin="etat"], '+af('tab|fiche'),titre:'Fiche : l\'état de l\'affaire',texte:'Préconsultation → devis → à débuter → en cours → terminé, ou perdu. Chaque champ s\'enregistre quand tu le quittes, même hors connexion (envoyé ensuite).'},
   {sel:af('tab|dossier')+', '+ONGLETS,titre:'1 · Dossier et 2 · Lecture',texte:'Dossier : dates de la consultation, tâches, pièces du DCE. Lecture : surligne un passage, il devient une note pour le chiffrage, le mémoire ou une question.'},
-  {sel:ONGLETS,titre:'3 · Quantités et 4 · Chiffrage',texte:'Le tracé ou une étude fournisseur, puis « → Préremplir le chiffrage ». « ＋ Nouvelle version » fige la précédente, consultable en lecture seule.'},
-  {sel:ONGLETS,titre:'5 · Mémoire et 6 · DPGF',texte:'Mémoire : « Créer le plan type SCR », puis les blocs SCR déjà validés. DPGF : importe celle du maître d\'œuvre et traduis-y ton chiffrage, ligne à ligne.'},
-  {sel:ONGLETS,titre:'7 · Offre',texte:'Coche les pièces à remettre, « 📦 Dossier de remise (.zip) », puis « 📤 Marquer l\'offre remise ». Aujourd\'hui te rappelle la remise à J-3, J-1 et le jour J.'},
+  {sel:ONGLETS,titre:'3 · Quantités',texte:'Le quantitatif du tracé lié (linéaire par DN, soudures, SST, pièces) ou une étude fournisseur, comparés, avec leur export Excel.'},
+  {sel:ONGLETS,titre:'4 · Tronçons',texte:'Découpe le tracé en tronçons sur le plan : métré, pièces et jours de soudure de chacun, avec ses dates. Ils suivent le chantier quand l\'affaire est gagnée.'}, /* 09/12 (lot D) */
+  {sel:ONGLETS,titre:'Chiffrage, mémoire, DPGF masqués',texte:'Masqués pour l\'instant, rien n\'est perdu : « ⋯ » au bout des onglets les ré-affiche.'},
+  {sel:ONGLETS,titre:'5 · Offre',texte:'Coche les pièces à remettre, « 📦 Dossier de remise (.zip) », puis « 📤 Marquer l\'offre remise ». Aujourd\'hui te rappelle la remise à J-3, J-1 et le jour J.'},
   {sel:ONGLETS,titre:'Facturation et 💶 Débours',texte:'Ils apparaissent quand l\'affaire est gagnée : « ➕ Situation / facture » mois par mois, puis heures, achats et frais. Facturé − débours = marge.'},
   {sel:ONGLETS,titre:'Tracé & chantiers',texte:'« ✎ Dessiner le projet (traceur) », puis « Lier » l\'affaire à ses chantiers : leurs heures et leurs achats remontent dans les débours.'}
  ],
