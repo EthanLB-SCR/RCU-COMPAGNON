@@ -17,7 +17,7 @@
 //  c8  01/11 soir : planning UNIQUE — plus de « Plus d'options » ; l'ancienne adresse du détaillé (orga) ouvre le même planning ; le hub n'a plus que « Planning de la semaine »
 //  c9  production par équipe (PC) : chantiers comptés dits (Tilleuls ✓, Moulin ✗), semaine : équipe A 8 soudures · 96 ml · objectif « x / 6 soudures » + barre,
 //      équipe B 4 manchons ; jour (vendredi) ; impression A4 (fenêtre, charte)
-//  c10 bureau (RH, PC) : Production par équipe et Pointages à valider (2e niveau, rien en attente)
+//  c10 bureau (RH, PC) : Production par équipe et Pointages à valider (2e niveau ; 08/12 : avec ou sans le visa du chef → le lundi de Hugo)
 //  c11 téléphone 390 ET 360 : aucun débordement (validation, Moi, planning, production) ; boutons de terrain ≥ 44 px
 //  c12 paliers ALLUMÉS (personne en Socle, options nouvelles en Labo) : le planning unique (01/11 soir : plus d'écran d'avant), pas de tableau, pas de « Demain »
 //  c13 console propre (aucune erreur), aucune écriture refusée par le serveur simulé
@@ -162,7 +162,7 @@ console.log('c3) cheffe :',J({form:o.form,sform:o.sform,theo:{ev:rT.events.map(e
 C.c3=/fin ajoutée après coup par Marc/.test(o.t0)&&o.form.h0==='07:30'&&o.form.h1==='16:30'&&o.form.p0==='12:00'&&o.form.pd==='60'&&o.form.m==='Pause non pointée'&&o.form.ecart.join('|')==='pointé 07:30|pointé 16:30|rien de pointé|pas de pause pointée|pointé sur Chantier fictif des Tilleuls|rien de déclaré · payé à part' /* 10/11 : pré-rempli avec le pointé, pause de 1 h proposée · 19/11 : + chantier et trajet inter-chantier */
   &&rT.events.map(e=>e.t+'@'+e.at.slice(11)).join()==='start@07:30,pause@12:00,resume@13:00,end@16:30'&&rT.status==='corrige'&&rT.corr.by===CHEF.email&&rT.corr.t==='jour'&&rT.corr.chg.join()==='pause 12:00 → 13:00 (non pointée)'&&rT.corr.apres.pd===60&&rT.val.map(v=>v.by).join()===CHEF.email
   &&rH.val.map(v=>v.by).join()===CHEF.email&&rM.val.map(v=>v.by).join()===CHEF.email&&o.sform.h0==='07:30'&&o.sform.h1==='16:30'&&!!rL&&rL.status==='corrige'&&rL.corr.t==='saisie'&&rL.corr.by===CHEF.email&&rL.events.map(e=>e.t).join()==='start,pause,resume,end'&&rL.val.map(v=>v.by).join()===CHEF.email
-  &&/Pointages de l'équipe · 0 à valider/.test(o.after)&&!o.notifs.length;
+  &&/Pointages de l'équipe · 0 à (valider|viser)/.test(o.after)&&!o.notifs.length; /* 08/12 (lot C) : le chef « vise » */
 await P.ctx.close();
 
 // ── c4 : le conducteur (PC 1366, affichage large) valide après la cheffe
@@ -177,7 +177,7 @@ await tap(P.page,'#eq-app [data-act=toutvalider]',900);await tapAct(P.page,'vali
 await tapAct(P.page,'valjour',JE,500);o.thu=await P.page.evaluate(()=>(document.querySelector('#eq-app [data-act=toutvalider]')||{}).textContent||'');await tap(P.page,'#eq-app [data-act=toutvalider]',900);await W(P.page,1500);
 o.after=(await txt(P.page)).match(/Pointages de l'équipe · \d+ à valider/)?.[0];
 console.log('c4) conducteur :',J({notifs:o.notifs,head:o.v.head,chips:o.v.chips,all:o.v.all,route:o.route,all2:o.all2,thu:o.thu,after:o.after,trace:/✅ chef : Chloé TESTCHEF/.test(o.v.t),vals:[SOUD,TUY,MAN,NEUF].map(u=>PTS[K(u,F)].val.map(v=>v.by.split('.')[0]).join('>')),thuV:[SOUD,TUY,MAN].map(u=>PTS[K(u,JE)].val.length)}));
-C.c4=o.notifs.some(t=>/^✓8 pointages à valider · 2 jours/.test(t))&&/8 à valider · après le chef de chantier/.test(o.v.head)&&o.v.chips.some(c=>/^jeu\. 05\/11 4$/.test(c))&&o.v.chips.some(c=>/^ven\. 06\/11 4$/.test(c))&&/Tout valider \(2\)/.test(o.v.all)&&o.route&&/Tout valider \(3\)/.test(o.all2) /* 10/11 nuit : Lucas « trajet à vérifier » d'abord */&&/✅ chef : Chloé TESTCHEF/.test(o.v.t)&&/✏️ corrigé : pause 12:00 → 13:00 \(non pointée\) — Pause non pointée · par Chloé TESTCHEF/ /* 10/11 : trace du formulaire unique */.test(o.v.t)
+C.c4=o.notifs.some(t=>/^✓8 pointages à valider · 2 jours/.test(t))&&/8 à valider · avec ou sans le visa du chef/.test(o.v.head) /* 08/12 (lot C) : le conducteur valide avec ou sans le visa */&&o.v.chips.some(c=>/^jeu\. 05\/11 4$/.test(c))&&o.v.chips.some(c=>/^ven\. 06\/11 4$/.test(c))&&/Tout valider \(2\)/.test(o.v.all)&&o.route&&/Tout valider \(3\)/.test(o.all2) /* 10/11 nuit : Lucas « trajet à vérifier » d'abord */&&/✅ (visa du )?chef : Chloé TESTCHEF/.test(o.v.t)&&/✏️ corrigé : pause 12:00 → 13:00 \(non pointée\) — Pause non pointée · par Chloé TESTCHEF/ /* 10/11 : trace du formulaire unique */.test(o.v.t)
   &&/Tout valider \(4\)/.test(o.thu)&&/· 0 à valider/.test(o.after||'')&&PTS[K(NEUF,JE)].val.map(v=>v.by).join()===COND.email /* chantier sans chef : validé directement par le conducteur */&&[SOUD,TUY,MAN,NEUF].every(u=>PTS[K(u,F)].val.map(v=>v.by).join()===CHEF.email+','+COND.email)&&[SOUD,TUY,MAN].every(u=>PTS[K(u,JE)].val.length===2);
 // ── c6 : planning simplifié (même conducteur, PC)
 await hubRow(P.page,/Planning de la semaine/);
@@ -266,7 +266,7 @@ o={rows:await P.page.evaluate(()=>[...document.querySelectorAll('#eq-app .ac-row
 await hubRow(P.page,/Production par équipe/);o.prod=await P.page.evaluate(()=>({tab:!!document.querySelector('#eq-app .pi-prod'),scope:((document.querySelector('#eq-app .pi-scope')||{}).textContent||'')}));
 await hubRow(P.page,/Pointages à valider/);o.val=((await txt(P.page)).match(/Pointages de l'équipe · \d+ à valider[^P]*/)||[''])[0].slice(0,80);
 console.log('c10) bureau :',J(o));
-C.c10=o.rows.includes('Production par équipe')&&o.rows.includes('Pointages à valider')&&o.prod.tab&&/✗ Chantier fictif des Tilleuls \(pas chargé\)/.test(o.prod.scope)&&/✗ Chantier fictif du Moulin \(pas chargé\)/.test(o.prod.scope)&&/· 0 à valider/.test(o.val);
+C.c10=o.rows.includes('Production par équipe')&&o.rows.includes('Pointages à valider')&&o.prod.tab&&/✗ Chantier fictif des Tilleuls \(pas chargé\)/.test(o.prod.scope)&&/✗ Chantier fictif du Moulin \(pas chargé\)/.test(o.prod.scope)&&/· 1 à valider · avec ou sans le visa du chef/.test(o.val); /* 08/12 (lot C, Ethan L18) : le 2e niveau valide avec ou sans le visa du chef → il voit aussi le lundi de Hugo (pas encore visé) */
 await P.ctx.close();
 
 // ── c12 : paliers ALLUMÉS — une personne Socle ne voit pas les nouveautés (Labo) : l'écran d'avant

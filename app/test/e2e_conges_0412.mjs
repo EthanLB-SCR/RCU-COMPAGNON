@@ -48,7 +48,7 @@ console.log('c3) RH → Absences → Mes congés :', J(c3));
 C.c3 = !c3.demnew && c3.lien && /Mes congés/.test(c3.apres.h2) && c3.apres.btn && (c3.apres.cur === 'conges' || c3.apres.cur === '');
 // ── c4 : Ethan (administrateur) — qui accorde
 await as('ethan'); await tab('htRh'); await page.evaluate(() => { const b = document.querySelector('#eq-app [data-v="rh|tab|abs"]'); if (b) b.click(); }); await page.waitForTimeout(700);
-const t4 = await txt(); const c4 = { carte: /Qui accorde les congés/.test(t4), regles: ['Chantier', 'Commerce', 'Bureau', 'Responsables et direction'].every(x => t4.includes(x)), absBtn: !!(await page.$('#eq-app [data-v="rh|new|rhabs"]')) };
+const t4 = await txt(); const c4 = { carte: /Qui accorde les congés/.test(t4), regles: ['Chantier', 'Commerce', 'Bureau', 'Responsables d\'exploitation', 'Autres responsables et direction'].every(x => t4.includes(x)) /* 08/12 (lot C) : les responsables d'exploitation → le responsable de secteur */, absBtn: !!(await page.$('#eq-app [data-v="rh|new|rhabs"]')) };
 console.log('c4) Ethan — qui accorde :', J(c4)); C.c4 = c4.carte && c4.regles && c4.absBtn;
 console.log('c5) console :', J(logs)); C.c5 = !logs.length;
 const ko = Object.entries(C).filter(([k, v]) => !v).map(([k]) => k);

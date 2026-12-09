@@ -26,7 +26,7 @@ import {daysSince,lacheRec,prisRec,prisOnly,pendingExits,contestOpen,contestsOpe
 if(typeof window!=='undefined')window.addEventListener('online',()=>{try{regFlush().catch(()=>{});}catch(e){}}); /* hors connexion : la remise attend sur l'appareil ; au retour du réseau elle part sans attendre le contrôle périodique */
 /* ── état des écrans de ce fichier (pas dans le brouillon de l'assistant) ── */
 const S2={view:null,label:'',sw:null,pad:null,refus:false,q:'',arb:null};
-const RESP_POSTES=['gerant','dir_adjointe','dir_technique','resp_exploitation','resp_operations','conducteur','chef','resp_flotte'];
+const RESP_POSTES=['gerant','dir_adjointe','dir_technique','resp_secteur','resp_exploitation','resp_operations','conducteur','chef','resp_flotte']; /* 07/12 nuit : + responsable de secteur */
 const isResp=p=>!!p&&(p.admin||RESP_POSTES.includes(p.poste));
 const mgrOf=(me,ctx)=>!!(me&&me.admin)||!!(ctx&&ctx.can&&ctx.can('flotte.manage'));
 const srvMgr=(me,ctx)=>mgrOf(me,ctx)||isResp(me); /* ≈ rôle serveur chef / bureau (registre_set) : peut écrire la clé « switch » et les décisions */

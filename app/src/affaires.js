@@ -54,8 +54,8 @@ export function calcZone(z,base){const P=v1Params();base=Object.assign({},v1Base
   out.radioVacs=out.radios?Math.ceil(out.radios/base.radioVac):0;out.radioEur+=out.radioVacs*base.radioForfait;out.achat=out.soud+out.manch+out.auto+out.radioEur;return out;}
 /* 12/10 (Ethan) : le chargé d'affaires se choisit dans une liste — chargés d'affaires, responsable commercial, directeur technique, responsable d'exploitation, gérant,
    responsable des opérations, conducteurs ; le conducteur parmi l'encadrement travaux. La valeur reste un nom (compatible avec les initiales importées du reporting). */
-export const CHARGE_POSTES=['charge_affaires','resp_commercial','dir_technique','resp_exploitation','gerant','resp_operations','conducteur'];
-export const CDTX_POSTES=['conducteur','resp_exploitation','resp_operations','chef'];
+export const CHARGE_POSTES=['charge_affaires','resp_commercial','dir_technique','resp_secteur','resp_exploitation','gerant','resp_operations','conducteur']; /* 07/12 nuit : + responsable de secteur */
+export const CDTX_POSTES=['conducteur','resp_exploitation','resp_secteur','resp_operations','chef'];
 function peopleOpts(ctx,postes,cur){const P=((ctx&&ctx.people)||[]).filter(p=>p&&postes.includes(p.poste)).map(p=>p.name||((p.prenom||'')+' '+(p.nom||'')).trim()).filter(Boolean);if(!P.length)return null; /* personne de ces postes (démo, hors connexion) : saisie libre */const L=[...new Set(P)].sort((a,b)=>a.localeCompare(b,'fr'));if(cur&&!L.includes(cur))L.unshift(cur);
   return `<option value="">—</option>${L.map(n=>`<option value="${esc(n)}"${n===cur?' selected':''}>${esc(n)}</option>`).join('')}`;}
 export function calcAffaire(a){const ch=a.chiffrage||{};const b2=prixBase();if(b2&&Array.isArray(ch.etudes)&&ch.etudes.length)return calcAffaireV2(a,b2); /* 13/10 : moteur v2 (zones, paniers, base de prix) dès qu'une zone existe et que la base est importée ; sinon l'ancien tableau V2B */

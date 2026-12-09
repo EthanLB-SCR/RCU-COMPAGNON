@@ -2,8 +2,8 @@
 // des congés etc. »). Démo hors connexion, personnes fictives.
 //  m1  circuit : un N+1 réglé passe avant la règle du poste (soudeur → responsable commercial réglé) ; N+1 réglé sans le droit « Absences » → la RH (jamais bloqué) ;
 //      sans N+1 réglé → la règle du 04/12, inchangée
-//  m2  Ethan (administrateur) : RH → Absences → « Qui accorde les congés » : tableau « N+1 de chacun » (d'après le poste), « ✏️ Régler les N+1 » → la fenêtre
-//      (une ligne par personne, « D'après le poste : … ») → un N+1 choisi, enregistré (réglage partagé ; ici hors connexion : gardé sur l'appareil) → « réglé » ; sa demande va à ce N+1
+//  m2  Ethan (administrateur) : RH → Absences → « Qui accorde les congés » : tableau « N+1 de chacun » (d'après le poste), « 🏛 Régler dans Administration → Organisation »
+//      (08/12, lot C) → le tableau Organisation (« D'après le métier : … ») → un N+1 choisi, enregistré (réglage partagé ; ici hors connexion : gardé sur l'appareil) → « réglé » dans RH
 //  m3  un non-administrateur voit le tableau sans le bouton ; console propre
 import { chromium } from 'playwright';
 const BASE = process.env.BASE || 'http://localhost:8765'; const J = x => JSON.stringify(x); const C = {};
@@ -31,21 +31,24 @@ await page.evaluate(() => window.TRACE.rh.n1({ v: 1, n1: { 'p:soud': 'p:rc', 'p:
 const r2 = { soud: await cir('p:soud'), ca: await cir('p:ca'), soud2: await cir('p:soud2') };
 await page.evaluate(() => window.TRACE.rh.n1(null)); r1.rien = await cir('p:soud');
 console.log('m1) circuit avec N+1 :', J({ avant: r1.soud, avec: r2, apres: r1.rien }));
-C.m1 = r1.soud.q === 'p:reo' && r2.soud.q === 'p:rc' && r2.soud.voulu === 'p:rc' && /N\+1 réglé/.test(r2.soud.pourquoi) && r2.ca.voulu === 'p:arh' && r2.ca.q === null && /la RH/.test(r2.ca.pourquoi) && r2.soud2.q === null && r1.rien.q === 'p:reo';
+/* 08/12 (lot C) : un N+1 réglé SANS le droit « Absences » ne renvoie plus à la RH : on monte (sa règle du poste : assistante RH → bureau → le gérant, qui accorde) */
+C.m1 = r1.soud.q === 'p:reo' && r2.soud.q === 'p:rc' && r2.soud.voulu === 'p:rc' && /N\+1 réglé/.test(r2.soud.pourquoi) && r2.ca.q === 'p:ger' && /N\+1 réglé : .*sans le droit « Absences ».*→/.test(r2.ca.pourquoi) && r2.soud2.q === null && r1.rien.q === 'p:reo';
 // ── m2 : Ethan règle un N+1
 await tab('htRh'); await page.evaluate(() => { const b = document.querySelector('#eq-app [data-v="rh|tab|abs"]'); if (b) b.click(); }); await page.waitForTimeout(700);
-const avant = await page.evaluate(() => { const c = document.querySelector('#eq-app .rh-n1'); return c ? { n: c.dataset.rhn1, lignes: c.querySelectorAll('tr').length - 1, btn: !!c.querySelector('[data-v="rh|n1edit"]'), t: c.textContent.replace(/\s+/g, ' ').slice(0, 300) } : null; });
-await page.evaluate(() => document.querySelector('#eq-app [data-v="rh|n1edit"]').click()); await page.waitForTimeout(500);
-const fen = await page.evaluate(() => { const L = [...document.querySelectorAll('select[id^="rh-n1-"]')]; return { n: L.length, d: L[0] ? L[0].options[0].textContent : '', pid: L[0] ? L[0].dataset.pid : '', opts: L[0] ? L[0].options.length : 0 }; });
-const choix = await page.evaluate(() => { const L = [...document.querySelectorAll('select[id^="rh-n1-"]')]; const s = L[0]; const o = s.options[s.options.length - 1]; s.value = o.value; return { pid: s.dataset.pid, n1: o.value }; });
-await page.evaluate(() => document.getElementById('rh-n1-ok').click()); await page.waitForTimeout(800);
+const avant = await page.evaluate(() => { const c = document.querySelector('#eq-app .rh-n1'); return c ? { n: c.dataset.rhn1, lignes: c.querySelectorAll('tr').length - 1, btn: !!c.querySelector('[data-v="rh|orgago"]'), t: c.textContent.replace(/\s+/g, ' ').slice(0, 300) } : null; });
+/* 08/12 (lot C, Ethan L4 : « dans Administration, pas dans RH ») : le bouton mène à Administration → 🏛 Organisation, où se règlent les N+1 */
+await page.evaluate(() => document.querySelector('#eq-app [data-v="rh|orgago"]').click()); await page.waitForTimeout(900);
+const fen = await page.evaluate(() => { const L = [...document.querySelectorAll('#admOrga select[data-orgn1]')]; return { n: L.length, d: L[0] ? L[0].options[0].textContent : '', pid: L[0] ? L[0].dataset.orgn1 : '', opts: L[0] ? L[0].options.length : 0, tab: window.TRACE.state.homeTab }; });
+const choix = await page.evaluate(() => { const s = document.querySelector('#admOrga select[data-orgn1]'); const o = s.options[s.options.length - 1]; s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return { pid: s.dataset.orgn1, n1: o.value }; });
+await page.waitForTimeout(300); await page.evaluate(() => document.getElementById('orgSave').click()); await page.waitForTimeout(800);
+await tab('htRh'); await page.evaluate(() => { const b = document.querySelector('#eq-app [data-v="rh|tab|abs"]'); if (b) b.click(); }); await page.waitForTimeout(700);
 const apres = await page.evaluate(() => { const c = document.querySelector('#eq-app .rh-n1'); return c ? { n: c.dataset.rhn1, regle: c.querySelectorAll('.rh-chip.ok').length } : null; });
 const ls = await page.evaluate(() => JSON.parse(localStorage.getItem('trace:hierarchie') || 'null'));
-console.log('m2) Ethan règle un N+1 :', J({ avant, fen, choix, apres, ls: ls && ls.n1 }));
-C.m2 = !!avant && avant.n === '0' && avant.lignes >= 3 && avant.btn && /N\+1 de chacun/.test(avant.t) && fen.n === avant.lignes && /^D'après le poste : /.test(fen.d) && fen.opts === fen.n && !!apres && apres.n === '1' && apres.regle === 1 && !!ls && ls.n1[choix.pid] === choix.n1;
+console.log('m2) Ethan règle un N+1 (Administration → Organisation) :', J({ avant, fen, choix, apres, ls: ls && ls.n1 }));
+C.m2 = !!avant && avant.n === '0' && avant.lignes >= 3 && avant.btn && /N\+1 de chacun/.test(avant.t) && fen.tab === 'admin' && fen.n >= 3 && /^D'après le métier : /.test(fen.d) && fen.opts >= 2 && !!apres && apres.n === '1' && apres.regle === 1 && !!ls && ls.n1[choix.pid] === choix.n1;
 // ── m3 : non-administrateur
 await as('karim'); await tab('htRh'); await page.evaluate(() => { const b = document.querySelector('#eq-app [data-v="rh|tab|abs"]'); if (b) b.click(); }); await page.waitForTimeout(600);
-const m3 = await page.evaluate(() => ({ btn: !!document.querySelector('#eq-app [data-v="rh|n1edit"]') }));
+const m3 = await page.evaluate(() => ({ btn: !!document.querySelector('#eq-app [data-v="rh|orgago"]') }));
 console.log('m3) non-administrateur :', J(m3), 'console :', J(logs)); C.m3 = !m3.btn && !logs.length;
 const ko = Object.entries(C).filter(([k, v]) => !v).map(([k]) => k);
 console.log(ko.length ? 'RESULTAT: ECHEC ' + ko.join(' ') : 'RESULTAT: TOUT VERT');

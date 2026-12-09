@@ -46,13 +46,13 @@ export default {
  /* ═══ PILOTAGE — vue d'ensemble : une étape par ligne du hub ═══ */
  pilotage:[
   {titre:"Pilotage",texte:"Le suivi des équipes : planning, objectifs, heures, production, matériel et sécurité. Chaque ligne ouvre une option, avec son tutoriel (« ? » à droite du titre)."},
-  {sel:L('plan'),titre:"Planning de la semaine",texte:"Place les équipes en 3 touchers, par chantier ou en grille, puis publie la semaine par secteur : les compagnons la voient alors dans Compagnon.",si:ligne('pilotage',L('plan'),a=>opt(a,'planning')&&peut(a,'planning.edit'))},
+  {sel:L('plan'),titre:"Planning de la semaine",texte:"Place les équipes en 3 touchers, chantier par chantier, puis publie la semaine par secteur : les compagnons la voient alors dans Compagnon.",si:ligne('pilotage',L('plan'),a=>opt(a,'planning')&&peut(a,'planning.edit'))},
   {sel:L('orga'),titre:"Mon planning et mon équipe",texte:"Qui est avec toi, quels jours, sur quels chantiers : le planning que ton conducteur a fait.",si:a=>sans(a,'planning.edit')&&(ici(a,'pilotage')?vu(L('orga')):opt(a,'planning'))},
   {sel:L('obj'),titre:"Objectifs des équipes",texte:"Par chantier, équipe et jour : une mission et ses heures estimées, posée sur le plan si tu veux. Un repère, pas un plafond.",si:ligne('pilotage',L('obj'),a=>opt(a,'objectifs'))},
   {sel:L('agenda'),titre:"Ma semaine",texte:"Compose ta semaine (visites, réunions, rendez-vous), reliée à Outlook, et regarde celle de ceux qui dépendent de toi.",si:ligne('pilotage',L('agenda'))},
-  {sel:L('valid'),titre:"Pointages à valider",texte:"Les heures de l'équipe : le chef de chantier valide, puis le conducteur. Une erreur se corrige avec un motif ; les pointages manquants sont signalés.",si:ligne('pilotage',L('valid'))},
+  {sel:L('valid'),titre:"Pointages à valider",texte:"Le chef de chantier vise, le conducteur valide (avec ou sans visa), le responsable d'exploitation valide définitivement. Une erreur se corrige avec un motif ; les manques sont signalés.",si:ligne('pilotage',L('valid'))},
   {sel:L('prodEq'),titre:"Production par équipe",texte:"Les heures et la production de chacun (soudures, manchons), additionnées par équipe et comparées aux objectifs.",si:ligne('pilotage',L('prodEq'),a=>opt(a,'production'))},
-  {sel:L('rapport'),titre:"Variables de paie · rapport RH",texte:"Les heures telles qu'elles partent en paie : définitives, validées chef, à valider, grands déplacements. Export CSV pour la RH.",si:ligne('pilotage',L('rapport'),a=>rhOff(a)&&peut(a,'pointage.validate')&&(peut(a,'planning.edit')||peut(a,'rh.voir')))},
+  {sel:L('rapport'),titre:"Variables de paie · rapport RH",texte:"Les heures telles qu'elles partent en paie : validées par le conducteur (dont définitives), visées par le chef, à valider, grands déplacements. Export CSV pour la RH.",si:ligne('pilotage',L('rapport'),a=>rhOff(a)&&peut(a,'pointage.validate')&&(peut(a,'planning.edit')||peut(a,'rh.voir')))},
   {sel:L('gd'),titre:"Grands déplacements",texte:"Le cas 1 à 4 de chacun selon la distance domicile → chantier : nuitées, repas, indemnités. Tu accordes la semaine.",si:ligne('pilotage',L('gd'),a=>rhOff(a)&&(peut(a,'planning.edit')||peut(a,'rh.voir')))},
   {sel:L('cpt'),titre:"Compteurs d'heures",texte:"Contrat, compteur d'heures sup (plafond, solde) et heures à reporter de chacun ; import du compteur existant.",si:ligne('pilotage',L('cpt'),a=>rhOff(a)&&(peut(a,'rh.voir')||peut(a,'rh.edit')))},
   {sel:L('annul'),titre:"Demandes d'annulation",texte:"Une soudure à annuler au-delà des crédits de la personne arrive ici : tu tranches dans la conversation du chantier.",si:ligne('pilotage',L('annul'))},
@@ -81,12 +81,12 @@ export default {
   {sel:'#eq-app .eq-plpub',titre:'La semaine publiée ou pas',texte:'La semaine à venir reste cachée aux compagnons tant qu\'elle n\'est pas publiée. La semaine en cours est toujours visible.'},
   {sel:'#eq-app [data-act="plpub"], #eq-app [data-act="plunpub"], #eq-app .eq-plpub',titre:'📣 Publier',texte:'Publie la semaine pour le secteur choisi, ou pour tous. Ensuite, chaque changement est vu tout de suite.'},
   {sel:'#eq-app select[data-chg="plSect"]',titre:'Par secteur',texte:'Ouest, Île-de-France, Sud-Ouest, Sud-Est ou tous : la publication, le PDF et le mail suivent le secteur choisi.'},
-  {sel:'#eq-app [data-act="plexport"]',titre:'🖨 Le PDF du secteur',texte:'Le planning du secteur en A4 paysage : une page par chantier (adresse, équipe jour par jour), puis la grille. À imprimer ou à joindre au mail.'},
+  {sel:'#eq-app [data-act="plexport"]',titre:'🖨 Le PDF du secteur',texte:'Le planning du secteur en A4 paysage, au logo SCR : une carte par chantier (adresse, équipe jour par jour). À imprimer ou à joindre au mail.'},
   {sel:'#eq-app [data-act="plmail"]',titre:'✉ Préparer le mail',texte:'Les compagnons du secteur en destinataires, la RH et les conducteurs en copie : le mail s\'ouvre prêt, ou copie les adresses.'},
   {sel:'#eq-app [data-act="plpubregle"]',titre:'Obligatoire ou libre',texte:'Réglage de l\'entreprise : publication obligatoire (semaine cachée avant) ou libre (tout se voit dès que c\'est placé).',si:a=>vu('#eq-app [data-act="plpubregle"]')} /* bouton de l'administrateur seulement */
  ],
  'pilotage:grille':[
-  {sel:'#eq-app [data-act="plvue"][data-v="grille"]',titre:'📅 La grille',texte:'Les personnes à gauche, les jours à droite, rangées par chantier (son adresse en tête) puis par équipe : toute la semaine d\'un coup d\'œil. « 🏗 Par chantier » pour revenir.'},
+  {sel:'#eq-app .pg-wrap, #eq-app table.pg',titre:'📅 La grille',texte:'Les personnes à gauche, les jours à droite, rangées par chantier (son adresse en tête) puis par équipe : toute la semaine d\'un coup d\'œil.'}, /* 08/12 (lot C) : plus de bouton « Grille » (le planning est par chantier) ; ce tutoriel ne sert plus que si la vue revient */
   {sel:'#eq-app .eq-plgrille [data-act="plposte"], #eq-app [data-act="plposte"]',titre:'Par métier',texte:'Soudeurs, tuyauteurs, manchonneurs… : la grille ne garde que ce métier. La recherche en haut marche aussi.'},
   {sel:'#eq-app .pg-cell',titre:'Une case = un jour',texte:'Une case vide (＋) est à placer ; une case en couleur, c\'est le chantier. Touche-la pour placer, changer ou libérer la journée.'},
   {sel:'#eq-app .pg-leg, #eq-app .eq-plgrille',titre:'Les couleurs',texte:'Une couleur par chantier, rappelée sous la grille.'},
@@ -131,7 +131,7 @@ export default {
   {sel:'#eq-app .eq-vrow',titre:"Une journée",texte:"Début → fin, pause, objectif et production du jour, et l'état. « ⚠ aucune fiche de soudure ce jour-là » : vérifie avant de valider."},
   {sel:'#eq-app [data-act="corr"]',titre:"✏️ Corriger",texte:"Début · Pause · Fin pré-rempli, ou « 🧮 Heures par chantier » (heures de chaque chantier, trajet entre eux) ; « 🌙 Fin le lendemain » pour une nuit. Motif obligatoire, la personne voit qui corrige."},
   {sel:'#eq-app [data-act="pi"][data-v^="saisie|"]',titre:"Pas de pointage",texte:"Quelqu'un de placé n'a rien pointé : « ✏️ Saisir ses heures » avec un motif. La journée est enregistrée et validée à ton niveau.",si:()=>vu('#eq-app [data-act="pi"][data-v^="saisie|"]')},
-  {titre:"Qui valide quoi",texte:"Le chef de chantier valide d'abord, puis le conducteur : les heures deviennent définitives pour la paie. La personne suit chaque étape dans Compagnon → Heures."}
+  {titre:"Qui valide quoi",texte:"Chef : vise ; conducteur : valide, avec ou sans visa (la paie part de là) ; responsable d'exploitation : définitif, il voit qui et quand. La personne suit tout dans Compagnon → Heures."} /* 08/12 (lot C) : 3 niveaux */
  ],
 
  /* ═══ Production par équipe ═══ */
@@ -146,11 +146,11 @@ export default {
  /* ═══ Variables de paie · rapport de la semaine (module RH depuis le 19/11) ═══ */
  'rh:paie':[
   {sel:'#eq-app [data-act="rpweek"]',titre:"Choisis la semaine",texte:"S-2, Semaine dernière ou Cette semaine : les heures telles qu'elles partent en paie, rien d'autre."},
-  {sel:'#eq-app .ac-stats',titre:"Où en sont les heures",texte:"Pointées, définitives (conducteur), validées chef en attente, à valider ; en rouge, les jours planifiés sans pointage."},
-  {sel:'#eq-app table.af-tab',titre:"Une ligne par personne",texte:"Jours, heures pointées, définitives, chef, à valider, pauses et cas de grand déplacement (GD) de la semaine."},
+  {sel:'#eq-app .ac-stats',titre:"Où en sont les heures",texte:"Pointées, validées (conducteur, dont définitives), visées par le chef en attente, à valider ; en rouge, les jours planifiés sans pointage."},
+  {sel:'#eq-app table.af-tab',titre:"Une ligne par personne",texte:"Jours, heures pointées, validées, chef, à valider, pauses et cas de grand déplacement (GD) de la semaine."},
   {sel:'#eq-app [data-act="rpcsv"][data-v="paie"]',titre:"⬇ Variables de paie",texte:"Le fichier CSV jour par jour pour la RH : heures, statut, qui a validé, objectifs, production, grand déplacement."},
   {sel:'#eq-app [data-act="rpcsv"][data-v="semaine"]',titre:"⬇ Rapport de la semaine",texte:"Le récapitulatif par personne, en CSV, à ouvrir dans Excel."},
-  {titre:"Avant d'envoyer",texte:"Tout doit être « définitif » : sinon, relance la validation dans Pointages à valider. Une pause non pointée n'est jamais déduite."}
+  {titre:"Avant d'envoyer",texte:"Tout doit être validé par le conducteur : sinon, relance la validation dans Pointages à valider. Une pause non pointée n'est jamais déduite."}
  ],
 
  /* ═══ Grands déplacements (module RH depuis le 19/11) ═══ */

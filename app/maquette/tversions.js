@@ -88,7 +88,7 @@ export function deriveDel(l,r,cv,at){if(!(cv>1)||!r||!Array.isArray(r.pts)||r.pt
   return removedParts(r.pts,C).map(p=>({pts:P3(p.pts),v:cv,at:at||null,dn:dnAt(r,p.m)}));}
 // la ligne telle qu'elle est (référence de version, fantôme) : sans photo ni ce que le traceur recalcule
 export const refLine=l=>JSON.parse(JSON.stringify({id:l.id,name:l.name,dn:l.dn,bar:l.bar,inv:!!l.inv,tranche:l.tranche,option:l.option,parent:l.parent||null,pts:P3(l.pts),sv:validSv(l)?l.sv.map(nV):undefined,v0:l.v0,vm:l.vm,startType:l.startType,endType:l.endType,pause:l.pause||undefined,
-  specials:(l.specials||[]).filter(Boolean).map(s=>{const o=Object.assign({},s);delete o.photo;return o;}),cuts:l.cuts,drapeaux:l.drapeaux,del:Array.isArray(l.del)&&l.del.length?l.del:undefined}));
+  specials:(l.specials||[]).filter(Boolean).map(s=>{const o=Object.assign({},s);delete o.photo;return o;}),cuts:l.cuts,drapeaux:l.drapeaux,pens:Array.isArray(l.pens)&&l.pens.length?l.pens:undefined,del:Array.isArray(l.del)&&l.del.length?l.del:undefined}));
 const okPts=pts=>Array.isArray(pts)&&pts.length>=2&&pts.every(p=>Array.isArray(p)&&isFinite(+p[0])&&isFinite(+p[1])); // un tracé lisible (sinon on ne le dessine pas)
 const okGhost=g=>!!(g&&g.id!=null&&okPts(g.pts)&&+g.v>=2);
 const ghostOf=(r,v,at)=>({ghost:true,id:r.id,name:r.name,dn:r.dn,pts:P3(r.pts),sv:r.sv,v0:r.v0,vm:r.vm,v,at:at||null,parent:r.parent?r.parent.line:undefined,del:Array.isArray(r.del)&&r.del.length?r.del:undefined});

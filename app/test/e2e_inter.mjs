@@ -104,7 +104,7 @@ for(const k of ['start','pause','resume','end'])await tapAct(Cp.page,'pointer',k
 await W(Cp.page,1200);const PK=COMP.email+'|'+TODAY;out.srv=PTS[PK]&&{st:PTS[PK].status,ev:PTS[PK].events.map(e=>e.t).join(),site:PTS[PK].site};
 out.cardFin=await Cp.page.evaluate(()=>{const c=document.querySelector('#eq-app .ptc');return c?c.textContent.replace(/\s+/g,' '):'';});
 out.chefSeen=await until(Ch.page,()=>[...document.querySelectorAll('#eq-app [data-act=notif]')].map(x=>x.textContent.replace(/\s+/g,' ')).find(t=>/pointage.* à valider/.test(t))||null);
-out.condAvant=(await notifs(Co.page)).filter(t=>/pointage.* à valider/.test(t)); /* 2e étape : pas avant le chef */
+out.condAvant=(await notifs(Co.page)).filter(t=>/pointage.* à valider/.test(t)); /* 08/12 (lot C, Ethan L18) : le conducteur peut valider sans le visa du chef → il le voit tout de suite (avant : pas avant le chef) */
 out.chefLink=await clickNotif(Ch.page,/pointage.* à valider/);await W(Ch.page,600);
 out.chefLanded=await Ch.page.evaluate(k=>({tab:window.TRACE.state.homeTab,btn:!!document.querySelector(`#eq-app [data-act=valider][data-v="${k}"]`),head:((document.querySelector('#eq-app .card h3')||{}).textContent||'').replace(/\s+/g,' ')}),PK);
 await tapAct(Ch.page,'valider',PK,800);await W(Ch.page,1200);out.srv2=PTS[PK]&&{st:PTS[PK].status,val:(PTS[PK].val||[]).map(v=>v.by)};
@@ -121,7 +121,7 @@ out.compFinal=await until(Cp.page,()=>/Validé par le conducteur/.test(document.
 await ovf(Cp.page,'heures');
 console.log('1) pointage → validation :',JSON.stringify(out));
 C.c1_pointage=out.card0&&out.srv&&out.srv.ev==='start,pause,resume,end'&&out.srv.site==='SRV_A'&&/Journée finie/.test(out.cardFin)&&/envoyée pour validation/.test(out.cardFin)
-  &&/(^|\W)1 pointage à valider/.test(out.chefSeen||'')&&!out.condAvant.length&&out.chefLink&&out.chefLanded.tab==='expl'&&out.chefLanded.btn&&/1 à valider/.test(out.chefLanded.head)
+  &&/(^|\W)1 pointage à valider/.test(out.chefSeen||'')&&out.condAvant.length===1&&out.chefLink&&out.chefLanded.tab==='expl'&&out.chefLanded.btn&&/1 à viser/.test(out.chefLanded.head)
   &&out.srv2&&out.srv2.st==='valide'&&out.srv2.val.join()===CHEF.email&&!out.chefApres.length&&!!out.compVal
   &&/(^|\W)1 pointage à valider/.test(out.condSeen||'')&&out.condLink&&out.condLanded.tab==='expl'&&out.condLanded.btn&&out.condTous.length===1&&/^1\s*pointages à valider/.test(out.condHub.kpi)&&/Pointages à valider.*1$/.test(out.condHub.row)
   &&out.srv3&&out.srv3.val.join()===CHEF.email+','+COND.email&&!out.condApres.length&&!!out.compFinal;

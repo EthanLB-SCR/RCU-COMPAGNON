@@ -7,11 +7,35 @@
 //    chantiers comptés DITS à l'écran (fiches de soudure présentes sur l'appareil — aucune lecture serveur nouvelle), impression A4 (charte docHTML).
 //  · Pointage : états en 3 étapes (déclaré → chef → conducteur), anomalies (fin manquante, pas de pause, journée > 12 h, fin ajoutée après coup), trace (qui a validé / corrigé).
 // Les données restent celles d'espace.js : X = contexte fourni par espace.js à CHAQUE appel (données du rendu courant), jamais gardé ici.
-import {docHTML} from './charte.js';
+import {docHTML,LOGO_PNG} from './charte.js'; /* 08/12 (lot C) : le planning porte le logo SCR */
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const nb=n=>Number(n).toLocaleString('fr-FR');
 const r1=n=>Math.round((+n||0)*10)/10;
 const JL=['L','M','M','J','V'];
+/* 08/12 (lot C, Ethan, Word v2 L8 : « pas plus joli ni plus pratique : garde que le par chantier, et pars sur quelque chose de beaucoup plus design, le logo SCR ») :
+   le planning aux couleurs de la charte SCR (anthracite #3a3636, orange #e8501c) — bandeau de la semaine avec le logo, une carte par chantier (en-tête sombre, liseré
+   orange, nombre de personnes), une pastille aux initiales par personne, ✓ sur les jours du chantier. Mêmes boutons, mêmes actions : seul l'habillage change. */
+const FAMC={direction:'#6b4bd6',encadrement:'#1f6fd0',terrain:'#eb6834',support:'#2a9d5c',exterieur:'#8a877f'};
+let PLCSS=false;function planCss(){if(PLCSS||typeof document==='undefined')return;PLCSS=true;const st=document.createElement('style');st.id='css-planning-0812';st.textContent=`
+.pi-brand{display:flex;align-items:center;gap:14px;margin:6px 0 10px;padding:12px 16px;border-radius:16px;background:#fff;border:1px solid #e7e3df;box-shadow:0 1px 2px rgba(34,31,31,.05),0 8px 22px rgba(34,31,31,.06)}
+.pi-brand .pi-logo{width:74px;height:auto;flex:0 0 auto}.pi-brand .pi-bt{flex:1;min-width:0}.pi-brand .k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#e8501c;font-weight:800}
+.pi-brand .t{font-size:20px;font-weight:800;color:#221f1f;line-height:1.15}.pi-brand .t span{font-size:13px;font-weight:600;color:#766f6f}
+.pi-brand+.pi-sum,.pi-brand+div+.pi-sum{display:none}.pi-kpis{display:flex;gap:8px;flex-wrap:wrap}.pi-kpis span{display:flex;flex-direction:column;align-items:center;min-width:76px;padding:6px 10px;border-radius:12px;background:#f7f4f1;font-size:11px;color:#766f6f}
+.pi-kpis b{font-size:18px;color:#221f1f;line-height:1.1}.pi-kpis .bad{background:#fdf0ea}.pi-kpis .bad b{color:#c2410c}
+@media(max-width:640px){.pi-brand{flex-wrap:wrap}.pi-brand .pi-logo{width:56px}.pi-kpis{width:100%}.pi-kpis span{flex:1;min-width:0}}
+.pi-sites{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:14px;align-items:start}
+.pi-site{padding:0!important;overflow:hidden;border-radius:16px!important;border:1px solid #e7e3df!important;box-shadow:0 1px 2px rgba(34,31,31,.05),0 8px 22px rgba(34,31,31,.06)}
+.pi-site>*:not(.pi-sh){margin-left:12px;margin-right:12px}.pi-site>.pi-row,.pi-site>button.pi-row{width:calc(100% - 24px)!important;box-sizing:border-box}.pi-site>.pi-add{margin:8px 12px 12px;width:calc(100% - 24px);border-style:dashed}
+.pi-site .pi-sh{display:flex!important;align-items:center;gap:10px;margin:0 0 8px!important;padding:12px 14px 11px 18px;background:linear-gradient(135deg,#3a3636,#221f1f);color:#fff;position:relative}
+.pi-site .pi-sh::before{content:'';position:absolute;left:0;top:0;bottom:0;width:6px;background:#e8501c}
+.pi-sht{flex:1;min-width:0;display:flex;flex-direction:column}.pi-site .pi-sh b{font-size:16px!important;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pi-site .pi-sh .hint{color:#d9d2cf!important;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pi-site .pi-sh .n{margin-left:auto!important;flex:0 0 auto;min-width:32px;height:32px;border-radius:999px;background:#e8501c;color:#fff!important;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:14px}
+.pi-row{grid-template-columns:30px minmax(0,1fr) repeat(5,34px)!important}.pi-row.pi-head,.pi-row.pi-met{grid-template-columns:minmax(0,1fr) repeat(5,34px)!important}
+@media(min-width:700px){.app.wide .pi-row{grid-template-columns:30px minmax(0,1fr) repeat(5,44px)!important}.app.wide .pi-row.pi-head,.app.wide .pi-row.pi-met{grid-template-columns:minmax(0,1fr) repeat(5,44px)!important}}
+.pi-av{width:28px;height:28px;border-radius:50%;background:var(--c,#8a877f);color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;letter-spacing:.02em}
+.pi-c.on{background:#e8501c;color:#fff;box-shadow:inset 0 -2px 0 rgba(0,0,0,.12)}.pi-c.h.today{color:#e8501c}.pi-c.h.today b{color:#e8501c}
+.pi-team{display:inline-flex!important;margin:8px 0 2px;padding:3px 10px;border-radius:999px;background:#fdf0ea;color:#9a3410;font-weight:700;font-size:11.5px;border:0}
+.pi-site .eq-plfd summary{font-size:12px}`;document.head.appendChild(st);}
 const CSS=`
 /* 31/10 (lot PI) : affichage étroit sur grand écran (.app sans « affichage large ») — les grilles qui suivent la largeur de l'ÉCRAN (hub, compteurs) restent en une colonne */
 .app:not(.wide) .eq-hubrows{grid-template-columns:1fr}.app:not(.wide) .eq-kpis{grid-template-columns:repeat(2,1fr)}
@@ -81,15 +105,19 @@ let cssDone=false;
 export function piInit(){if(cssDone||typeof document==='undefined')return;cssDone=true;try{const st=document.createElement('style');st.id='css-lot-pi';st.textContent=CSS;document.head.appendChild(st);}catch(e){}}
 
 /* ═══ POINTAGE : états, anomalies, trace ═══ */
-/* 3 étapes visibles par tous (le gars d'abord) : déclaré → validé chef → validé conducteur ; le pointage d'un chef (ou d'un chantier sans chef) n'a pas d'étape « chef » */
-export function piEtapes(x,X,court){const c=X.calc(x);const chef=X.valChefOnly(x),fin=X.valFinal(x);const noChef=X.estChef(x.p)||X.sansChef(x);
+/* 3 étapes visibles par tous (le gars d'abord) : déclaré → validé chef → validé conducteur ; le pointage d'un chef (ou d'un chantier sans chef) n'a pas d'étape « chef »
+   07/12 nuit (lot C, Ethan Word v2 L18) : + la validation DÉFINITIVE (responsable d'exploitation et au-dessus) ; le conducteur peut valider sans le visa du chef (l'étape
+   « chef » reste alors en ○, sautée) ; chaque étape dit qui. */
+export function piEtapes(x,X,court){const c=X.calc(x);const chef=X.valChefOnly(x),fin=X.valFinal(x),def=X.valDef?X.valDef(x):false;const noChef=X.estChef(x.p)||X.sansChef(x);
   if(c.enCours)return `<span class="pi-et"><span>⏱ en cours</span></span>`;
   const d1=c.manque&&!fin&&!chef?'<span class="bad">⚠ fin manquante</span>':'<span class="ok">✓ déclaré</span>';
-  const vc=x.val.find(v=>X.estChef(v.by)),vf=x.val.filter(v=>!X.estChef(v.by)).pop();
+  const niv=v=>X.vNiv?X.vNiv(v):(X.estChef(v.by)?1:2);
+  const vc=x.val.filter(v=>niv(v)===1).pop(),vf=x.val.filter(v=>niv(v)===2).pop()||null,vd=x.val.filter(v=>niv(v)===3).pop()||null;
   const who=v=>{if(!v)return '';const p=X.pers(v.by);return court?'':' '+esc(p.prenom||'');};
-  const d2=noChef?'':(chef||fin?`<span class="ok">✓ chef${who(vc)}</span>`:'<span>○ chef</span>');
-  const d3=fin?`<span class="ok">✓ ${X.pers(vf.by).poste==='conducteur'?'conducteur':'validé'+who(vf)}</span>`:'<span>○ conducteur</span>';
-  return `<span class="pi-et" title="Déclaré → validé par le chef de chantier → validé par le conducteur">${d1}${d2?'<i>›</i>'+d2:''}<i>›</i>${d3}${x.corr?'<span class="ink">✏️ corrigé</span>':''}</span>`;}
+  const d2=noChef?'':(chef?`<span class="ok">✓ chef${who(vc)}</span>`:fin||def?'<span title="validé sans le visa du chef">– chef</span>':'<span>○ chef</span>');
+  const d3=vf?`<span class="ok">✓ ${X.pers(vf.by).poste==='conducteur'?'conducteur':'validé'}${who(vf)}</span>`:def?'<span title="validé définitivement sans le conducteur">– conducteur</span>':'<span>○ conducteur</span>';
+  const d4=def?`<span class="ok">✓ définitif${who(vd)}</span>`:'<span>○ définitif</span>';
+  return `<span class="pi-et" title="Déclaré → visé par le chef de chantier → validé par le conducteur → validé définitivement (responsable d'exploitation)">${d1}${d2?'<i>›</i>'+d2:''}<i>›</i>${d3}<i>›</i>${d4}${x.corr?'<span class="ink">✏️ corrigé</span>':''}</span>`;}
 /* anomalies : ce qui empêche « Tout valider » (la ligne se traite à part, avec son bouton) */
 export function piAnomalies(x,X){const c=X.calc(x);const out=[];if(c.enCours)return out;
   if(c.manque)out.push(['bad','fin manquante']);
@@ -104,7 +132,7 @@ export function piAnomalies(x,X){const c=X.calc(x);const out=[];if(c.enCours)ret
 export const piAnoHTML=L=>L.length?`<span class="pi-ano">${L.map(([k,t])=>`<span class="${k}">⚠ ${esc(t)}</span>`).join('')}</span>`:'';
 /* trace : qui a validé, qui a corrigé quoi (corrections successives gardées dans corr.hist) */
 export function piTrace(x,X){const L=[];const dt=at=>{const s=String(at||'');return s.length>=16?X.fJour(s.slice(0,10)).slice(5)+' '+s.slice(11,16).replace(':',' h '):'';};
-  (x.val||[]).forEach(v=>{const p=X.pers(v.by);L.push('✅ '+(X.estChef(v.by)?'chef':p.poste==='conducteur'?'conducteur':'validé')+' : '+X.nomC(p)+(v.at?' · '+dt(v.at):'')+(v.via?' (saisi par '+v.via+')':''));});
+  (x.val||[]).forEach(v=>{const p=X.pers(v.by);const n=X.vNiv?X.vNiv(v):(X.estChef(v.by)?1:2);L.push('✅ '+(n===1?'visa du chef':n===3?'validation définitive':p.poste==='conducteur'?'conducteur':'validé')+' : '+X.nomC(p)+(v.at?' · '+dt(v.at):'')+(v.via?' (saisi par '+v.via+')':''));});
   const cs=x.corr?(x.corr.hist||[]).concat([x.corr]):[];cs.forEach(k=>{if(!k)return;L.push('✏️ '+(k.t==='jour'?'corrigé : '+((k.chg||[]).join(' · ')||k.heure||''):k.t==='saisie'?'journée saisie':k.t==='pause'?'pause '+(k.heure||'')+(k.fin?' → '+k.fin:''):(X.EVT[k.t]||'heure')+' '+(k.heure||'')+(k.avant?' au lieu de '+k.avant:''))+(k.motif?' — '+k.motif:'')+(k.by?' · par '+X.nomC(X.pers(k.by)):'')+(k.at?' · '+dt(k.at):''));});
   const late=(x.events||[]).find(e=>e.t==='end'&&e.late);if(late)L.push('🕓 fin '+String(late.at).slice(11,16)+' indiquée après coup'+(late.by?' par '+X.nomC(X.pers(late.by)):'')+' · '+dt(late.late));
   (x.events||[]).filter(e=>e.t==='route').forEach(e=>{const m=Math.round(+e.min||0);L.push('🚐 '+(e.non?'pas de trajet inter-chantier':'trajet inter-chantier '+(m<60?m+' min':Math.floor(m/60)+' h'+(m%60?' '+String(m%60).padStart(2,'0'):''))+' (payé à part)')+(e.by?' · ajouté par '+X.nomC(X.pers(e.by)):' · déclaré '+(e.quand==='soir'?'le soir':'le matin')));}); /* 10/11 nuit */
@@ -150,7 +178,7 @@ function planModel(me,X){const S=X.S;const k=S.plWeek||0;const js=X.semaineDe(k)
   const libre=(p,d)=>!fer(d)&&!hors(p,d)&&!sitesOf(p,d).length&&!abs(p,d);
   return {k,js,wk,jp,wp,aff,prev,sect,chantiers,inS,gens,mine,autres,sitesOf,hors,fer,libre,abs,absL};}
 const qOf=(p,X)=>norm([p.prenom,p.nom,X.poste(p).label,p.type==='interim'?'interim '+(p.agence||''):'',p.email||''].join(' '));
-export function piPlan(me,X){const S=X.S;const M=planModel(me,X);X.ensureWeeks([M.wk,M.wp]);const {js,aff}=M;const today=X.DATA.today;
+export function piPlan(me,X){const S=X.S;if(S.plVue==='grille'&&!S.plGrilleOk)S.plVue='chantiers'; /* 08/12 (lot C, Ethan, Word v2 L8 : « garde que le par chantier ») : la vue grille n'est plus proposée */planCss();const M=planModel(me,X);X.ensureWeeks([M.wk,M.wp]);const {js,aff}=M;const today=X.DATA.today;
   let P=S.pi;if(!P||P.wk!==M.wk)P=S.pi={wk:M.wk,open:false,who:[],site:null,days:null,team:null,leave:false,edit:false};
   const edit=X.can(me,'planning.edit')&&!X.viewing();const pOk=p=>!X.plPosteOk||X.plPosteOk(p);
   const libresDe=p=>js.filter(d=>M.libre(p,d)).length;const tri=(a,b)=>libresDe(b)-libresDe(a)||X.nomC(a).localeCompare(X.nomC(b),'fr');
@@ -176,7 +204,7 @@ export function piPlan(me,X){const S=X.S;const M=planModel(me,X);X.ensureWeeks([
     if(M.hors(p,d))return `<span class="pi-c out" title="${esc(X.fJour(d))} : hors contrat">—</span>`;
     const ab=M.absL(p,d);
     if(here&&ab)return `<span class="pi-c on warn" title="${tt} · ⚠ absent ce jour-là (${esc(ab)})">🏖</span>`;
-    if(here)return `<span class="pi-c on${oth.length?' warn':''}${M.fer(d)?' fer':''}" title="${tt}">${oth.length?'⚠':'●'}</span>`;
+    if(here)return `<span class="pi-c on${oth.length?' warn':''}${M.fer(d)?' fer':''}" title="${tt}">${oth.length?'⚠':'✓'}</span>`;
     if(ab&&!oth.length&&!M.fer(d))return `<span class="pi-c abs" title="${esc(X.fJour(d))} : absent (${esc(ab)})">🏖</span>`;
     if(oth.length)return `<span class="pi-c oth" title="${tt}">${esc(short(X.site(oth[0])))}</span>`;
     if(M.fer(d))return `<span class="pi-c fer" title="${esc(X.fJour(d))} : férié">F</span>`;
@@ -184,13 +212,14 @@ export function piPlan(me,X){const S=X.S;const M=planModel(me,X);X.ensureWeeks([
   const head=(n,c)=>`<div class="pi-row pi-head" aria-hidden="true"><span class="pi-n"><small>${n} personne${n>1?'s':''}</small></span>${js.map((d,i)=>{const nd=X.DATA.personnes.filter(p=>M.sitesOf(p,d).includes(c.id)).length;return `<span class="pi-c h${M.fer(d)?' fer':''}${d===today?' today':''}">${JL[i]}<b>${+d.slice(8,10)}</b>${M.fer(d)?'<i>férié</i>':`<i style="color:var(--ink2,#666)">${nd||''}</i>`}</span>`;}).join('')}</div>`;
   const met=c=>{if(!X.meteoDe||!js.some(d=>X.meteoDe(c.id,d)))return '';return `<div class="pi-row pi-met" aria-label="Météo"><span class="pi-n"><small>météo</small></span>${js.map(d=>{const mt=X.meteoDe(c.id,d);const W=mt&&X.METEO&&X.METEO[mt.k];return `<span class="pi-c" title="${esc(X.fJour(d))}${W?' · '+esc(W[1])+' '+mt.t+' °C'+(mt.mm?' · '+mt.mm+' mm':''):''}">${W?W[0]+'<b>'+mt.t+'°</b>':'·'}</span>`;}).join('')}</div>`;};
   const row=(p,c)=>{const t=X.teamOf(aff,p.id,c.id);const oth=[...new Set(js.flatMap(d=>{const L=M.sitesOf(p,d);return L.includes(c.id)?L.filter(x=>x!==c.id):[];}))];const multi=oth.length>0;const ou=esc(oth.map(x=>X.site(x).ville||X.site(x).nom).join(', ')); /* deux chantiers le même jour : chef « en autonomie » (voulu), sinon à vérifier */
-    return `<button class="pi-row" data-act="pi" data-v="edit|${esc(p.id)}|${esc(c.id)}" data-q="${esc(qOf(p,X))}" data-p="${esc(p.id)}" title="Toucher pour changer ses jours, son équipe ou son chantier"><span class="pi-n"><b>${p.poste==='chef'?'🦺 ':''}<span class="pi-full">${esc(p.prenom)} ${esc(p.nom)}</span><span class="pi-short">${esc(p.prenom)} ${esc(String(p.nom||'').slice(0,1))}.</span></b><small>${esc(X.poste(p).label)}${t?' · équipe '+esc(t):''}${multi?(p.poste==='chef'?' · <b>en autonomie</b> (aussi sur '+ou+')':' · <b style="color:#9a3410">⚠ aussi sur '+ou+'</b>'):''}${tags(p)}</small>${mag(p)}</span>${js.map(d=>cell(p,c,d)).join('')}</button>`;};
+    return `<button class="pi-row" data-act="pi" data-v="edit|${esc(p.id)}|${esc(c.id)}" data-q="${esc(qOf(p,X))}" data-p="${esc(p.id)}" title="Toucher pour changer ses jours, son équipe ou son chantier"><span class="pi-av" style="--c:${FAMC[(X.poste(p)||{}).fam]||'#8a877f'}" aria-hidden="true">${esc((String(p.prenom||'').charAt(0)+String(p.nom||'').charAt(0)).toUpperCase())}</span><span class="pi-n"><b>${p.poste==='chef'?'🦺 ':''}<span class="pi-full">${esc(p.prenom)} ${esc(p.nom)}</span><span class="pi-short">${esc(p.prenom)} ${esc(String(p.nom||'').slice(0,1))}.</span></b><small>${esc(X.poste(p).label)}${t?' · équipe '+esc(t):''}${multi?(p.poste==='chef'?' · <b>en autonomie</b> (aussi sur '+ou+')':' · <b style="color:#9a3410">⚠ aussi sur '+ou+'</b>'):''}${tags(p)}</small>${mag(p)}</span>${js.map(d=>cell(p,c,d)).join('')}</button>`;};
   const carte=c=>{const ici=X.DATA.personnes.filter(p=>(p.active||p.invite)&&js.some(d=>M.sitesOf(p,d).includes(c.id)));
     const sorted=L=>L.slice().sort((a,b)=>(a.poste==='chef'?0:1)-(b.poste==='chef'?0:1)||X.nomC(a).localeCompare(X.nomC(b),'fr'));
     const chefs0=ici.filter(p=>p.poste==='chef'&&!X.teamOf(aff,p.id,c.id));const reste=ici.filter(p=>!chefs0.includes(p)); /* le chef de chantier sans équipe toujours en tête (10/10) */
     const letters=[...new Set(reste.map(p=>X.teamOf(aff,p.id,c.id)))].sort((a,b)=>a===''?1:b===''?-1:a.localeCompare(b));
     const body=sorted(chefs0).map(p=>row(p,c)).join('')+(letters.length>1||letters[0]?letters.map(t=>{const L=sorted(reste.filter(p=>X.teamOf(aff,p.id,c.id)===t));return `<button class="pi-team" data-act="pi" data-v="teamsel|${esc(c.id)}|${esc(t)}" title="Choisir toute l'équipe (pour la placer ailleurs)">${t?'Équipe '+esc(t):'Sans équipe'} · ${L.length} ›</button>`+L.map(p=>row(p,c)).join('');}).join(''):sorted(reste).map(p=>row(p,c)).join(''));
-    return `<div class="card pi-site" data-site="${esc(c.id)}"${edit?` data-drop="${esc(c.id)}" data-pidrop="1"`:''}><div class="pi-sh"><b>📍 ${esc(c.nom)}</b><span class="hint">${esc(c.ville||'')}</span><span class="n">${ici.length}</span></div>${X.can(me,'planning.edit')&&X.plFicheHTML?X.plFicheHTML(c):''}${met(c)}${ici.length?head(ici.length,c)+body:'<div class="eq-s">Personne cette semaine.</div>'}${edit?`<button class="btn pi-add" data-act="pi" data-v="here|${esc(c.id)}">＋ Placer quelqu'un ici</button>`:''}</div>`;};
+    const adr=X.adrChantier?X.adrChantier(c.id):'';
+    return `<div class="card pi-site" data-site="${esc(c.id)}"${edit?` data-drop="${esc(c.id)}" data-pidrop="1"`:''}><div class="pi-sh"><span class="pi-sht"><b>${esc(c.nom)}</b><span class="hint">${esc([c.ville,adr&&adr!==c.ville?adr:''].filter(Boolean).join(' · '))}</span></span><span class="n" title="personnes sur ce chantier cette semaine">${ici.length}</span></div>${X.can(me,'planning.edit')&&X.plFicheHTML?X.plFicheHTML(c):''}${met(c)}${ici.length?head(ici.length,c)+body:'<div class="eq-s">Personne cette semaine.</div>'}${edit?`<button class="btn pi-add" data-act="pi" data-v="here|${esc(c.id)}">＋ Placer quelqu'un ici</button>`:''}</div>`;};
   /* le panneau « Placer » : 1 qui → 2 où → 3 quels jours */
   const posteLab=(POSTE_CHIPS.concat([['enc','Encadrement']]).find(x=>x[0]===(S.plPoste||''))||['',''])[1];
   let panel='';if(P.open&&edit){const who=P.who.map(X.pers);
@@ -223,8 +252,9 @@ export function piPlan(me,X){const S=X.S;const M=planModel(me,X);X.ensureWeeks([
   return `<h2 class="vt">Planning de la semaine <span class="hint">· semaine ${X.numSemaine(js[0])} · du ${X.fDate(js[0]).slice(0,5)} au ${X.fDate(js[4])}</span></h2>
     ${X.weekNav({k:M.k,js,act:'plweek',marks:d=>X.DATA.personnes.filter(p=>M.sitesOf(p,d).length).length})}
     <input class="f pi-q" id="pi-q" type="search" placeholder="🔍 Chercher quelqu'un (nom, poste, agence)…" value="${esc(S.plQ||'')}" autocomplete="off" aria-label="Chercher quelqu'un"><div class="eq-s pi-qn" id="pi-qn" style="display:none"></div>
-    <div class="pi-bar">${edit?`<button class="btn primary" data-act="pi" data-v="open|">＋ Placer</button><button class="btn" data-act="pi" data-v="copy|">↩ Copier la semaine dernière</button>`:''}${S.plNew?'':nouv}${sectSel}<span class="pi-vue" role="group" aria-label="Vue du planning">${[['chantiers','🏗 Par chantier'],['grille','📅 Grille']].map(([v,t])=>`<button class="chip${(S.plVue||'chantiers')===v?' active':''}" data-act="plvue" data-v="${v}" aria-pressed="${(S.plVue||'chantiers')===v}" title="${v==='grille'?'Les gars à gauche, les jours à droite':'Un bloc par chantier'}">${t}</button>`).join('')}</span></div>
+    <div class="pi-bar">${edit?`<button class="btn primary" data-act="pi" data-v="open|">＋ Placer</button><button class="btn" data-act="pi" data-v="copy|">↩ Copier la semaine dernière</button>`:''}${S.plNew?'':nouv}${sectSel}</div>
     ${S.plNew?nouv:''}${opts}
+    <div class="pi-brand"><img src="${LOGO_PNG}" alt="SCR" class="pi-logo"><div class="pi-bt"><div class="k">Planning des équipes</div><div class="t">Semaine ${X.numSemaine(js[0])} <span>· du ${esc(X.fDate(js[0]).slice(0,5))} au ${esc(X.fDate(js[4]))}</span></div></div><div class="pi-kpis"><span><b>${sites.length}</b>chantier${sites.length>1?'s':''}</span><span><b>${complets}/${nMine}</b>placés</span><span class="${jl?'bad':''}"><b>${jl}</b>jour${jl>1?'s':''} à pourvoir</span>${absents.length?`<span><b>${absents.length}</b>absent${absents.length>1?'s':''}</span>`:''}</div></div>${fers.length?`<div class="hint" style="margin:-4px 0 8px">Férié : ${fers.map(d=>esc(X.fJour(d))).join(', ')}</div>`:''}
     <div class="pi-sum"><b>${complets} / ${nMine}</b> placé${complets>1?'s':''} toute la semaine${jl?` · <b class="bad">${jl} jour${jl>1?'s':''} à pourvoir</b>`:nMine?' · 🎉 tout le monde est placé':''}${absents.length?` · 🏖 ${absents.length} absent${absents.length>1?'s':''}`:''}${fers.length?' · férié : '+fers.map(d=>esc(X.fJour(d))).join(', '):''}</div>
     ${panel}
     ${X.plPubHTML?X.plPubHTML(me,M.wk,js,M.sect,aff):'' /* 24/11 (Ethan) : publier la semaine par secteur, export, mail */}

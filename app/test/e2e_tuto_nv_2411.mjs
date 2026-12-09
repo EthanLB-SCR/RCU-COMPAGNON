@@ -2,7 +2,7 @@
 // Démo hors connexion, données fictives, aujourd'hui mardi 01/12/2026.
 //  n1  Planning de la semaine : le « ? » de la carte 📣 lance « Publier et envoyer le planning » ; semaine en cours puis semaine suivante (« 📣 Publier la semaine 50 » surligné) ;
 //      le bouton de réglage n'est montré qu'à l'administrateur (étape absente pour un conducteur)
-//  n2  vue « 📅 Grille » : TRACE.tuto.where() = pilotage:grille, le « ? » du titre la lance, chaque cible surlignée ; retour « 🏗 Par chantier » → pilotage:plan
+//  n2  vue « 📅 Grille » (08/12 : plus de bouton, ouverte par TRACE.espace.plVue) : TRACE.tuto.where() = pilotage:grille, le « ? » du titre la lance, chaque cible surlignée ; retour par chantier → pilotage:plan
 //  n3  Compagnon → 🧰 Outils (Karim) : compagnon:outils, 5 outils surlignés, « ? » sur le titre de l'écran ; la vue d'ensemble de Compagnon reste à 8 étapes au plus
 //  n4  Aujourd'hui en affichage large : l'étape « 🪑 Mon bureau en 3D » surligne le bouton ; au téléphone elle n'existe pas
 //  n5  📚 : Pilotage (Publier…, Grille…), Compagnon (Outils), Ressources humaines (Navettes…), Flotte (Qui a quoi…) ; textes mis à jour (dossier « 3/5 », compteurs « Reporter / Prime »,
@@ -45,10 +45,11 @@ await as('sophie');await tab('htExpl');await xgo('plan');await click('#eq-app [d
 console.log('n1) publication :',J({h1,p1:show(p1),h1b,p2:show(p2),sophie:show(p3)}));
 C.n1=h1&&h1b&&p1.k==='pilotage:pub'&&/^Tracé Pilotage · Publier et envoyer le planning/.test(p1.mod)&&ok(p1)&&ok(p2)&&p2.steps.includes('📣 Publier ◉')&&p2.steps.includes('Obligatoire ou libre ◉')
   &&p3.k==='pilotage:pub'&&!p3.steps.some(s=>/Obligatoire ou libre/.test(s))&&p3.n===p2.n-1;
-await as('ethan');await tab('htExpl');await xgo('plan');await click('#eq-app [data-act="plvue"][data-v="grille"]');const w2=await where();const h2=await help();const g=await run();
-await click('#eq-app [data-act="plvue"][data-v="chantiers"]');const w2b=await where();
+/* 08/12 (lot C, Ethan L8 : « planning par chantier seulement ») : plus de bouton « Grille » ; la vue (et son tutoriel) reste, ouverte ici par TRACE.espace.plVue */
+await as('ethan');await tab('htExpl');await xgo('plan');const btnG=await page.evaluate(()=>!!document.querySelector('#eq-app [data-act="plvue"][data-v="grille"]'));await page.evaluate(()=>window.TRACE.espace.plVue('grille'));await page.waitForTimeout(400);const w2=await where();const h2=await help();const g=await run();
+await page.evaluate(()=>window.TRACE.espace.plVue('chantiers'));await page.waitForTimeout(400);const w2b=await where();
 console.log('n2) grille :',J({w2,h2,g:show(g),w2b}));
-C.n2=w2==='pilotage:grille'&&h2&&g.k==='pilotage:grille'&&ok(g)&&w2b==='pilotage:plan';
+C.n2=!btnG&&w2==='pilotage:grille'&&h2&&g.k==='pilotage:grille'&&ok(g)&&w2b==='pilotage:plan';
 /* ── n3 : outils ── */
 await as('karim');await tab('htEspace');await click('#eq-app .eq-subs [data-v="outils"]');const w3=await where();const h3=await help();const o3=await run();
 await click('#eq-app .eq-subs [data-v="moi"]');await page.evaluate(()=>window.TRACE.tuto.start('compagnon'));await wait(300);const co=await run();

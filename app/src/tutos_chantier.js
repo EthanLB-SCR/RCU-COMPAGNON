@@ -97,6 +97,7 @@ export default {
  /* ── 💬 la Conversation ── */
  'chantier:conv':[
   {sel:'#convview .cvChans',titre:"Les conversations",texte:"💬 Général et vos fils à part (« ＋ Conversation » : organisation des chefs, photos des barrières…). Un message part dans la conversation choisie."}, /* 07/12 */
+  {sel:'#convview [data-cvchnew]',titre:"🔒 Conversation privée",texte:"« ＋ Conversation » → coche « 🔒 Privée » et choisis qui la voit (ou « Chefs de chantier », « Tout l'encadrement »). Les autres ne la reçoivent pas : c'est filtré sur le serveur.",si:a=>a.can('conv.post')}, /* 08/12 (lot C, L34) */
   {sel:'#cvList',titre:"Le fil du chantier",texte:"Messages, notes posées sur le plan, tâches : tout reste ici, daté et signé. Le 📍 d'une note la montre sur le plan."},
   {sel:'#convview .cvFilters',titre:"Retrouver un message",texte:"Filtre : 💬 Messages, 📍 Sur le plan, ☐ À faire, 👤 Mes tâches, ✓ Faites. 📅 Période et Type valent aussi pour les pastilles du plan."},
   {sel:'#convview .cvCatPick',titre:"Le type du message",texte:"Touche le type (ou ＋) : 🚧 Balisage, ⛏️ Tranchée, 🦺 Sécurité… Son icône apparaît sur le plan et sert de filtre. Par défaut : Divers.",si:a=>C(a,'conv.post')}, /* 07/12 soir : le type et la tâche sont derrière ＋ */

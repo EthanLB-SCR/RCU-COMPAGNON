@@ -20,10 +20,12 @@ export const POSTES_DEF=[
  ['gerant','Gérant','direction','Gérant',['gerant','gerante','dirigeant','pdg']],
  ['dir_adjointe','Directrice adjointe','direction','Dir. adj.',['directrice adjointe','directeur adjoint','dir adjointe','dir adjoint','dga']],
  ['dir_technique','Directeur technique','direction','Dir. tech.',['directeur technique','directrice technique','dir technique']],
+ ['resp_secteur','Responsable de secteur','encadrement','Resp. secteur',['responsable de secteur','responsable secteur','resp secteur','resp de secteur','directeur de secteur']], // 07/12 nuit (lot C, Ethan L4) : au-dessus du responsable d'exploitation
  ['resp_exploitation','Responsable d\'exploitation','encadrement','Resp. exploit.',['responsable d exploitation','responsable exploitation','resp exploitation','resp exploit','exploitation']],
  ['resp_operations','Responsable des opérations','encadrement','Resp. opé.',['responsable des operations','responsable operations','resp operations','resp ope','operations']],
  ['conducteur','Conducteur de travaux','encadrement','Cond. trav.',['conducteur de travaux','conductrice de travaux','conducteur','cdt']],
  ['chef','Chef de chantier','encadrement','Chef chant.',['chef de chantier','cheffe de chantier','chef chantier','chef']],
+ ['referent_dh','Référent DH national','encadrement','Réf. DH',['referent dh national','referente dh nationale','referent dh','referente dh','referent detection','dh national']], // 07/12 nuit (lot C, Ethan L4) : référent national de la détection (DH)
  ['soudeur','Soudeur','terrain','Soudeur',['soudeur','soudeuse','soudeur tig']],
  ['tuyauteur','Tuyauteur','terrain','Tuyauteur',['tuyauteur','tuyauteuse']],
  ['manchonneur','Manchonneur','terrain','Manchon.',['manchonneur','manchonneuse','manchonnage']],
@@ -107,8 +109,9 @@ const CHEF={...ENC,'planning.edit':false,'affaires.view':false,'flotte.manage':f
 // défauts SCR de chaque poste (salarié) — modifiables dans l'onglet Administrateur (écarts gardés sur le serveur, clé app_settings.poste_rights)
 export const DEFAULT_RIGHTS={
  gerant:{...ALL,...NOPT},dir_adjointe:{...ALL,...NOPT},dir_technique:{...ALL,...NOPT},
- resp_exploitation:{...ALL,...NOPT},resp_operations:{...ALL,...NOPT},
+ resp_secteur:{...ALL,...NOPT},resp_exploitation:{...ALL,...NOPT},resp_operations:{...ALL,...NOPT}, // 07/12 nuit (lot C) : responsable de secteur = les droits du responsable d'exploitation
  conducteur:ENC,chef:CHEF,
+ referent_dh:pick(...SOCLE,...PT,'dh.measure','weld.step2','export.doe','conv.task','hydro'), // 07/12 nuit (lot C) : référent DH national — mesures DH, fils raccordés, export, tâches, hydro ; pointe ses heures (réglable dans Postes)
  soudeur:pick(...SOCLE,...PT,...OPS,'weld.step1','weld.step1.for','weld.extra','weld.transfer','dh.measure'),
  tuyauteur:pick(...SOCLE,...PT,...OPS,'weld.step1','weld.step1.for','weld.transfer'),
  manchonneur:pick(...SOCLE,...PT,...OPS,'weld.step1.for','weld.step2','weld.step3','weld.step4','weld.transfer','dh.measure'),
@@ -124,9 +127,9 @@ export const DEFAULT_RIGHTS={
 Object.keys(DEFAULT_RIGHTS).forEach(k=>{if(k!=='gerant')DEFAULT_RIGHTS[k]={...DEFAULT_RIGHTS[k],'prix.edit':false};}); // base de prix : le gérant d'office ; l'administrateur a tout ; [le responsable commercial] & co : ajustement personnel
 const RH_VOIR=['gerant','dir_adjointe','dir_technique','resp_rh','assist_rh','charge_dev_rh'],RH_EDIT=['resp_rh','assist_rh','charge_dev_rh']; /* mêmes listes côté serveur : sql/retours_13-10f.sql, can_rh() */
 Object.keys(DEFAULT_RIGHTS).forEach(k=>{DEFAULT_RIGHTS[k]={...DEFAULT_RIGHTS[k],'rh.voir':RH_VOIR.includes(k),'rh.edit':RH_EDIT.includes(k)};});
-const RH_ABS=['resp_exploitation','resp_rh','assist_rh','charge_dev_rh'];Object.keys(DEFAULT_RIGHTS).forEach(k=>{DEFAULT_RIGHTS[k]={...DEFAULT_RIGHTS[k],'rh.abs':RH_ABS.includes(k),'rh.nav':RH_ABS.includes(k)};}); /* 10/11 nuit : rh.nav = même liste (sql/navettes_1011.sql, can_rh()) */ /* 10/11 (Ethan) : absences et congés saisis par le responsable d'exploitation, la RH et l'assistante RH — même liste côté serveur : sql/rh_1011.sql, can_rh() */ // contrats, compteurs, cas forcés : gérant + direction voient, RH modifient ; l'administrateur (Ethan) a tout
+const RH_ABS=['resp_secteur','resp_exploitation','resp_rh','assist_rh','charge_dev_rh'];Object.keys(DEFAULT_RIGHTS).forEach(k=>{DEFAULT_RIGHTS[k]={...DEFAULT_RIGHTS[k],'rh.abs':RH_ABS.includes(k),'rh.nav':RH_ABS.includes(k)};}); /* 10/11 nuit : rh.nav = même liste (sql/navettes_1011.sql, can_rh()) */ /* 10/11 (Ethan) : absences et congés saisis par le responsable d'exploitation, la RH et l'assistante RH — même liste côté serveur : sql/rh_1011.sql, can_rh() */ // contrats, compteurs, cas forcés : gérant + direction voient, RH modifient ; l'administrateur (Ethan) a tout
 Object.keys(DEFAULT_RIGHTS).forEach(k=>{DEFAULT_RIGHTS[k]={...DEFAULT_RIGHTS[k],'mag.manage':k==='referent_magasin'};});
-const COM_PUB=['gerant','resp_exploitation'];Object.keys(DEFAULT_RIGHTS).forEach(k=>{DEFAULT_RIGHTS[k]={...DEFAULT_RIGHTS[k],'com.publier':COM_PUB.includes(k)};}); // 07/12 : publier dans Communication interne — d'office le gérant et les responsables d'exploitation ; les noms (communication, bureau) : ajustement personnel dans Réglages → Accès (aucun nom dans le code) // 14/10 nuit : magasin = le référent magasin d'office ; l'administrateur a tout ; les autres par ajustement (Administrateur)
+const COM_PUB=['gerant','resp_secteur','resp_exploitation'];Object.keys(DEFAULT_RIGHTS).forEach(k=>{DEFAULT_RIGHTS[k]={...DEFAULT_RIGHTS[k],'com.publier':COM_PUB.includes(k)};}); // 07/12 : publier dans Communication interne — d'office le gérant et les responsables d'exploitation ; les noms (communication, bureau) : ajustement personnel dans Réglages → Accès (aucun nom dans le code) // 14/10 nuit : magasin = le référent magasin d'office ; l'administrateur a tout ; les autres par ajustement (Administrateur)
 // plafond par type de compte : un intérimaire garde le pur opérationnel, un visiteur regarde
 export const TYPE_CAP={
  salarie:null,
@@ -151,6 +154,8 @@ export function creditsOrigin(acc){if(!acc)return '';if(acc.admin)return 'illimi
 async function savePR(next){let where='appareil';if(A.state.cloudUser&&A.sync.setSetting){const err=await A.sync.setSetting('poste_rights',next);if(err)return {error:err};where='serveur';}
   PR=next;try{localStorage.setItem(PRKEY,JSON.stringify(PR));}catch(e){}prVer++;cache.key='';return {ok:true,where};}
 export async function setPosteRight(poste,key,val){const o={...(PR[poste]||{})};const b=!!(DEFAULT_RIGHTS[poste]||{})[key];if(val===null||!!val===b)delete o[key];else o[key]=!!val;const next={...PR};if(Object.keys(o).length)next[poste]=o;else delete next[poste];return savePR(next);}
+/* 07/12 nuit (lot C) : plusieurs droits d'un poste en un seul enregistrement (accès par fonction : lecture + écriture) */
+export async function setPosteRightsMulti(poste,patch){const o={...(PR[poste]||{})};Object.entries(patch||{}).forEach(([key,val])=>{const b=!!(DEFAULT_RIGHTS[poste]||{})[key];if(val===null||!!val===b)delete o[key];else o[key]=!!val;});const next={...PR};if(Object.keys(o).length)next[poste]=o;else delete next[poste];return savePR(next);}
 export async function resetPoste(poste){const next={...PR};delete next[poste];return savePR(next);}
 /* ---------- comptes ---------- */
 function migrateRights(r){if(!r||typeof r!=='object'||Array.isArray(r))return {};const o={...r};if(o['weld.steps']!==undefined){STEP_PERMS.forEach(k=>{if(o[k]===undefined)o[k]=!!o['weld.steps'];});delete o['weld.steps'];}delete o['accounts.manage'];if(o['undo.credits']!==undefined&&!(typeof o['undo.credits']==='number'&&isFinite(o['undo.credits'])))delete o['undo.credits'];return o;}
@@ -222,7 +227,7 @@ export async function updateAccount(acc,patch){patch={...patch};
 export async function removeInvite(acc){if(!acc.invite||!A.sync.deleteInvite)return {error:'pas une invitation'};const err=await A.sync.deleteInvite(acc.email);return err?{error:err}:{ok:true};}
 async function syncRoles(rows){if(!A.state.cloudUser||!A.sync.adminSetProfile)return 0;let n=0;for(const r of rows){if(r.local||r.invite)continue;const want=roleFor(r);if(want!==r.role){try{const err=await A.sync.adminSetProfile(r.id,{role:want});if(!err){r.role=want;n++;}}catch(e){console.warn(e);}}}return n;}
 /* ---------- onglet ADMINISTRATEUR (écran d'accueil) ---------- */
-const AD={view:'people',q:'',fam:'',poste:'',type:'',etat:'',sort:'name',pv:'list',pp:'soudeur',who:'site.delete'};
+const AD={view:'people',q:'',fam:'',poste:'',type:'',etat:'',sort:'name',pv:'list',pp:'soudeur',who:'site.delete',fn:'dossier',fnq:''};
 let admRows=[],admServer=false,admEl=null,admMetas=[];
 const ini=n=>String(n||'?').trim().split(/[\s.@_\-]+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase()||'?';
 const chip=(t,bg,fg)=>`<span class="admChip" style="background:${bg};color:${fg}">${t}</span>`;
@@ -249,17 +254,17 @@ function paint(){paint0();try{if(A&&A.tuHelp)A.tuHelp();}catch(e){}} /* 31/10 : 
 /* 04/12 (Ethan : « une harmonie dans la construction des modules ») : avec l'habillage premium (essai), les Réglages prennent le cadre commun des modules —
    rubriques à gauche (pastilles au téléphone), écran au centre. Mêmes boutons (data-av), mêmes écrans, même liaison (bind) ; sans premium, l'écran d'avant. */
 function paintCadre(el,me){const v=AD.view;
-  const NAV=[['people','👥','Personnes',`<b class="eq-badge">${admRows.length}</b>`],['postes','🧩','Postes',''],['who','🔎','Qui peut quoi ?',''],['options','🧪','Options',paliersOn()?' <b>●</b>':''],['entreprise','🏢','Entreprise','']].concat(A.sandboxHTML?[['sandbox','🧪','Bac à sable',A.state&&A.state.sandbox?' <b>●</b>':'']]:[]);
+  const NAV=[['people','👥','Personnes',`<b class="eq-badge">${admRows.length}</b>`],['orga','🏛','Organisation',''],['postes','🧩','Postes',''],['who','🔐','Accès par fonction',''],['options','🧪','Options',paliersOn()?' <b>●</b>':''],['entreprise','🏢','Entreprise','']].concat(A.sandboxHTML?[['sandbox','🧪','Bac à sable',A.state&&A.state.sandbox?' <b>●</b>':'']]:[]);
   const hint=admServer?'Comptes du serveur — ce que tu règles ici vaut sur tous les appareils.':srvKo()?'<b>Serveur muet</b> : tu es connecté, mais la liste des comptes n\'a pas pu être lue.':'<b>Hors connexion</b> : comptes et réglages gardés sur cet appareil ; ils seront sur tous les appareils une fois connecté.';
   el.innerHTML=`<div class="eq-app mc-adm"><div class="mc"><nav class="mc-nav admNav" aria-label="Rubriques des réglages"><div class="mc-nav__titre">Réglages</div>${NAV.map(([k,ic,t,x])=>`<button type="button" data-av="${k}" class="mc-it${v===k?' on':''}"${v===k?' aria-current="page"':''}><span class="mc-ic" aria-hidden="true">${ic}</span><span class="mc-t">${t}</span>${x}</button>`).join('')}</nav>
     <div class="mc-main"><div class="admHead"><div><h3 style="margin:0">⚙ Administrateur</h3><div class="hint">${hint}</div></div></div>
-    ${srvKo()&&v!=='sandbox'?srvKoHTML():''}${srvKo()&&v==='people'?'':v==='people'?peopleHTML(me):v==='postes'?postesHTML():v==='options'?optionsHTML(me):v==='entreprise'?entrepriseHTML():v==='sandbox'&&A.sandboxHTML?A.sandboxHTML():whoHTML()}</div></div></div>`;
+    ${srvKo()&&v!=='sandbox'?srvKoHTML():''}${srvKo()&&v==='people'?'':v==='people'?peopleHTML(me):v==='orga'?orgaHTML():v==='postes'?postesHTML():v==='options'?optionsHTML(me):v==='entreprise'?entrepriseHTML():v==='sandbox'&&A.sandboxHTML?A.sandboxHTML():whoHTML()}</div></div></div>`;
   bind(el,me);if(v==='sandbox'&&A.sandboxBind)A.sandboxBind(el);}
 function paint0(){const el=admEl;if(!el)return;const me=currentAccount();
   if(premiumOn()){paintCadre(el,me);return;}
   el.innerHTML=`<div class="admHead"><div><h3 style="margin:0">⚙ Administrateur</h3><div class="hint">${admServer?'Comptes du serveur — ce que tu règles ici vaut sur tous les appareils.':srvKo()?'<b style="color:#b3261e">Serveur muet</b> : tu es connecté, mais la liste des comptes n\'a pas pu être lue.':'<b>Hors connexion</b> : comptes et réglages gardés sur cet appareil ; ils seront sur tous les appareils une fois connecté.'}</div></div>
-    <div class="admNav"><button data-av="people" class="${AD.view==='people'?'on':''}">👥 Personnes <b>${admRows.length}</b></button><button data-av="postes" class="${AD.view==='postes'?'on':''}">🧩 Postes</button><button data-av="who" class="${AD.view==='who'?'on':''}">🔎 Qui peut quoi ?</button><button data-av="options" class="${AD.view==='options'?'on':''}">🧪 Options${paliersOn()?' <b>●</b>':''}</button><button data-av="entreprise" class="${AD.view==='entreprise'?'on':''}">🏢 Entreprise</button>${A.sandboxHTML?`<button data-av="sandbox" class="${AD.view==='sandbox'?'on':''}">🧪 Bac à sable${A.state&&A.state.sandbox?' <b>●</b>':''}</button>`:''}</div></div>
-    ${srvKo()&&AD.view!=='sandbox'?srvKoHTML():''}${srvKo()&&AD.view==='people'?'':AD.view==='people'?peopleHTML(me):AD.view==='postes'?postesHTML():AD.view==='options'?optionsHTML(me):AD.view==='entreprise'?entrepriseHTML():AD.view==='sandbox'&&A.sandboxHTML?A.sandboxHTML():whoHTML()}`;
+    <div class="admNav"><button data-av="people" class="${AD.view==='people'?'on':''}">👥 Personnes <b>${admRows.length}</b></button><button data-av="orga" class="${AD.view==='orga'?'on':''}">🏛 Organisation</button><button data-av="postes" class="${AD.view==='postes'?'on':''}">🧩 Postes</button><button data-av="who" class="${AD.view==='who'?'on':''}">🔐 Accès par fonction</button><button data-av="options" class="${AD.view==='options'?'on':''}">🧪 Options${paliersOn()?' <b>●</b>':''}</button><button data-av="entreprise" class="${AD.view==='entreprise'?'on':''}">🏢 Entreprise</button>${A.sandboxHTML?`<button data-av="sandbox" class="${AD.view==='sandbox'?'on':''}">🧪 Bac à sable${A.state&&A.state.sandbox?' <b>●</b>':''}</button>`:''}</div></div>
+    ${srvKo()&&AD.view!=='sandbox'?srvKoHTML():''}${srvKo()&&AD.view==='people'?'':AD.view==='people'?peopleHTML(me):AD.view==='orga'?orgaHTML():AD.view==='postes'?postesHTML():AD.view==='options'?optionsHTML(me):AD.view==='entreprise'?entrepriseHTML():AD.view==='sandbox'&&A.sandboxHTML?A.sandboxHTML():whoHTML()}`;
   bind(el,me);if(AD.view==='sandbox'&&A.sandboxBind)A.sandboxBind(el);} /* 10/10 : bac à sable (données de test injectables / retirables, jamais envoyées au serveur) */
 /* ----- vue PERSONNES ----- */
 function peopleHTML(me){const rows=filtered();const nI=admRows.filter(r=>r.type==='interim').length,nV=admRows.filter(r=>r.type==='visiteur').length,nOff=admRows.filter(r=>!r.active).length,nAdm=admRows.filter(r=>r.admin).length,nInv=admRows.filter(r=>r.invite).length;
@@ -352,10 +357,101 @@ function posteTableHTML(){const caps=[['interim','Intérim.','plafond intérimai
   return `<div class="admMxWrap"><table class="admMx"><thead><tr><th class="mxl">Droit</th>${POSTES_DEF.map(p=>`<th style="border-top:3px solid ${FAM_COLOR[p[2]]}" title="${esc(p[1])}${posteDiff(p[0]).length?' — modifié':''}"><span>${esc(p[3])}</span><small>${countBy(p[0])||'·'}</small></th>`).join('')}${caps.map(c=>`<th class="mxcap" title="${c[2]}"><span>${c[1]}</span><small>plaf.</small></th>`).join('')}</tr></thead><tbody>
    ${GROUPS.map(g=>`<tr class="mxg"><td colspan="${POSTES_DEF.length+3}">${esc(g)}</td></tr>`+PERMS.filter(x=>x[2]===g).map(([k,lab])=>`<tr><td class="mxl" title="${esc(lab)}">${esc(lab.length>38?lab.slice(0,37)+'…':lab)}${PENDING.has(k)?' <span class="dim">◌</span>':''}</td>${POSTES_DEF.map(p=>{const on=posteRights(p[0])[k];const mod=(PR[p[0]]||{})[k]!==undefined;return `<td class="mxc ${on?'on':''} ${mod?'mod':''}" data-mx="${p[0]}|${k}" title="${esc(p[1])} — ${esc(lab)}${mod?' (modifié, défaut SCR : '+((DEFAULT_RIGHTS[p[0]]||{})[k]?'oui':'non')+')':''}">${on?'✓':'·'}</td>`;}).join('')}${caps.map(c=>`<td class="mxcap">${TYPE_CAP[c[0]][k]?'<span class="ok">✓</span>':'<span class="ko">✕</span>'}</td>`).join('')}</tr>`).join('')).join('')}<tr class="mxg"><td colspan="${POSTES_DEF.length+3}">Crédits d'annulation / semaine</td></tr><tr><td class="mxl" title="au-delà, demande au chef ; illimité pour qui corrige les fiches">Crédits / semaine</td>${POSTES_DEF.map(p=>{const r=posteRights(p[0]);const mod=(PR[p[0]]||{})['undo.credits']!==undefined;return r['weld.admin']?`<td class="mxcap" title="illimité (corrige les fiches)">∞</td>`:`<td class="mxc mxn ${mod?'mod':''}" data-mxc="${p[0]}" title="${esc(p[1])} — crédits par semaine (défaut SCR : ${defaultCredits(p[0])})">${posteCredits(p[0])}</td>`;}).join('')}<td class="mxcap" title="intérimaire : toujours une demande">0</td><td class="mxcap">—</td></tr></tbody></table></div>
    <div class="hint">Touche une case pour changer le droit du poste. Point orange = modifié par rapport aux défauts SCR. Les deux dernières colonnes sont les plafonds des intérimaires et des visiteurs (fixes).</div>`;}
+/* ----- vue ORGANISATION — 07/12 nuit (lot C, Ethan, Word v2 L4 : « un tableau clair de tout le monde et qui est son N+1 ; dans Administration, pas dans RH ») :
+   le tableau vient du module RH (tracerh.js : N+1 réglés, règles par métier, qui accorde les congés), par app.js → espace.js (espaceOrgaRender) ----- */
+function orgaHTML(){return `<div id="admOrga"><div class="card muted">Chargement de l'organisation…</div></div>`;}
+/** 07/12 nuit : ouvrir une rubrique de l'administration depuis un autre module (RH → « Régler dans Administration → Organisation ») */
+export function adminView(v){if(['people','orga','postes','who','options','entreprise','sandbox'].includes(v))AD.view=v;}
 /* ----- vue QUI PEUT QUOI ----- */
 /* 24/11 (Ethan, L35 : « réorganiser tout ce qui est droit admin, par module / fonctionnalité ») : la liste par module — chaque droit, combien de personnes l'ont ; touche → le détail dessous */
 function whoModsHTML(){const k=AD.who;return `<div class="card" data-whomods="1"><h3 style="margin:0 0 4px">Par module</h3><div class="hint" style="margin-bottom:6px">Chaque module, ses droits et le nombre de personnes qui les ont. Touche un droit : le détail (postes, personnes, d'où vient le droit) s'affiche dessous.</div>${GROUPS.map(g=>{const L=PERMS.filter(x=>x[2]===g);return `<details class="admMod" data-whog="${esc(g)}"${L.some(x=>x[0]===k)?' open':''}><summary><b>${esc(g)}</b> <span class="dim">· ${L.length} droit${L.length>1?'s':''}</span></summary>${L.map(([kk,l])=>{const n=admRows.filter(r=>effectiveRights(r)[kk]).length;return `<button type="button" class="admWhoR${kk===k?' on':''}" data-whok="${kk}" title="${esc(l)}"><span>${esc(l.split(' — ')[0])}</span><b>${n}</b></button>`;}).join('')}</details>`;}).join('')}</div>`;}
-function whoHTML(){return whoModsHTML()+whoOneHTML();}
+/* ----- vue ACCÈS PAR FONCTION — 07/12 nuit (lot C, Ethan, Word v2 L16 : « dans Administration, l'inverse : chercher une fonctionnalité, puis à partir de celle-ci
+   décider quel poste ou qui y a accès ; le qui peut quoi a l'air de le faire mais c'est pas super clair et très détaillé — qui peut poser des docs, qui juste en lecture,
+   qui voit rien ») : une fonction = un droit de LECTURE et / ou un droit d'ÉCRITURE de la liste des droits (rien de nouveau côté serveur) ; trois niveaux
+   (rien · lecture · écriture), réglés poste par poste (défauts des postes, app_settings.poste_rights) et en exception personne par personne (ajustement personnel). ----- */
+// {id, t (titre), r (droit de lecture ; null = tout le monde lit), w (droit d'écriture ; null = rien à écrire), L (libellés des niveaux), d (ce que ça veut dire)}
+const FN=[
+ {id:'chantier',t:'Voir les chantiers',r:'plan.view',w:null,d:'Le plan, les fiches de soudure, le récap. « Rien » : ne voit aucun chantier.'},
+ {id:'dossier',t:'Dossier administratif du chantier (DICT, PPSPS, plans d\'exé…)',r:'plan.view',w:'dossier.edit',d:'Lecture : ouvre les pièces. Écriture : dépose et retire des pièces.'},
+ {id:'conv',t:'Conversation du chantier',r:'plan.view',w:'conv.post',d:'Lecture : lit les messages. Écriture : écrit, notes sur le plan, photos.'},
+ {id:'taches',t:'Tâches de la conversation',r:'plan.view',w:'conv.task',d:'Écriture : crée et assigne des tâches.'},
+ {id:'s1',t:'Soudure : étape 1 (la soudure)',r:'plan.view',w:'weld.step1',d:'Écriture : prend la photo de sa soudure et la valide.'},
+ {id:'s1for',t:'Étape 1 pour le compte du soudeur',r:'plan.view',w:'weld.step1.for',d:'Écriture : prend la photo et la valide au nom du soudeur de l\'équipe.'},
+ {id:'s2',t:'Soudure : étape 2 (fils raccordés + DH)',r:'plan.view',w:'weld.step2'},
+ {id:'s3',t:'Soudure : étape 3 (manchon posé)',r:'plan.view',w:'weld.step3'},
+ {id:'s4',t:'Soudure : étape 4 (moussage + finition)',r:'plan.view',w:'weld.step4'},
+ {id:'extra',t:'Ajouter une soudure sur le plan',r:'plan.view',w:'weld.extra'},
+ {id:'transfer',t:'Transférer l\'avancement d\'une soudure',r:'plan.view',w:'weld.transfer'},
+ {id:'dh',t:'DH : mesures, défauts, bouclage',r:'plan.view',w:'dh.measure'},
+ {id:'corr',t:'Corriger une fiche de soudure',r:'plan.view',w:'weld.admin',d:'Écriture : contrôle, annuler une étape, remettre « à souder ».'},
+ {id:'undo',t:'Annuler ses propres saisies',r:null,w:'undo.own',L:{lecture:'Non',ecriture:'Oui'}},
+ {id:'undoval',t:'Valider les annulations des autres',r:null,w:'undo.validate',L:{lecture:'Non',ecriture:'Oui'}},
+ {id:'hydro',t:'Hydro : essais, hydrants, calendrier',r:'plan.view',w:'hydro'},
+ {id:'stock',t:'Stock du chantier : livraisons, zones',r:'plan.view',w:'stock.edit'},
+ {id:'phasage',t:'Phasage : phases, planning, marché',r:'plan.view',w:'phasage.edit'},
+ {id:'modifs',t:'Modifications du tracé (TS, compris, mémoire)',r:'plan.view',w:'ts.qualify'},
+ {id:'doe',t:'Export DOE (carnet, plan, photos)',r:null,w:'export.doe',L:{lecture:'Non',ecriture:'Oui'}},
+ {id:'qse',t:'QSE : accueils, quarts d\'heure, documents',r:'qse.sign',w:'qse.manage',L:{lecture:'Émarge'},d:'Lecture : lit et émarge. Écriture : crée les accueils et quarts d\'heure, dépose les documents.'},
+ {id:'pointer',t:'Pointer sa journée',r:null,w:'pointage.self',L:{lecture:'Non',ecriture:'Oui'}},
+ {id:'valider',t:'Valider les pointages de l\'équipe',r:null,w:'pointage.validate',L:{lecture:'Non',ecriture:'Oui'},d:'Le niveau (visa du chef, validation du conducteur, validation définitive) vient du poste.'},
+ {id:'tracer',t:'Traceur : créer / modifier un réseau',r:'plan.view',w:'site.tracer'},
+ {id:'versions',t:'Versions du plan (historique, restauration)',r:'plan.view',w:'site.versions'},
+ {id:'delete',t:'Supprimer un chantier',r:null,w:'site.delete',L:{lecture:'Non',ecriture:'Oui'}},
+ {id:'equipe',t:'Équipe et planning',r:'team.view',w:'planning.edit',d:'Lecture : voit l\'équipe (noms, postes). Écriture : place les équipes, fiche chantier.'},
+ {id:'rh',t:'RH : contrats et compteurs d\'heures',r:'rh.voir',w:'rh.edit'},
+ {id:'abs',t:'Absences et congés : saisir, accorder',r:null,w:'rh.abs',L:{lecture:'Non',ecriture:'Oui'}},
+ {id:'nav',t:'Navettes de paie : contrôler',r:null,w:'rh.nav',L:{lecture:'Non',ecriture:'Oui'}},
+ {id:'affaires',t:'Affaires : chiffrages, situations, facturation',r:'affaires.view',w:'affaires.edit'},
+ {id:'prix',t:'Base de prix SCR',r:null,w:'prix.edit',L:{lecture:'Non',ecriture:'Modifie'}},
+ {id:'flotte',t:'Flotte : véhicules, contrôles, affectations',r:null,w:'flotte.manage',L:{lecture:'Non',ecriture:'Gère'}},
+ {id:'mag',t:'Magasin : demandes, stock, réceptions',r:null,w:'mag.manage',L:{lecture:'Non',ecriture:'Gère'}},
+ {id:'com',t:'Communication interne : publier',r:null,w:'com.publier',L:{lecture:'Lit',ecriture:'Publie'},d:'Tout le monde lit. « Publie » : publie une info (actualités, résultats, événements).'},
+];
+FN.forEach(f=>{f.g=((PERMS.find(p=>p[0]===(f.w||f.r))||[])[2])||'Autres';});
+const FN_LAB={rien:'Rien',lecture:'Lecture',ecriture:'Écriture'};
+const fnShared=f=>f.r==='plan.view'&&f.id!=='chantier'; /* la lecture vient de « Voir les chantiers » */
+const fnLevels=f=>(f.w?[]:['rien','lecture']).concat(f.w?(f.r&&!fnShared(f)?['rien','lecture','ecriture']:['lecture','ecriture']):[]);
+const fnLab=(f,l)=>(f.L&&f.L[l])||FN_LAB[l];
+const fnLvl=(f,E)=>{const r=f.r?!!E[f.r]:true,w=f.w?!!E[f.w]:false;return w?'ecriture':r?'lecture':'rien';};
+const fnPatch=(f,l)=>{const o={};if(f.w)o[f.w]=l==='ecriture';if(f.r){if(l==='rien')o[f.r]=false;else if(l==='ecriture'||!fnShared(f))o[f.r]=true;}return o;};
+const capRights=(acc)=>{const base=posteRights(acc.poste);const cap=TYPE_CAP[acc.type]||null;const o={};PERMS.forEach(([k])=>{o[k]=!!base[k]&&!(cap&&cap[k]===false);});return o;};
+let CSSFN=false;function cssFn(){if(CSSFN||typeof document==='undefined')return;CSSFN=true;const st=document.createElement('style');st.id='css-fn-0812';st.textContent=`
+.fnL{display:flex;flex-direction:column}.fnL button{display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-top:1px solid var(--line,#eee);background:none;padding:10px 12px;min-height:44px;font-size:13.5px;cursor:pointer}
+.fnL button.on{background:#eef4fd;font-weight:700}.fnL button .n{font-size:11.5px;color:#6b6960;white-space:nowrap}.fnL button .n b{color:#1c3d6b}
+.fnSeg{display:inline-flex;border:1.5px solid #c9d6e8;border-radius:10px;overflow:hidden}.fnSeg button{min-height:40px;min-width:74px;padding:0 10px;border:0;border-left:1px solid #dbe3ef;background:#fff;font-size:12.5px;font-weight:700;color:#3b3a36;cursor:pointer}
+.fnSeg button:first-child{border-left:0}.fnSeg button.on.rien{background:#fdecec;color:#a01212}.fnSeg button.on.lecture{background:#e8f0fb;color:#1c3d6b}.fnSeg button.on.ecriture{background:#e6f6ea;color:#1d7a3a}
+.fnP{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 2px;border-bottom:1px solid #eeece6}.fnP .dim{font-size:11.5px}
+.fnW{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.fnW>div{border:1px solid #e3e1da;border-radius:10px;padding:8px}.fnW h4{margin:0 0 4px;font-size:12.5px}
+@media(max-width:640px){.fnW{grid-template-columns:1fr}.fnSeg button{min-width:64px}}
+.fnGrid{container-type:inline-size}@container (min-width:860px){.fnGrid>.fnListe{position:sticky;top:8px;max-height:calc(100vh - 40px);overflow:auto}}
+@supports (container-type:inline-size){.fnGrid{display:block}}@container (min-width:860px){.fnIn{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:12px;align-items:start}}`;document.head.appendChild(st);}
+function fnHTML(){cssFn();const f=FN.find(x=>x.id===AD.fn)||FN.find(x=>x.id==='dossier');AD.fn=f.id;const q=norm(AD.fnq||'');
+  const rows=admRows.filter(r=>r.active!==false&&!r.invite);const cnt=(F,l)=>rows.filter(r=>fnLvl(F,effectiveRights(r))===l).length;
+  const liste=[...new Set(FN.map(x=>x.g))].map(g=>{const L=FN.filter(x=>x.g===g&&(!q||norm(x.t+' '+(x.d||'')+' '+g+' '+((PERMS.find(p=>p[0]===x.w)||[])[1]||'')+' '+((PERMS.find(p=>p[0]===x.r)||[])[1]||'')).includes(q))); /* 08/12 : la recherche lit aussi le libellé des droits (« publier » → Communication interne) */if(!L.length)return '';
+    return `<details class="admMod"${q||L.some(x=>x.id===f.id)?' open':''}><summary><b>${esc(g)}</b> <span class="dim">· ${L.length}</span></summary><div class="fnL">${L.map(x=>`<button type="button" data-fn="${x.id}" class="${x.id===f.id?'on':''}"><span>${esc(x.t)}</span><span class="n">${x.w?'✎ <b>'+cnt(x,'ecriture')+'</b> · ':''}👁 <b>${cnt(x,'lecture')}</b></span></button>`).join('')}</div></details>`;}).join('')||'<div class="hint">Aucune fonction ne correspond.</div>';
+  const lv=fnLevels(f);
+  const postes=POSTES_DEF.filter(p=>p[0]!=='visiteur').map(p=>{const k=p[0];const cur=fnLvl(f,posteRights(k));const def=fnLvl(f,DEFAULT_RIGHTS[k]||{});const n=countBy(k);
+    return `<div class="fnP"><div><span class="famDot" style="background:${FAM_COLOR[p[2]]};display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px"></span><b>${esc(p[1])}</b> <span class="dim">· ${n} pers.${cur!==def?' · <b style="color:#b8560f">≠ SCR ('+esc(fnLab(f,def))+')</b>':''}</span></div>
+      <div class="fnSeg" role="group" aria-label="${esc(p[1])}">${lv.map(l=>`<button type="button" class="${l}${cur===l?' on':''}" data-fnp="${k}|${l}" aria-pressed="${cur===l}">${esc(fnLab(f,l))}</button>`).join('')}</div></div>`;}).join('');
+  const exc=rows.filter(r=>!r.admin&&((f.r&&r.rights&&r.rights[f.r]!==undefined)||(f.w&&r.rights&&r.rights[f.w]!==undefined)));
+  const excH=exc.length?exc.map(r=>{const l=fnLvl(f,effectiveRights(r)),lp=fnLvl(f,capRights(r));return `<div class="fnP"><div><b>${esc(r.name)}</b> <span class="dim">· ${esc(posteLabel(r.poste))} · son poste : ${esc(fnLab(f,lp))}</span></div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="admChip" style="background:${l==='ecriture'?'#e6f6ea':l==='lecture'?'#e8f0fb':'#fdecec'}">${esc(fnLab(f,l))}</span><button type="button" class="btn sm" data-fnx="${esc(r.id)}">↺ comme son poste</button></div></div>`;}).join(''):'<div class="dim" style="padding:4px 2px">aucune : chacun a ce que donne son poste</div>';
+  const cand=rows.filter(r=>!r.admin).sort((a,b)=>(a.name||'').localeCompare(b.name||'','fr'));
+  const add=`<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><select class="f" id="fnAddP" style="flex:2;min-width:180px;min-height:44px"><option value="">＋ Une exception pour…</option>${cand.map(r=>`<option value="${esc(r.id)}">${esc(r.name)} · ${esc(posteLabel(r.poste))}</option>`).join('')}</select><select class="f" id="fnAddL" style="flex:1;min-width:120px;min-height:44px">${lv.map(l=>`<option value="${l}">${esc(fnLab(f,l))}</option>`).join('')}</select><button type="button" class="btn primary" id="fnAddOk" style="min-height:44px">Ajouter</button></div>`;
+  const qui=lv.slice().reverse().map(l=>{const L=rows.filter(r=>fnLvl(f,effectiveRights(r))===l);return `<div><h4>${esc(fnLab(f,l))} · ${L.length}</h4>${L.length?L.map(r=>`<div class="dim" style="font-size:12.5px;color:#3b3a36">${esc(r.name)}${r.admin?' ★':''} <span class="dim">· ${esc(posteLabel(r.poste))}</span></div>`).join(''):'<div class="dim">personne</div>'}</div>`;}).join('');
+  return `<div class="fnGrid"><div class="fnIn"><div class="card fnListe"><h3 style="margin:0 0 4px">🔐 Accès par fonction</h3><div class="hint" style="margin-bottom:8px">Choisis une fonction : tu vois, poste par poste, qui n'y a pas accès, qui la consulte, qui peut écrire — et tu changes en un toucher (enregistré tout de suite). Une personne peut avoir une exception, en plus ou en moins de son poste. ★ administrateur : tout.</div>
+    <input class="f" id="fnQ" placeholder="🔍 Chercher une fonction (dossier, congés, planning, publier…)" value="${esc(AD.fnq||'')}" autocomplete="off" style="min-height:44px;margin-bottom:8px">${liste}</div>
+    <div class="card" data-fnone="${f.id}"><h3 style="margin:0 0 2px">${esc(f.t)}</h3><div class="hint" style="margin:0 0 6px">${esc(f.g)}${f.d?' · '+esc(f.d):''}${fnShared(f)?' Lecture : tous ceux qui voient les chantiers (fonction « Voir les chantiers »).':''}</div>
+    <div class="admGrp">Par poste</div>${postes}
+    <div class="admGrp">Exceptions personnelles (${exc.length})</div>${excH}${add}
+    <div class="admGrp">Qui a quoi aujourd'hui</div><div class="fnW">${qui}</div></div></div></div>`;}
+function bindFn(el){const f=FN.find(x=>x.id===AD.fn);if(!f)return;
+  const q=el.querySelector('#fnQ');if(q)q.oninput=()=>{AD.fnq=q.value;const pos=q.selectionStart;paint();const q2=document.getElementById('fnQ');if(q2){q2.focus();try{q2.setSelectionRange(pos,pos);}catch(e){}}};
+  el.querySelectorAll('[data-fn]').forEach(b=>b.onclick=()=>{AD.fn=b.dataset.fn;paint();setTimeout(()=>{try{const d=document.querySelector('[data-fnone]');if(d)d.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){}},60);});
+  el.querySelectorAll('[data-fnp]').forEach(b=>b.onclick=async()=>{const [p,l]=b.dataset.fnp.split('|');if(fnLvl(f,posteRights(p))===l)return;const r=await setPosteRightsMulti(p,fnPatch(f,l));if(r.error){A.toast('Refusé : '+r.error);return;}A.toast(`${POSTES[p]} · ${f.t} : ${fnLab(f,l)} (${r.where})`);await syncRoles(admRows);paint();});
+  const setPers=async(acc,l)=>{const pt=fnPatch(f,l);const base=capRights(acc);const rights={...(acc.rights||{})};Object.entries(pt).forEach(([k,v])=>{if(v===!!base[k])delete rights[k];else rights[k]=v;});const r=await updateAccount(acc,{rights});if(r.error){A.toast('Refusé : '+r.error);return false;}acc.rights=rights;return r;};
+  el.querySelectorAll('[data-fnx]').forEach(b=>b.onclick=async()=>{const acc=rowOf(b.dataset.fnx);if(!acc)return;const rights={...(acc.rights||{})};if(f.r)delete rights[f.r];if(f.w)delete rights[f.w];const r=await updateAccount(acc,{rights});if(r.error){A.toast('Refusé : '+r.error);return;}acc.rights=rights;A.toast(acc.name+' · '+f.t+' : comme son poste');paint();});
+  const ok=el.querySelector('#fnAddOk');if(ok)ok.onclick=async()=>{const id=el.querySelector('#fnAddP').value,l=el.querySelector('#fnAddL').value;const acc=rowOf(id);if(!acc){A.toast('Choisis une personne');return;}const r=await setPers(acc,l);if(r){A.toast(acc.name+' · '+f.t+' : '+fnLab(f,l)+' ('+r.where+')');paint();}};}
+function whoHTML(){return fnHTML();} /* 07/12 nuit (lot C) : « Qui peut quoi ? » devient « Accès par fonction » ; whoModsHTML / whoOneHTML gardés (plus affichés) */
 function whoOneHTML(){const k=AD.who;const lab=(PERMS.find(p=>p[0]===k)||[])[1]||k;const have=admRows.filter(r=>effectiveRights(r)[k]);const not=admRows.filter(r=>!effectiveRights(r)[k]);const postes=POSTES_DEF.filter(p=>posteRights(p[0])[k]);
   const line=r=>{const o=rightOrigin(r,k);return `<div class="admWhoL"><span class="ini sm" style="background:${famColor(r.poste)}">${esc(ini(r.name))}</span><span style="flex:1;min-width:0"><b>${esc(r.name)}</b> <span class="dim">· ${esc(posteLabel(r.poste))}${r.type!=='salarie'?' · '+esc(TYPES[r.type]):''}</span></span>${chip(ORIGIN_LABEL[o]||o,o==='admin'?'#f3eefc':o==='perso+'?'#e6f6ea':o==='perso-'?'#fdecec':o==='plafond'?'#fff0e3':'#f1f0eb',o==='admin'?'#6b4bd6':o==='perso+'?'#1d7a3a':o==='perso-'?'#a01212':o==='plafond'?'#b8560f':'#555')}</div>`;};
   return `<div class="card"><label class="f">Un droit</label><select class="f" id="admWho">${GROUPS.map(g=>`<optgroup label="${esc(g)}">${PERMS.filter(x=>x[2]===g).map(([kk,l])=>`<option value="${kk}" ${kk===k?'selected':''}>${esc(l)}</option>`).join('')}</optgroup>`).join('')}</select>
@@ -366,7 +462,8 @@ function whoOneHTML(){const k=AD.who;const lab=(PERMS.find(p=>p[0]===k)||[])[1]|
 /* ----- liaisons ----- */
 function rowOf(id){return admRows.find(r=>String(r.id)===String(id));}
 function bind(el,me){const rerender=async()=>{const {rows,server}=await listAccounts();admRows=rows;admServer=server;paint();};
-  el.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{AD.view=b.dataset.av;paint();});{const rl=el.querySelector('#admReload');if(rl)rl.onclick=async()=>{rl.disabled=true;rl.textContent='Lecture…';await rerender();};}if(AD.view==='options'){bindOptions(el);return;}if(AD.view==='entreprise'){bindEntreprise(el);return;}if(AD.view==='people')bindPalSwitch(el); /* 2910i : la bannière des paliers est aussi en tête des Personnes */
+  el.querySelectorAll('[data-av]').forEach(b=>b.onclick=()=>{AD.view=b.dataset.av;paint();});
+  if(AD.view==='orga'){const o=el.querySelector('#admOrga');if(o){if(A.orgaRender)A.orgaRender(o);else o.innerHTML='<div class="card muted">Organisation indisponible.</div>';}return;} /* 07/12 nuit (lot C) */{const rl=el.querySelector('#admReload');if(rl)rl.onclick=async()=>{rl.disabled=true;rl.textContent='Lecture…';await rerender();};}if(AD.view==='options'){bindOptions(el);return;}if(AD.view==='entreprise'){bindEntreprise(el);return;}if(AD.view==='people')bindPalSwitch(el); /* 2910i : la bannière des paliers est aussi en tête des Personnes */
   const q=el.querySelector('#admQ');if(q){q.oninput=()=>{AD.q=q.value;const rows=filtered();el.querySelector('#admList').innerHTML=listHTML(rows,me);el.querySelector('#admCountN').textContent=countTxt(rows.length);bindList(el,me,rerender);};}
   [['admFam','fam'],['admPoste','poste'],['admType','type'],['admEtat','etat'],['admSort','sort']].forEach(([id,k])=>{const s=el.querySelector('#'+id);if(s)s.onchange=()=>{AD[k]=s.value;if(k==='fam'&&AD.poste&&POSTE_FAM[AD.poste]!==AD.fam)AD.poste='';paint();};});
   const bn=el.querySelector('#admNew');if(bn)bn.onclick=()=>admNewModal(rerender);const bb=el.querySelector('#admBulk');if(bb)bb.onclick=()=>admBulkModal(rerender);const bcs=el.querySelector('#admCodes');if(bcs)bcs.onclick=()=>admCodesBatch(rerender);
@@ -382,6 +479,7 @@ function bind(el,me){const rerender=async()=>{const {rows,server}=await listAcco
     const md=document.getElementById('modal');md.querySelector('#mc-ok').onclick=async()=>{const r=await setPosteCredits(p,md.querySelector('#mc-n').value);A.closeModal();A.toast(r.error?('Refusé : '+r.error):(POSTES[p]+' : '+posteCredits(p)+' crédits / semaine'));paint();};md.querySelector('#mc-def').onclick=async()=>{const r=await setPosteCredits(p,null);A.closeModal();A.toast(r.error?('Refusé : '+r.error):(POSTES[p]+' : défaut SCR'));paint();};});
   const pr=el.querySelector('#admPReset');if(pr)pr.onclick=async()=>{const r=await resetPoste(AD.pp);A.toast(r.error?('Refusé : '+r.error):POSTES[AD.pp]+' : défauts SCR rétablis');await syncRoles(admRows);paint();};
   el.querySelectorAll('[data-mx]').forEach(td=>td.onclick=async()=>{const [p,k]=td.dataset.mx.split('|');const on=!posteRights(p)[k];const r=await setPosteRight(p,k,on);if(r.error){A.toast('Refusé : '+r.error);return;}A.toast(`${POSTES[p]} : « ${(PERMS.find(x=>x[0]===k)||[])[1]} » → ${on?'autorisé':'retiré'}`);await syncRoles(admRows);const wrap=el.querySelector('.admMxWrap');const sl=wrap?wrap.scrollLeft:0,st=wrap?wrap.scrollTop:0;paint();const w2=el.querySelector('.admMxWrap');if(w2){w2.scrollLeft=sl;w2.scrollTop=st;}});
+  if(AD.view==='who')bindFn(el); /* 07/12 nuit (lot C) : accès par fonction */
   const who=el.querySelector('#admWho');if(who)who.onchange=()=>{AD.who=who.value;paint();};
   el.querySelectorAll('[data-whok]').forEach(b=>b.onclick=()=>{AD.who=b.dataset.whok;paint();setTimeout(()=>{try{const d=document.getElementById('admWho');if(d)d.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){}},60);}); /* 24/11 : la liste par module */}
 function bindList(el,me,rerender){

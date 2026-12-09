@@ -80,10 +80,10 @@ await page.evaluate(()=>{const b=document.querySelector('#eq-app .pi-tray [data-
 await page.evaluate(()=>{const b=document.querySelector('#eq-app #pi-panel [data-act="pi"][data-v^="site|"]');if(b)b.click();});await wait(350);
 o.jours=await page.evaluate(()=>[...document.querySelectorAll('#eq-app #pi-panel [data-v^="day|"]')].map(b=>b.dataset.v.slice(4)+(b.classList.contains('active')?'✓':'·')+' '+(b.querySelector('small')||{}).textContent));
 await page.evaluate(()=>{const b=document.querySelector('#eq-app #pi-panel [data-v="close|"]');if(b)b.click();});await wait(300);
-await page.evaluate(()=>{const b=document.querySelector('#eq-app [data-act="plvue"][data-v="grille"]');if(b)b.click();});await wait(400);
+await page.evaluate(()=>window.TRACE.espace.plVue('grille'));await wait(400); /* 08/12 (lot C) : plus de bouton « Grille » (planning par chantier seulement) ; la vue reste */
 o.grille=await page.evaluate(()=>{const tr=document.querySelector('#eq-app table.pg tr[data-pgp="l:karim"]');return tr?[...tr.querySelectorAll('td')].map(td=>td.textContent.replace(/\s+/g,' ').trim()):null;});
 o.carteGrille=await page.evaluate(()=>!!document.getElementById('pi-abs'));
-await page.evaluate(()=>{const b=document.querySelector('#eq-app [data-act="plvue"][data-v="chantiers"]');if(b)b.click();});await wait(300);
+await page.evaluate(()=>window.TRACE.espace.plVue('chantiers'));await wait(300);
 console.log('r4) planning :',J(o));
 C.r4=!!o.carte&&/Absents cette semaine/.test(o.carte.titre)&&!!o.carte.karim&&/Congés payés : mer\., jeu\./.test(o.carte.karim)&&!!o.puce&&/libre lun\., mar\., ven\. · 🏖 absent mer\., jeu\./.test(o.puce)&&/🏖 1 absent/.test(o.sum)&&o.leg
   &&o.jours.length===5&&/^2026-12-02· 🏖 absent$/.test(o.jours[2])&&/^2026-12-03· 🏖 absent$/.test(o.jours[3])&&/^2026-11-30✓/.test(o.jours[0])&&/^2026-12-04✓/.test(o.jours[4])

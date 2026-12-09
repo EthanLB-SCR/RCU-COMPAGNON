@@ -22,6 +22,7 @@ function lineExtras(l,etude){const o={};const st=l.parent?null:normEnd(l.startTy
   if(etude||l.tranche!=null){const op=l.tranche==='option';o.tranche=op?'option':'ferme';if(op)o.option=Math.max(1,parseInt(l.option,10)||1);}
   if(etude||l.v0!=null||l.vm!=null){const v0=Math.max(1,parseInt(l.v0,10)||1);o.v0=v0;o.vm=Math.max(1,parseInt(l.vm,10)||v0);}
   if(Array.isArray(l.sv)&&Array.isArray(l.pts)&&l.sv.length===l.pts.length-1)o.sv=l.sv.map(v=>Math.max(1,parseInt(v,10)||1)); // 16/10 soir (lot TB, K3) : version de chaque tronçon de l'axe (tronçon i = axis[i] → axis[i+1])
+  if(Array.isArray(l.pens)&&l.pens.length)o.pens=l.pens.filter(p=>p&&isFinite(+p.m)).map(p=>({id:String(p.id||''),m:r3(p.m)})); // 08/12 (lot C, Ethan L20) : pénétrations de bâtiment dessinées (quantitatif exact, plan de l'appli)
   if(l.aff)o.aff=String(l.aff); // 16/10 soir (lot MU) : ligne d'une affaire rattachée au chantier (sans aff = affaire d'origine)
   return o;}
 // zones de chiffrage (C4) : [{id, nom, lines}] — seulement les lignes enregistrées, une ligne dans une seule zone (la première qui la cite)

@@ -37,7 +37,7 @@ const MOTIFS=['Pas d\'avancement facturable','En attente du BDC client','Situati
 const WRITE_ACTS=new Set(['paramOk','factureOk','depenseOk','travauxFinisOk','terminerOk','rouvrir','grilleOk','repriseOk']);
 /* rôle dans le module (droits de la maquette) d'après le compte connecté — passation § 5 */
 function roleDe(me,ctx){if(!me)return null;const fam=POSTE_FAM[me.poste]||'';
-  if(me.admin||fam==='direction'||me.poste==='resp_exploitation'||me.poste==='resp_operations')return 'direction';
+  if(me.admin||fam==='direction'||me.poste==='resp_exploitation'||me.poste==='resp_secteur'||me.poste==='resp_operations')return 'direction'; /* 07/12 nuit : + responsable de secteur */
   if(me.poste==='charge_affaires'||me.poste==='resp_commercial')return 'ca';
   if(me.poste==='conducteur')return 'cond';
   if(me.poste==='chef')return 'chef';

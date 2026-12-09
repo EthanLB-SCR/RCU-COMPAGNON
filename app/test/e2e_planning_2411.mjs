@@ -11,9 +11,9 @@
 //  p4  Ethan publie l'Ouest → registre planpub « 2026-W49|ouest » ; la fenêtre du mail s'ouvre : objet, destinataires, copie RH / conducteurs, sans adresse : Karim
 //  p5  Karim voit sa semaine (Villefictive — Centre) ; Julien, placé sur un chantier d'Île-de-France pas publié, ne voit toujours rien ; un changement après
 //      publication est visible tout de suite
-//  p6  export du secteur : une page « Planning semaine 49 — Ouest » (A4 paysage) avec la ligne de Karim
+//  p6  export du secteur : une page « Planning des équipes — semaine 49 », Ouest (A4 paysage, 08/12 : une carte par chantier) avec la ligne de Karim
 //  p7  « Retirer la publication » → Karim ne voit plus S49 ; la semaine en cours reste visible
-//  p8  téléphone 390 px : grille sans débordement de page ; console propre
+//  p8  téléphone 390 px : le planning par chantier (08/12 : plus de grille) sans débordement ; console propre
 import { chromium } from 'playwright';
 const BASE=process.env.BASE||'http://localhost:8765';
 const browser=await chromium.launch({headless:true, executablePath: process.env.CHROMIUM_PATH||undefined});
@@ -36,7 +36,7 @@ const S49=['2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04'];
 await openPlanning();await page.evaluate(()=>{const b=[...document.querySelectorAll('#eq-app [data-act="plweek"]')].find(x=>x.dataset.v==='1');if(b)b.click();});await wait(400);
 await page.evaluate(()=>{const s=document.querySelector('#eq-app select[data-chg="plSect"]');if(s){s.value='ouest';s.dispatchEvent(new Event('change',{bubbles:true}));}});await wait(400);
 let out={pub:await page.evaluate(()=>{const c=document.querySelector('#eq-app [data-plpub]');return c?c.dataset.plpub+' | '+c.textContent.replace(/\s+/g,' ').slice(0,160):'';})};
-await act('plvue','grille');
+await page.evaluate(()=>window.TRACE.espace.plVue('grille'));await wait(350); /* 08/12 (lot C, Ethan L8 : « planning par chantier seulement ») : plus de bouton « Grille » ; la vue reste là pour ce test */
 out.grille=await page.evaluate(()=>{const t=document.querySelector('#eq-app table.pg');if(!t)return null;return {cols:t.querySelectorAll('thead th').length,rows:t.querySelectorAll('tbody tr[data-pgp]').length,noms:[...t.querySelectorAll('tbody tr[data-pgp] .pg-n')].map(x=>x.textContent).slice(0,6),tri:!!document.querySelector('#eq-app .pi-trayc')};});
 console.log('p1)',J(out));C.p1=/^non \| 📣 Semaine 49 · Ouest/.test(out.pub)&&/Pas encore publiée/.test(out.pub)&&!!out.grille&&out.grille.cols===6&&out.grille.rows>=2&&out.grille.noms.some(n=>/Karim/.test(n))&&!out.grille.tri;
 // ── p2) placer dans la grille
@@ -74,14 +74,15 @@ C.p5=/Villefictive\s*(—\s*)?Centre/.test(out.k.sem)&&!out.k.nonpub&&out.k.plan
 await as('ethan');await openPlanning();await page.evaluate(()=>{const b=[...document.querySelectorAll('#eq-app [data-act="plweek"]')].find(x=>x.dataset.v==='1');if(b)b.click();});await wait(400);
 const [pop]=await Promise.all([ctx.waitForEvent('page',{timeout:8000}).catch(()=>null),page.evaluate(()=>{const b=document.querySelector('#eq-app [data-act="plexport"][data-v="2026-W49|ouest"]');b.click();})]);
 out={pop:!!pop};if(pop){await pop.waitForLoadState().catch(()=>{});await pop.waitForTimeout(300);out.t=await pop.title().catch(()=>'');out.txt=await pop.evaluate(()=>document.body.textContent.replace(/\s+/g,' ')).catch(()=>'');out.page=await pop.evaluate(()=>[...document.querySelectorAll('style')].map(s=>s.textContent).join('').includes('A4 landscape')).catch(()=>false);await pop.close().catch(()=>{});}
-console.log('p6)',J({pop:out.pop,t:out.t,txt:(out.txt||'').slice(0,220),page:out.page}));C.p6=out.pop&&/Planning semaine 49 — Ouest/.test(out.t)&&/Karim B\./.test(out.txt)&&/Villefictive — Centre/.test(out.txt)&&!/Julien/.test(out.txt)&&out.page;
+console.log('p6)',J({pop:out.pop,t:out.t,txt:(out.txt||'').slice(0,220),page:out.page}));C.p6=out.pop&&/Planning des équipes — semaine 49/.test(out.t)&&/Ouest/.test(out.txt)&&/Karim B\./.test(out.txt)&&/Villefictive — Centre/.test(out.txt)&&!/Julien/.test(out.txt)&&out.page;
 // ── p7) retirer la publication
 await act('plunpub','2026-W49|ouest');out={reg:await page.evaluate(()=>window.TRACE.reg.all('planpub').length)};out.k=await semK();
 out.cours=await page.evaluate(async()=>{const nx=document.querySelector('#eq-app [data-act="plansem"][data-v="0"]');if(nx)nx.click();await new Promise(r=>setTimeout(r,300));return (document.querySelector('#eq-app .eq-semaine')||{textContent:''}).textContent.replace(/\s+/g,' ');});
 console.log('p7)',J({reg:out.reg,k:out.k.sem.slice(0,120),nonpub:out.k.nonpub,cours:out.cours.slice(0,160)}));C.p7=out.reg===0&&!/Villefictive/.test(out.k.sem)&&out.k.nonpub&&/Villefictive\s*(—\s*)?Nord/.test(out.cours);
 // ── p8) téléphone
 await page.setViewportSize({width:390,height:844});await as('ethan');await openPlanning();await page.evaluate(()=>{const b=[...document.querySelectorAll('#eq-app [data-act="plweek"]')].find(x=>x.dataset.v==='1');if(b)b.click();});await wait(400);
-out=await page.evaluate(()=>{const w=document.querySelector('#eq-app .pg-wrap');return {doc:document.documentElement.scrollWidth,grille:!!w,scroll:w?w.scrollWidth>w.clientWidth:false,cellH:Math.round(((document.querySelector('#eq-app .pg-cell')||{getBoundingClientRect:()=>({height:0})}).getBoundingClientRect()).height)};});
-console.log('p8)',J(out));C.p8=out.doc<=390&&out.grille&&out.cellH>=44;
+await page.evaluate(()=>window.TRACE.espace.plVue('chantiers'));await wait(400); /* 08/12 (lot C) : le planning par chantier (une carte par chantier) */
+out=await page.evaluate(()=>{const c=document.querySelector('#eq-app .pi-site');const r=document.querySelector('#eq-app .pi-site button.pi-row');return {doc:document.documentElement.scrollWidth,cartes:document.querySelectorAll('#eq-app .pi-site').length,grille:!!document.querySelector('#eq-app .pg-wrap'),deb:c?Math.round(c.getBoundingClientRect().right-innerWidth):99,rowH:r?Math.round(r.getBoundingClientRect().height):0};});
+console.log('p8)',J(out));C.p8=out.doc<=390&&out.cartes>=1&&!out.grille&&out.deb<=0&&out.rowH>=40;
 C.p9=!logs.length;if(logs.length)console.log('logs',J(logs.slice(0,4)));
 const ko=Object.keys(C).filter(k=>!C[k]);console.log('RESULTAT',J(C),ko.length?'ECHEC '+ko.join(','):'TOUT VERT');await browser.close();

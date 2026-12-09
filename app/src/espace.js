@@ -7,6 +7,7 @@
 //   · les sources pas encore branchées (tâches, binômes, stock et engins du chantier, planning, météo, productions, demandes) sont à null → la carte ne s'affiche pas,
 //     au lieu d'inventer des données (lots suivants : planning + météo, productions, validation en deux temps, habilitations RH).
 // Kit avatar : src/avatar.js (repris tel quel). Enveloppe avModele() : pas de médaille d'ancienneté hors travail (règle SCR, à reporter dans le kit).
+import {LOGO_PNG} from './charte.js'; // 08/12 (lot C) : le planning imprimé porte le logo SCR
 import {icone as icoMod} from './icones.js'; /* 01/11 soir (identité Tracé, étape 2) : icônes des modules de la charte */
 import {avatarModele,avatarSVG,avatarMedaillon,EditorLogic} from './avatar.js';
 import {POSTES_DEF,FAM_COLOR,POSTE_FAM} from './acces.js';
@@ -41,12 +42,12 @@ let PENDING=[];           // écritures en attente de réseau [{kind:'people',ke
 let LOADED=false;
 let ACC_CACHE=null;      // dernière liste de comptes connue (kv), pour l'annuaire hors connexion
 const FAM_LABEL={direction:'Direction',encadrement:'Encadrement',terrain:'Terrain',support:'Support',exterieur:'Extérieur'};
-const PICTO={gerant:'🔑',dir_adjointe:'🔑',dir_technique:'📐',resp_exploitation:'⭐',resp_operations:'⭐',conducteur:'📋',chef:'🦺',soudeur:'⚡',tuyauteur:'🔧',manchonneur:'🧪',activites_specifiques:'🧰',chauffeur_engin:'🚜',autre:'🧰',resp_rh:'🗂️',assist_rh:'🗂️',charge_dev_rh:'🗂️',resp_admin_fin:'🧾',resp_commercial:'🤝',charge_affaires:'🤝',resp_flotte:'🚚',referent_magasin:'📦',visiteur:'👤'};
+const PICTO={gerant:'🔑',dir_adjointe:'🔑',dir_technique:'📐',resp_secteur:'🧭',resp_exploitation:'⭐',resp_operations:'⭐',conducteur:'📋',chef:'🦺',referent_dh:'📡',soudeur:'⚡',tuyauteur:'🔧',manchonneur:'🧪',activites_specifiques:'🧰',chauffeur_engin:'🚜',autre:'🧰',resp_rh:'🗂️',assist_rh:'🗂️',charge_dev_rh:'🗂️',resp_admin_fin:'🧾',resp_commercial:'🤝',charge_affaires:'🤝',resp_flotte:'🚚',referent_magasin:'📦',visiteur:'👤'};
 const POSTES_ESP=Object.fromEntries(POSTES_DEF.map(([k,label,fam])=>[k,{label,fam,picto:PICTO[k]||'👤'}])); // déjà rangé par famille : direction, encadrement, terrain, support, extérieur
 const FAMILLES_ESP=Object.fromEntries(Object.keys(FAM_LABEL).map(k=>[k,{label:FAM_LABEL[k],couleur:FAM_COLOR[k]}]));
 // poste de l'appli (22) → poste du kit (8). « Activités spécifiques RCU » et « Aide de chantier » : tenue terrain sans récompense (chef) — hypothèse à confirmer. Visiteur : pas d'avatar.
 const AVATAR_POSTES={soudeur:'soudeur',tuyauteur:'tuyauteur',manchonneur:'manchonneur',chauffeur_engin:'chauffeur',chef:'chef',activites_specifiques:'chef',autre:'chef',conducteur:'conducteur',
-  resp_exploitation:'responsable',resp_operations:'responsable',gerant:'responsable',dir_adjointe:'responsable',dir_technique:'responsable',
+  resp_secteur:'responsable',referent_dh:'conducteur',resp_exploitation:'responsable',resp_operations:'responsable',gerant:'responsable',dir_adjointe:'responsable',dir_technique:'responsable',
   resp_rh:'bureau',assist_rh:'bureau',charge_dev_rh:'bureau',resp_admin_fin:'bureau',resp_commercial:'bureau',charge_affaires:'bureau',resp_flotte:'bureau',referent_magasin:'bureau'};
 /* 14/10 nuit (passeport de prévention) : formations et habilitations génériques (intitulés réglementaires), durée de validité usuelle en années (ans), postes concernés ;
    les clés existantes sont gardées (données déjà saisies) ; chef : AIPR encadrant (au lieu de l'AIPR opérateur) */
@@ -82,7 +83,8 @@ const m3dAccueil=(me,o)=>{for(const m of EXTS()){if(!m.accueil)continue;try{cons
 /* ── DATA : l'état de l'appli, dans la forme attendue par les gabarits de la maquette ── */
 function buildData(){
   const now=new Date();const today=TODAY();const nowHM=pad(now.getHours())+':'+pad(now.getMinutes()); /* TODAY() : date du jour, ou date figée par un test */
-  const live=A.accounts();if(live&&live.length&&live!==ACC_CACHE){ACC_CACHE=live;kvSet('trace:accountsCache',live.map(a=>Object.assign({},a)));} /* liste des comptes gardée pour le hors-connexion (annuaire) */
+  const live0=A.accounts();const live=live0&&(live0.length||A.state.cloudUser)?live0:null; /* 08/12 (lot C) : hors connexion (démo), une liste de comptes VIDE (Administration ouverte sans serveur) ne vide plus l'annuaire : les personnages restent (Organisation, RH) */
+  if(live&&live.length&&live!==ACC_CACHE){ACC_CACHE=live;kvSet('trace:accountsCache',live.map(a=>Object.assign({},a)));} /* liste des comptes gardée pour le hors-connexion (annuaire) */
   const accs=(live||ACC_CACHE||(A.state.cloudUser?[]:A.personas())).concat(A.state.sandbox&&A.state.cloudUser?A.personas():[]).filter(a=>a&&a.poste!=='visiteur'&&(a.active!==false||a.invite)); /* bac à sable (10/10) : les personnages de démo s'ajoutent aux vrais comptes */
   const cur=A.current();if(cur&&cur.poste!=='visiteur'&&!accs.some(a=>personKey(a)===personKey(cur)))accs.push(cur); /* la personne connectée est toujours là, même avant la liste des comptes */
   provAll().forEach(p=>{if(!accs.some(a=>personKey(a)===personKey(p)))accs.push(p);}); /* 12/10 : « raccourci rapide » — une personne créée depuis le planning (sans compte encore) se place comme les autres ; un administrateur finalise l'accès */
@@ -119,7 +121,7 @@ function saveCompteurs(key,patch){const x=PEOPLE[key]||(PEOPLE[key]={});x.compte
   if(!String(key).includes('@'))return; /* personnage de démo : appareil seulement */
   const w=PENDING.find(q=>q.kind==='people'&&q.key===key&&q.part==='compteurs');if(w)w.value=Object.assign({},w.value||{},patch);else PENDING.push({kind:'people',key,part:'compteurs',value:Object.assign({},patch)});kvSet('trace:espacePending',PENDING);
   clearTimeout(flushT);flushT=setTimeout(()=>flushPending().catch(e=>console.warn(e)),700);}
-function savePointage(row){const i=POINTAGES.findIndex(x=>x.p===row.p&&x.d===row.d);if(i>=0)POINTAGES[i]=row;else POINTAGES.push(row);kvSet('trace:pointages',POINTAGES);
+function savePointage(row){(row.val||[]).forEach(v=>{if(v&&v.by&&!v.n)v.n=nivDe(pers(v.by));}); /* 07/12 nuit (lot C) : le niveau de chaque validation (1 visa chef, 2 conducteur, 3 définitive) */const i=POINTAGES.findIndex(x=>x.p===row.p&&x.d===row.d);if(i>=0)POINTAGES[i]=row;else POINTAGES.push(row);kvSet('trace:pointages',POINTAGES);
   if(!String(row.p).includes('@'))return;const clean={p:row.p,d:row.d,site:row.site||null,events:row.events||[],status:row.status||'declare',val:row.val||[],corr:row.corr||null};
   PENDING=PENDING.filter(w=>!(w.kind==='pt'&&w.row.p===row.p&&w.row.d===row.d));PENDING.push({kind:'pt',row:clean});kvSet('trace:espacePending',PENDING);
   clearTimeout(flushT);flushT=setTimeout(()=>flushPending().catch(e=>console.warn(e)),700);}
@@ -277,7 +279,7 @@ export const planningRules=()=>PL_RULES;
    visibles. Réglage d'entreprise (administrateur) : PL_RULES.publier — oui par défaut. ── */
 const pubRow=(wk,sec)=>{const r=regGet('planpub',wk+'|'+(sec||'*'));return r&&!r.deleted?r:null;}; /* une publication retirée reste dans le registre, marquée retirée */
 const pubOk=(wk,sec)=>!!(pubRow(wk,'*')||(sec&&pubRow(wk,sec)));
-const planEditeur=p=>!!p&&(!!p.admin||can(p,'planning.edit')||RH.includes(p.poste)||p.poste==='resp_exploitation'||p.poste==='resp_operations'||((POSTES_ESP[p.poste]||{}).fam==='direction')); /* même règle qu'accueilType (rh / direction), sans DATA : appelée pendant buildData */
+const planEditeur=p=>!!p&&(!!p.admin||can(p,'planning.edit')||RH.includes(p.poste)||p.poste==='resp_exploitation'||p.poste==='resp_secteur'||p.poste==='resp_operations'||((POSTES_ESP[p.poste]||{}).fam==='direction')); /* même règle qu'accueilType (rh / direction), sans DATA : appelée pendant buildData */
 function planVisible(all,viewer,chantiers,people){if(PL_RULES.publier===false||!viewer||planEditeur(viewer))return all;const cur=weekKey(todayLive());
   const sec=new Map((chantiers||[]).map(c=>[c.id,c.secteur||'']));const ps=new Map((people||[]).map(p=>[p.id,secteurDe(p)||'']));const out={};
   Object.keys(all).forEach(k=>{const m=all[k]||{};const o={};Object.keys(m).forEach(d=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(d)){o[d]=m[d];return;}const w=weekKey(d);if(w<=cur){o[d]=m[d];return;}
@@ -482,7 +484,7 @@ const ptsAValider=me=>DATA.pointages.filter(x=>ptMine(x,me)&&aValider(x,me));
 function accueilType(p){
   if(p.poste==='chef'||p.poste==='conducteur')return 'chef';
   if(RH.includes(p.poste))return 'rh';
-  if(poste(p).fam==='direction'||p.poste==='resp_exploitation'||p.poste==='resp_operations')return 'direction';
+  if(poste(p).fam==='direction'||p.poste==='resp_exploitation'||p.poste==='resp_secteur'||p.poste==='resp_operations')return 'direction';
   return 'terrain';
 }
 
@@ -555,24 +557,41 @@ function statutPt(x){
   const c=calc(x);
   if(c.manque&&x.status==='declare')return {k:'bad',mot:'Fin manquante'};
   if(c.enCours)return {k:'off',mot:c.etat==='p'?'En pause':c.etat==='i'?'En route':'En cours'};
-  if(valFinal(x)){const v=pers(x.val.filter(v=>!estChef(v.by)).pop().by);return {k:'ok',mot:'Validé par '+(v.poste==='conducteur'?'le conducteur':v.prenom)}}
+  if(valDef(x)){const v=dernNiv(x,3);return {k:'ok',mot:'Validé définitivement'+(v?' par '+pers(v.by).prenom:'')};} /* 07/12 nuit (lot C) : 3e niveau */
+  if(valFinal(x)){const v=pers(dernNiv(x,2).by);return {k:'ok',mot:'Validé par '+(v.poste==='conducteur'?'le conducteur':v.prenom)+' · attend la validation définitive'}}
   if(x.status==='corrige')return {k:'ink',mot:'Corrigé par le chef · attend le conducteur'};
-  if(x.val.length)return {k:'ok',mot:'Validé par le chef · attend le conducteur'}; /* 31/10 (lot PI) : l'étape suivante est dite (le gars voit où en est sa journée) */
-  return {k:'warn',mot:valChef(x)?'Déclaré · à valider par le conducteur':'Déclaré · à valider par le chef'};
+  if(aNiv(x,1))return {k:'ok',mot:'Visé par le chef · attend le conducteur'}; /* 31/10 (lot PI) : l'étape suivante est dite (le gars voit où en est sa journée) */
+  return {k:'warn',mot:valChef(x)?'Déclaré · à valider par le conducteur':'Déclaré · à viser par le chef ou à valider par le conducteur'};
 }
-/* Validation en deux temps : 1) le chef de chantier, 2) le conducteur de travaux (ou tout autre valideur), toujours APRÈS le chef.
-   Le pointage d'un chef de chantier n'a pas de 1re étape : il va directement au conducteur. */
+/* 07/12 nuit (lot C, Ethan, Word v2 L18 : « sur un chantier où il y a conduc et chef de chantier, le chef de chantier peut valider avant le conduc et c'est au conduc de
+   valider ; mais le conduc peut valider directement aussi et ça saute le chef ; le responsable d'exploitation derrière a la vraie validation définitive et doit voir
+   qui a approuvé en dessous ») — TROIS NIVEAUX :
+     1 · le chef de chantier VISE (facultatif) ;
+     2 · le conducteur de travaux VALIDE, avec ou sans le visa du chef (et tout autre valideur hors de la chaîne : RH, bureau…) ;
+     3 · le responsable d'exploitation, le responsable de secteur, la direction, l'administrateur : VALIDATION DÉFINITIVE (il voit qui a visé, qui a validé).
+   Chaque validation garde son niveau (v.n, posé à l'enregistrement) ; une validation d'avant (sans n) prend le niveau du poste de la personne.
+   « Validé » pour la suite (paie, navettes, débours, x.status) ne change pas : dès le niveau 2, comme avant. Le pointage d'un chef de chantier (ou d'un chantier
+   sans chef) n'a pas de visa. */
 const estChef=id=>pers(id).poste==='chef';
 /* 31/10 (lot PI) : chantier SANS chef de chantier ce jour-là (fiche sans chef, aucun chef placé dessus) → pas d'étape « chef » : le conducteur valide directement
    (avant : le pointage attendait un chef qui n'existe pas, pour toujours) */
 const sansChef=x=>{if(!DATA)return false;const c=site(x.site);if(c.chef)return false;return !DATA.personnes.some(p=>p.poste==='chef'&&p.active&&p.id!==x.p&&planDe(p.id,x.d).includes(x.site));};
-const valChef=x=>estChef(x.p)||x.val.some(v=>estChef(v.by))||sansChef(x);
-const valFinal=x=>x.val.some(v=>!estChef(v.by));
-const niveau=me=>me.poste==='chef'?1:2;
+export const N3_POSTES=['resp_exploitation','resp_secteur','resp_operations','gerant','dir_adjointe','dir_technique'];
+const nivDe=p=>!p?2:p.poste==='chef'?1:p.poste==='conducteur'?2:(N3_POSTES.includes(p.poste)||p.admin)?3:2;
+const vNiv=v=>v&&+v.n>=1&&+v.n<=3?+v.n:nivDe(pers(v&&v.by));
+const aNiv=(x,n)=>(x.val||[]).some(v=>vNiv(v)===n);
+const dernNiv=(x,n)=>(x.val||[]).filter(v=>vNiv(v)===n).pop()||null;
+const valChef=x=>estChef(x.p)||aNiv(x,1)||aNiv(x,2)||aNiv(x,3)||sansChef(x);
+const valFinal=x=>aNiv(x,2)||aNiv(x,3);
+const valDef=x=>aNiv(x,3);
+const niveau=me=>nivDe(me);
+/* à valider = dans MA file (compteurs, « Tout valider ») : chef → pas encore visé ni validé ; conducteur → pas encore validé (sans attendre le visa) ;
+   niveau 3 → validé par le conducteur, pas encore définitif. peutValider = le bouton : le niveau 3 peut aussi valider une ligne pas encore validée en dessous. */
 function aValider(x,me){
-  if(calc(x).enCours)return false;
-  return niveau(me)===1?!valChef(x):valChef(x)&&!valFinal(x);
+  if(calc(x).enCours)return false;const n=niveau(me);
+  return n===1?!valChef(x):n===2?!valFinal(x):valFinal(x)&&!valDef(x);
 }
+const peutValider=(x,me)=>!calc(x).enCours&&(niveau(me)===3?!valDef(x):aValider(x,me));
 const attendChef=x=>!calc(x).enCours&&!valChef(x);
 function totSemaine(id,k,js){ // js : liste de jours précise (mois), sinon la semaine k
   const t={w:0,pa:0,it:0,total:0,n:0,val:0,att:0,corr:0};
@@ -845,12 +864,12 @@ function cBinomes(me){ // composition des équipes : quel tuyauteur travaille av
     <div class="hint" style="margin-top:6px">Le tuyauteur est crédité des pouces de son ou ses soudeurs, jour par jour. Deux soudeurs : on cumule.</div></div>`;
 }
 function cAValider(me){
-  const l=ptsAValider(me),m=l.filter(x=>calc(x).manque).length,att=niveau(me)===2?DATA.pointages.filter(x=>ptMine(x,me)&&attendChef(x)).length:0; /* 31/10 (lot PI) : équipe de la semaine du pointage */
+  const l=ptsAValider(me),m=l.filter(x=>calc(x).manque).length,nv=niveau(me),att=nv===3?DATA.pointages.filter(x=>ptMine(x,me)&&!calc(x).enCours&&!valFinal(x)).length:0; /* 31/10 (lot PI) : équipe de la semaine du pointage ; 07/12 nuit (lot C) : niveau 3 → ceux que le conducteur n'a pas encore validés */
   const js=[...new Set(l.map(x=>x.d))].sort().map(fJour).join(', ');
   return `<div class="card"><h3>Pointages à valider</h3>${l.length?`<div>${etat('warn',l.length+' à valider')} <span class="eq-s" style="display:inline">· ${js}${m?' · dont '+m+' fin manquante':''}</span></div>
     <button class="btn primary eq-full" data-act="go" data-v="valid">Valider les pointages</button>`:`<div>${etat('ok','Rien à valider')}</div>`}
-    ${att?`<div class="eq-s" style="margin-top:6px">${etat('off',att+' en attente du chef de chantier')}</div>`:''}
-    ${niveau(me)===2?'<div class="hint" style="margin-top:6px">Tu valides après le chef de chantier.</div>':''}</div>`;
+    ${att?`<div class="eq-s" style="margin-top:6px">${etat('off',att+' pas encore validé'+(att>1?'s':'')+' par le conducteur')}</div>`:''}
+    <div class="hint" style="margin-top:6px">${nv===1?'Tu vises les heures de ton équipe ; le conducteur valide ensuite.':nv===2?'Tu valides, avec ou sans le visa du chef de chantier.':'Validation définitive : tu vois qui a visé et qui a validé avant toi.'}</div></div>`;
 }
 function cDemandes(me){
   if(!DATA.demandes)return ''; /* source pas encore branchée (lot suivant) */
@@ -1066,15 +1085,15 @@ function formCorr(x){
     <div class="full eq-acts" style="margin:0"><button class="btn primary" data-act="corrok" data-v="${ptId(x)}">Enregistrer la correction</button><button class="btn" data-act="corrno">Annuler</button></div></div>`;
 }
 function htmlVRow(x,titre,sous,ouvre){
-  const c=calc(x),st=statutPt(x),id=ptId(x),p=pers(x.p),moi=pers(S.me),peut=aValider(x,moi),att=niveau(moi)===2&&attendChef(x),prod=prodTxt(prodJour([x.p],x.d));
+  const c=calc(x),st=statutPt(x),id=ptId(x),p=pers(x.p),moi=pers(S.me),peut=peutValider(x,moi),nvM=niveau(moi),avant3=nvM===3&&peut&&!valFinal(x),att=nvM===2&&attendChef(x),prod=prodTxt(prodJour([x.p],x.d)); /* 07/12 nuit (lot C) : avant3 = le niveau 3 valide une ligne pas encore validée en dessous */
   const sansPause=c.fin&&c.total>=360&&!c.pa;const plage=c.debut?fHeure(c.debut)+' → '+(c.fin?fHeure(c.fin)+(String(c.fin).slice(0,10)>x.d?' 🌙 (le lendemain)':''):'—')+' · '+fDuree(c.total)+(c.pa?' · pause '+fDuree(c.pa):sansPause?' · <span class="eq-tag" style="color:#7a5200;background:#fff4d6;border-color:#f0c76a">⚠ pas de pause pointée</span>':'')+(c.it?' · inter '+fDuree(c.it)+(lv=>lv&&lv.vers?' → '+esc(site(lv.vers).nom):'')((x.events||[]).filter(e=>e.t==='leave').pop()):''):''; /* 19/11 : parti vers un chantier choisi → on dit lequel */
   const revoir=!peut&&!c.enCours&&can(moi,'pointage.validate')&&(x.val||[]).length>0; /* 10/11 (Ethan) : un pointage déjà validé reste corrigeable, discrètement */
   return `<div class="eq-vrow ${peut?'todo':revoir?'done':''}"><div class="eq-row"${ouvre?` data-act="fiche" data-v="${p.id}"`:''}>${ouvre?avatar(p):''}<span class="eq-grow"><span class="eq-t">${titre}</span><span class="eq-s">${esc(sous?sous+' · ':'')}${plage}</span>
     ${c.trajets.length?`<span class="eq-s pt-trj">${esc(trajetsTxt(c))}</span>`:''}${c.multi?`<span class="eq-s pt-vent">Par chantier : <b style="font-weight:600;color:var(--ink)">${esc(ventilTxt(c))}</b></span>`:''}
     ${piAnoHTML(piAnomalies(x,piX()).filter(a=>!/pas de pause|fin manquante/.test(a[1])))}${piTrace(x,piX()) /* 31/10 (lot PI) : qui a validé, qui a corrigé quoi (corrections successives), fin indiquée après coup */}
     ${(()=>{const ms=missionsOf(netOf(x.site),x.d).filter(m=>espaceMissionFor(m,x.p,x.site,x.d));return ms.length?`<span class="eq-s">Objectif du jour : <b style="font-weight:600;color:var(--ink)">${esc(missionsTxt(ms))}</b> — ${esc(ms.map(m=>m.label).join(' · ')).slice(0,90)}${ms.every(m=>m.done)?' ✓':''}</span>`:'';})()}
-    ${prod?`<span class="eq-s">Production du jour : <b style="font-weight:600;color:var(--ink)">${esc(prod)}</b></span>`:['soudeur','manchonneur'].includes(p.poste)&&c.fin&&(netOf(x.site)||{})._lines /* 31/10 (lot PI) : seulement si les fiches du chantier sont sur l'appareil (sinon fausse alerte) */?`<span class="eq-s" style="color:#9b2c22">⚠ aucune fiche de soudure ce jour-là — vérifie avant de valider</span>`:''}<span class="eq-s" style="margin-top:3px">${att&&!c.manque?etat('off','Attend le chef de chantier'):etat(st.k,st.mot)}</span></span></div>
-    ${peut&&S.corr!==id?`<div class="eq-acts">${c.manque?'':`<button class="btn primary" data-act="valider" data-v="${id}">✅ Valider</button>`}<button class="btn${c.manque?' primary':''}" data-act="corr" data-v="${id}">✏️ Corriger</button></div>`:revoir&&S.corr!==id?`<div class="eq-acts"><button class="btn sm ghost" data-act="corr" data-v="${id}">↺ Revoir</button></div>`:''}
+    ${prod?`<span class="eq-s">Production du jour : <b style="font-weight:600;color:var(--ink)">${esc(prod)}</b></span>`:['soudeur','manchonneur'].includes(p.poste)&&c.fin&&(netOf(x.site)||{})._lines /* 31/10 (lot PI) : seulement si les fiches du chantier sont sur l'appareil (sinon fausse alerte) */?`<span class="eq-s" style="color:#9b2c22">⚠ aucune fiche de soudure ce jour-là — vérifie avant de valider</span>`:''}${c.enCours?'':`<span class="eq-s pi-etl">${piEtapes(x,piX())}</span>`}<span class="eq-s" style="margin-top:3px">${etat(st.k,st.mot)}${att&&!c.manque?' '+etat('off','pas encore visé par le chef'):''}${avant3&&!c.manque?' '+etat('off','pas encore validé par le conducteur'):''}</span></span></div>
+    ${peut&&S.corr!==id?`<div class="eq-acts">${c.manque?'':`<button class="btn ${avant3?'':'primary'}" data-act="valider" data-v="${id}">${nvM===1?'✅ Viser':nvM===3?(avant3?'✅ Valider quand même':'✅ Valider définitivement'):'✅ Valider'}</button>`}<button class="btn${c.manque?' primary':''}" data-act="corr" data-v="${id}">✏️ Corriger</button></div>`:revoir&&S.corr!==id?`<div class="eq-acts"><button class="btn sm ghost" data-act="corr" data-v="${id}">↺ Revoir</button></div>`:''}
     ${S.corr===id?formCorr(x):''}${(()=>{const ij=can(moi,'pointage.validate')&&!c.enCours?interJour(x):null;return ij?routeQuestionHTML({quand:'matin',de:ij.de,vers:ij.vers,k:ij.km===null?null:{km:ij.km,min:ij.min}},id).replace('Tu viens de','Venu de').replace(' ce matin ?',' ?'):'';})() /* 10/11 nuit : le chef déclare le trajet (ou « pas de trajet ») */}</div>`;
 }
 const FEN_RIEN=21; /* « rien de pointé » : on remonte 3 semaines, la même profondeur que ◀ ▶ dans « Pointages à valider » */
@@ -1090,7 +1109,7 @@ function cValidation(me){
     const ok=duJour.filter(x=>aValider(x,me)&&!piAnomalies(x,X).length),aVoir=duJour.filter(x=>aValider(x,me)&&piAnomalies(x,X).length); /* 31/10 (lot PI) : « Tout valider » = les lignes complètes et cohérentes ; une anomalie (fin manquante, pas de pause, > 12 h, fin après coup) se traite à part */
     const absents=encP?equipeSem(me,kOfDay(d)).filter(p=>can(p,'pointage.self')).filter(p=>p.active&&planDe(p.id,d).length&&!ptDe(p.id,d)):[]; /* placés ce jour-là, rien de pointé : à saisir (chef et conducteur) */
     /* 10/11 (Ethan : « tout le monde rangé par chantier, par équipe ; les à valider bien en couleur, les déjà validés plus discrets ; celui qui n'a rien pointé apparaît "rien pointé, saisir ses heures" ») */
-    const siteAbs=p=>planDe(p.id,d)[0],rang=x=>aValider(x,me)?0:calc(x).enCours?1:(x.val||[]).length?3:2; /* 0 à valider · 1 en cours · 2 attend quelqu'un d'autre · 3 déjà validé (grisé, en bas) */
+    const siteAbs=p=>planDe(p.id,d)[0],rang=x=>aValider(x,me)?0:calc(x).enCours?1:(niveau(me)===3?valDef(x):(x.val||[]).length)?3:2; /* 0 à valider · 1 en cours · 2 attend quelqu'un d'autre · 3 déjà validé (grisé, en bas) ; 07/12 nuit : niveau 3 → « déjà fait » = définitif */
     const groupes=[...new Set(duJour.map(x=>x.site).concat(absents.map(siteAbs)))].map(i=>{const g=duJour.filter(x=>x.site===i).sort((a,b)=>rang(a)-rang(b)||(nomC(pers(a.p))<nomC(pers(b.p))?-1:1)),ab=absents.filter(p=>siteAbs(p)===i);return {c:site(i),g,ab,n:g.filter(x=>aValider(x,me)).length+(d<DATA.today?ab.length:0)}}).sort((a,b)=>(b.n>0)-(a.n>0)||(a.c.nom<b.c.nom?-1:1)); /* les chantiers où il reste à faire d'abord */
     const ligne=x=>htmlVRow(x,esc(nomC(pers(x.p)))+tagType(pers(x.p)),'',true);
     const ligneAbs=p=>`<div class="eq-vrow${d<DATA.today?' todo':''}"><div class="eq-row">${avatar(p)}<span class="eq-grow"><span class="eq-t">${esc(nomC(p))}${tagType(p)}</span><span class="eq-s">placé${p.genre==='femme'?'e':''} sur ${esc(planDe(p.id,d).map(i=>site(i).nom).join(', '))} · <b style="color:#9b2c22">rien de pointé</b></span></span>${etat(d<DATA.today?'bad':'off','Pas de pointage')}</div>${d<=DATA.today?piSaisieHTML(p,d,X):''}</div>`; /* 19/11 (Ethan : « même ceux qui n'ont pas mis d'heure, avec la possibilité de leur en mettre ») : la saisie est proposée le jour même aussi (avant : à partir du lendemain) */
@@ -1117,11 +1136,12 @@ function cValidation(me){
         <div class="eq-list">${jours.map(d=>{const x=ptDe(cur.id,d);return x?htmlVRow(x,fJour(x.d),site(x.site).nom,false):(mq.includes(d)?rowAbs(d):'');}).join('')}</div>`;
     }else corps=`<div class="eq-s">Aucun pointage dans ton équipe cette semaine.</div>`;
   }
-  return `<div class="card"><h3>Pointages de l'équipe <span class="hint">· ${pend.length} à valider${niveau(me)===2?' · après le chef de chantier':''}</span></h3>${modes}${corps}</div>`;
+  const nv=niveau(me);
+  return `<div class="card"><h3>Pointages de l'équipe <span class="hint">· ${pend.length} ${nv===1?'à viser':nv===3?'à valider définitivement':'à valider'}${nv===1?' · le conducteur valide ensuite':nv===2?' · avec ou sans le visa du chef':' · après le conducteur'}</span></h3>${modes}${corps}</div>`;
 }
 /* ═══ 31/10 (lot PI) — PILOTAGE V1 : aides du pointage (fin indiquée après coup par le gars, journée saisie par le chef), production par chantier,
    copie de la semaine, contexte X passé à pilotage.js (planning simplifié, « Demain », tableau de production, états du pointage). Calculs d'heures inchangés. ═══ */
-const valChefOnly=x=>x.val.some(v=>estChef(v.by));
+const valChefOnly=x=>aNiv(x,1); /* 07/12 nuit (lot C) : le visa du chef (niveau 1) */
 const addMinHM=(h,m)=>{const [a,b]=String(h).split(':').map(Number);const t=Math.min(23*60+59,a*60+b+(+m||0));return pad(Math.floor(t/60))+':'+pad(t%60);};
 const horairesSite=id=>{const t=String((id&&ficheDe(id).horaires)||'');const m=t.match(/(\d{1,2})\s*[h:]\s*(\d{2})?[^\d]+(\d{1,2})\s*[h:]\s*(\d{2})?/);return m&&+m[1]<24&&+m[3]<24?[pad(+m[1])+':'+(m[2]||'00'),pad(+m[3])+':'+(m[4]||'00')]:null;}; /* « 7 h 30 – 16 h 30 » de la fiche du chantier */
 function finHabituelle(p,x){const L=DATA.pointages.filter(y=>y.p===p.id&&y!==x&&y.d<DATA.today).map(y=>calc(y).fin).filter(Boolean).map(f=>f.slice(-5)).sort();if(L.length)return L[Math.floor(L.length/2)];const hs=horairesSite(x&&x.site);return hs?hs[1]:'16:30';}
@@ -1183,7 +1203,7 @@ function plCopyPrev(wk,keys){const k=S.plWeek||0;const js=semaineDe(k),jp=semain
     if(Object.keys(nv).length){Object.keys(o).filter(x=>x.startsWith('eq:')).forEach(x=>{nv[x]=o[x];});patch[id]=Object.assign({},cur[id]||{},nv);n++;}});
   if(n)savePlanning(wk,patch);return {n,fer:js.filter((dd,i)=>isFerie(dd)&&keys.some(id=>{const o=prev[id];return o&&o[jp[i]]&&o[jp[i]].length;}))};}
 const demOK=me=>featOn('planning')&&featOn('planning_simple')&&me.poste!=='conducteur'&&['terrain','interim','chef'].includes(kindOf(me)); /* « Demain » : ceux qu'on place (pas le conducteur) */
-const piX=()=>({DATA,S,A,featOn,can,viewing,viewOnly,msg,render,pers,site,nomC,poste,interJour,fJour,fDate,fJourLong,fHeure,fDuree,numSemaine,semaineDe,weekKey,planDe,teamOf,isFerie,secteurDe,mySecteur,SECTEURS,plGens,savePlanning,savePeoplePart,ensureWeeks,weekNav,objScope,prodParSite,ptDe,calc,missionsOf,netOf,ficheDe,avecMoi,cptRow,objOnPlan,EVT,D,addDays:gdAddD,estChef,valFinal,valChefOnly,sansChef,aff:wk=>(PLANNING[wk]||{}).aff||{},copyPrev:plCopyPrev,finHabituelle,horairesDe,finManquante,saisieJour,siteOpts,routeOpts,corrModeHTML,corrDirectHTML,directLu,sitesTxt,corrBloc,corrResHTML,plNewHTML:m=>plNewHTML(m),plFicheHTML,meteoDe,METEO,plPosteOk,plRules:()=>PL_RULES,firstAccess:id=>{const p=pers(id);if(A.firstAccess)A.firstAccess((p&&p.email)||id);},magBadge:id=>featOn('magasin')?magPersBadge(id):'',plPubHTML,plGrilleHTML,absDe:(pid,d)=>{try{return absDe(pid,d);}catch(e){return null;}}}); /* 03/12 : absences au planning */ /* 24/11 : publication par secteur, grille gars × jours */ /* 01/11 soir : planning unique — nouvelle personne, fiche du chantier, météo, filtre métier, règle « non placé » */
+const piX=()=>({adrChantier:id=>{try{return adrChantier(id);}catch(e){return '';}},DATA,S,A,featOn,can,viewing,viewOnly,msg,render,pers,site,nomC,poste,interJour,fJour,fDate,fJourLong,fHeure,fDuree,numSemaine,semaineDe,weekKey,planDe,teamOf,isFerie,secteurDe,mySecteur,SECTEURS,plGens,savePlanning,savePeoplePart,ensureWeeks,weekNav,objScope,prodParSite,ptDe,calc,missionsOf,netOf,ficheDe,avecMoi,cptRow,objOnPlan,EVT,D,addDays:gdAddD,estChef,valFinal,valChefOnly,sansChef,valDef,vNiv,dernNiv,aff:wk=>(PLANNING[wk]||{}).aff||{},copyPrev:plCopyPrev,finHabituelle,horairesDe,finManquante,saisieJour,siteOpts,routeOpts,corrModeHTML,corrDirectHTML,directLu,sitesTxt,corrBloc,corrResHTML,plNewHTML:m=>plNewHTML(m),plFicheHTML,meteoDe,METEO,plPosteOk,plRules:()=>PL_RULES,firstAccess:id=>{const p=pers(id);if(A.firstAccess)A.firstAccess((p&&p.email)||id);},magBadge:id=>featOn('magasin')?magPersBadge(id):'',plPubHTML,plGrilleHTML,absDe:(pid,d)=>{try{return absDe(pid,d);}catch(e){return null;}}}); /* 03/12 : absences au planning */ /* 24/11 : publication par secteur, grille gars × jours */ /* 01/11 soir : planning unique — nouvelle personne, fiche du chantier, météo, filtre métier, règle « non placé » */
 
 /* ── Habilitations : les miennes, tableau d'équipe ── */
 function cMesHabs(p,titre){ /* 14/10 nuit : Moi → « Mon passeport prévention » — à jour / à renouveler sous 90 j / expiré / manquant pour mon poste */
@@ -1672,26 +1692,33 @@ function plLignes(wk,js,sect){const aff=(PLANNING[wk]||{}).aff||{};const P=plSec
 function plParChantier(wk,js,sect){const aff=(PLANNING[wk]||{}).aff||{};const L=plSecteurGens(wk,js,sect,aff);const G=new Map();
   L.forEach(p=>{const o=aff[p.id]||{};js.forEach(d=>(o[d]||[]).forEach(id=>{const c=site_(id);if(!c||c.bureau)return;if(sect&&c.secteur&&c.secteur!==sect)return;let g=G.get(id);if(!g){g={id,c,P:new Map()};G.set(id,g);}let x=g.P.get(p.id);if(!x){x={p,eq:String(o['eq:'+id]||''),j:js.map(()=>false)};g.P.set(p.id,x);}x.j[js.indexOf(d)]=true;}));});
   return [...G.values()].map(g=>Object.assign(g,{gens:[...g.P.values()].sort((a,b)=>(a.eq||'~').localeCompare(b.eq||'~')||(a.p.poste==='chef'?0:1)-(b.p.poste==='chef'?0:1)||nomC(a.p).localeCompare(nomC(b.p),'fr'))})).sort((a,b)=>a.c.nom.localeCompare(b.c.nom,'fr'));}
-function plExportHTML(wk,js,sect){const L=plLignes(wk,js,sect);const sites=[...new Set(L.flatMap(x=>x.jours.flat()))];const col=n=>['#dbe8fb','#d7f0ee','#ffe1cf','#ece2f8','#fbdcec','#dcf2dc','#fff1c9','#e4e7ec'][Math.max(0,sites.indexOf(n))%8];
-  const T=`Planning semaine ${numSemaine(js[0])} — ${plSectLab(sect)}`;const CH=plParChantier(wk,js,sect);const bord=['#3b6fd8','#16958a','#e8743b','#7b52c4','#d0478a','#3f9a46','#c99a12','#5d6676'];
-  const J5=['lun.','mar.','mer.','jeu.','ven.','sam.','dim.'];
-  const carte=(g,i)=>{const f=ficheDe(g.id)||{};const adr=adrChantier(g.id);const href=carteHref(g.id);const chef=g.c.chef?pers(g.c.chef):null,cond=g.c.conducteur?pers(g.c.conducteur):null;
-    const eqs=[...new Set(g.gens.map(x=>x.eq))];
-    return `<section class="ch" style="border-left-color:${bord[i%8]}"><div class="ch-h"><h2>📍 ${esc(g.c.nom)}</h2><span class="nb">${g.gens.length} personne${g.gens.length>1?'s':''}</span></div>
-      <div class="ch-i">${adr?`<span>🏠 ${esc(adr)}${href?` · <a href="${esc(href)}">itinéraire</a>`:''}</span>`:'<span class="v">adresse à renseigner (⚙ fiche du chantier)</span>'}${f.horaires?`<span>🕗 ${esc(f.horaires)}</span>`:''}${f.rassemblement?`<span>🚩 rassemblement : ${esc(f.rassemblement)}</span>`:''}${chef?`<span>🦺 chef : ${esc(nomC(chef))}${chef.tel?' · '+esc(chef.tel):''}</span>`:''}${cond?`<span>📋 conducteur : ${esc(nomC(cond))}${cond.tel?' · '+esc(cond.tel):''}</span>`:''}</div>
-      <table><tr><th>${eqs.length>1||eqs[0]?'Équipe':''}</th><th class="nm">Compagnon</th>${js.map((d,k)=>`<th>${J5[k]} ${d.slice(8,10)}</th>`).join('')}</tr>${g.gens.map(x=>`<tr><td class="eq">${x.eq?esc(x.eq):''}</td><td class="nm"><b>${esc(nomC(x.p))}</b> <small>${esc(poste(x.p).label)}${x.p.type==='interim'?' · intérim':''}</small></td>${x.j.map(v=>`<td class="j">${v?'<span class="ok">●</span>':'<span class="v">·</span>'}</td>`).join('')}</tr>`).join('')}</table></section>`;};
-  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(T)}</title><style>@page{size:A4 landscape;margin:10mm}*{box-sizing:border-box}body{font:12px system-ui,-apple-system,Segoe UI,sans-serif;color:#14182b;margin:0;padding:12px}
-    .top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:3px solid #14182b;padding-bottom:6px;margin-bottom:10px}h1{font-size:19px;margin:0}.s{color:#5b6372;margin:2px 0 0}
-    .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ch{border:1px solid #d9dce3;border-left:6px solid #3b6fd8;border-radius:10px;padding:8px 10px;break-inside:avoid;page-break-inside:avoid}
-    .ch-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.ch h2{font-size:14.5px;margin:0}.nb{font-size:11px;color:#5b6372;white-space:nowrap}.ch-i{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:11px;color:#333;margin:4px 0 6px}.ch-i a{color:#1f5fbf}
-    table{border-collapse:collapse;width:100%}th,td{border:1px solid #e3e5ea;padding:4px 5px;text-align:left;vertical-align:top}th{background:#f3f4f7;font-size:10.5px}td.j,th:not(.nm){text-align:center}td.eq{font-weight:700;width:34px;text-align:center}td.nm small{color:#5b6372}.ok{color:#1f6f3f;font-size:13px}.v{color:#a0a6b2}
-    .pb{page-break-before:always;break-before:page}.n2 td.n{white-space:nowrap}.n2 td.n small{display:block;color:#5b6372}.c{display:block;border-radius:6px;padding:2px 6px;margin:1px 0;font-weight:600}.p{font-size:10px;color:#5b6372;margin-top:8px}
-    @media (max-width:800px){.grid{grid-template-columns:1fr}}</style></head><body>
-    <div class="top"><div><h1>${esc(T)}</h1><p class="s">du ${fDate(js[0])} au ${fDate(js[4])} · ${L.length} personne${L.length>1?'s':''} · ${CH.length} chantier${CH.length>1?'s':''} · édité le ${fDate(todayIso())}</p></div><div class="s">par chantier · puis par compagnon</div></div>
-    <div class="grid">${CH.map(carte).join('')||'<p class="v">Personne de placé.</p>'}</div>
-    <div class="pb"></div><div class="top"><div><h1>${esc(T)} — par compagnon</h1><p class="s">une ligne par personne, un jour par colonne</p></div></div>
-    <table class="n2"><tr><th>Compagnon</th>${js.map(d=>`<th>${esc(fJour(d))}</th>`).join('')}</tr>${L.map(x=>`<tr><td class="n"><b>${esc(nomC(x.p))}</b><small>${esc(poste(x.p).label)}${x.p.type==='interim'?' · intérim':''}</small></td>${x.jours.map(j=>`<td>${j.length?j.map(n=>`<span class="c" style="background:${col(n)}">${esc(n)}</span>`).join(''):'<span class="v">—</span>'}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="6">Personne de placé.</td></tr>'}</table>
-    <p class="p">Tracé · planning des équipes — le planning dans l'appli fait foi : il peut changer après cet envoi.</p></body></html>`;}
+/* 08/12 (lot C, Ethan, Word v2 L8 : « garde que le par chantier, et pars sur quelque chose de beaucoup plus design, le logo SCR ») : le planning à imprimer / envoyer —
+   PAR CHANTIER seulement (la page « par compagnon » est retirée), aux couleurs de la charte SCR : en-tête avec le logo, une carte par chantier (bandeau anthracite,
+   liseré orange, adresse et itinéraire, horaires, rassemblement, chef et conducteur avec leur téléphone), ✓ orange sur les jours du chantier. */
+function plExportHTML(wk,js,sect){const L=plLignes(wk,js,sect);
+  const T=`Planning des équipes — semaine ${numSemaine(js[0])}`;const CH=plParChantier(wk,js,sect);
+  const J5=['Lun.','Mar.','Mer.','Jeu.','Ven.','Sam.','Dim.'];
+  const carte=g=>{const f=ficheDe(g.id)||{};const adr=adrChantier(g.id);const href=carteHref(g.id);const chef=g.c.chef?pers(g.c.chef):null,cond=g.c.conducteur?pers(g.c.conducteur):null;
+    const eqs=[...new Set(g.gens.map(x=>x.eq))];const avecEq=eqs.length>1||!!eqs[0];
+    const tags=[f.horaires?`<span>🕗 ${esc(f.horaires)}</span>`:'',f.rassemblement?`<span>🚩 ${esc(f.rassemblement)}</span>`:'',chef?`<span>🦺 ${esc(nomC(chef))}${chef.tel?' · '+esc(chef.tel):''}</span>`:'',cond?`<span>📋 ${esc(nomC(cond))}${cond.tel?' · '+esc(cond.tel):''}</span>`:''].filter(Boolean).join('');
+    return `<section class="ch"><header><div><h2>${esc(g.c.nom)}</h2><p>${adr?esc(adr)+(href?` · <a href="${esc(href)}">itinéraire</a>`:''):'<i>adresse à renseigner (⚙ fiche du chantier)</i>'}</p></div><b class="nb">${g.gens.length}</b></header>
+      ${tags?`<div class="tags">${tags}</div>`:''}
+      <table><thead><tr>${avecEq?'<th class="eq">Éq.</th>':''}<th class="nm">Compagnon</th>${js.map((d,k)=>`<th class="j">${J5[k]}<br><b>${d.slice(8,10)}</b></th>`).join('')}</tr></thead><tbody>${g.gens.map(x=>`<tr>${avecEq?`<td class="eq">${x.eq?esc(x.eq):''}</td>`:''}<td class="nm"><b>${esc(nomC(x.p))}</b><small>${esc(poste(x.p).label)}${x.p.type==='interim'?' · intérim':''}</small></td>${x.j.map(v=>`<td class="j">${v?'<span class="ok">✓</span>':''}</td>`).join('')}</tr>`).join('')}</tbody></table></section>`;};
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(T)}</title><style>@page{size:A4 landscape;margin:9mm}*{box-sizing:border-box}body{font:11.5px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#221f1f;margin:0;padding:10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .top{display:flex;align-items:center;gap:14px;padding-bottom:8px;margin-bottom:10px;border-bottom:3px solid #e8501c}.top img{width:82px;height:auto}.top .tt{flex:1}.k{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#e8501c;font-weight:800}
+    h1{font-size:20px;margin:1px 0 0;color:#221f1f}.s{color:#766f6f;margin:2px 0 0;font-size:11.5px}.kp{display:flex;gap:6px}.kp span{display:flex;flex-direction:column;align-items:center;min-width:64px;padding:5px 8px;border-radius:10px;background:#f7f4f1;color:#766f6f;font-size:10px}.kp b{font-size:16px;color:#221f1f}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ch{border:1px solid #e7e3df;border-radius:12px;overflow:hidden;break-inside:avoid;page-break-inside:avoid;background:#fff}
+    .ch header{display:flex;align-items:center;gap:10px;padding:9px 12px 8px 16px;background:#3a3636;color:#fff;position:relative}.ch header::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:#e8501c}
+    .ch h2{font-size:14.5px;margin:0;color:#fff}.ch header p{margin:2px 0 0;font-size:10.5px;color:#ddd6d3}.ch header a{color:#ffb38f}.ch header>div{flex:1;min-width:0}
+    .nb{flex:0 0 auto;width:26px;height:26px;border-radius:50%;background:#e8501c;color:#fff;display:flex;align-items:center;justify-content:center;font-size:12.5px}
+    .tags{display:flex;flex-wrap:wrap;gap:4px;padding:7px 10px 0}.tags span{padding:2px 8px;border-radius:999px;background:#f7f4f1;font-size:10.5px;color:#3a3636}
+    table{border-collapse:collapse;width:calc(100% - 16px);margin:6px 8px 8px}th,td{border-bottom:1px solid #eeeae6;padding:4px 5px;text-align:left;vertical-align:middle}th{font-size:9.5px;color:#766f6f;font-weight:600}th b{font-size:12px;color:#221f1f}
+    th.j,td.j{text-align:center;width:44px}td.eq,th.eq{width:30px;text-align:center;font-weight:800;color:#9a3410}td.nm b{display:block;font-size:12px}td.nm small{color:#766f6f}
+    .ok{display:inline-flex;align-items:center;justify-content:center;width:24px;height:20px;border-radius:6px;background:#e8501c;color:#fff;font-weight:800;font-size:11px}
+    .p{font-size:9.5px;color:#766f6f;margin-top:8px;border-top:1px solid #e7e3df;padding-top:5px}@media (max-width:800px){.grid{grid-template-columns:1fr}.top{flex-wrap:wrap}}</style></head><body>
+    <div class="top"><img src="${LOGO_PNG}" alt="SCR"><div class="tt"><div class="k">${esc(plSectLab(sect))}</div><h1>${esc(T)}</h1><p class="s">du ${fDate(js[0])} au ${fDate(js[4])} · édité le ${fDate(todayIso())}</p></div><div class="kp"><span><b>${CH.length}</b>chantier${CH.length>1?'s':''}</span><span><b>${L.length}</b>personne${L.length>1?'s':''}</span></div></div>
+    <div class="grid">${CH.map(carte).join('')||'<p class="s">Personne de placé.</p>'}</div>
+    <p class="p">SCR — Soudure Construction Réseaux · planning des équipes (Tracé). Le planning dans l'appli fait foi : il peut changer après cet envoi.</p></body></html>`;}
 /** destinataires : les personnes du planning du secteur ; copie : la RH et les conducteurs du secteur */
 function plDest(wk,js,sect){const gens=plSecteurGens(wk,js,sect);const mail=p=>String(p.email||'').trim();const ok=p=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail(p));
   const conds=DATA.personnes.filter(p=>p.active&&(p.poste==='conducteur'&&(!sect||secteurDe(p)===sect)||DATA.chantiers.some(c=>c.conducteur===p.id&&(!sect||c.secteur===sect))));
@@ -2036,7 +2063,7 @@ function agIcs(me,js,opts){opts=opts||{};const esc2=t=>String(t||'').replace(/\\
   L.push('END:VCALENDAR');return L.filter(Boolean).join('\r\n')+'\r\n';}
 /* 12/10 soir (Ethan) : « la hiérarchie a une vue dessus : le n+1 voit les plannings perso de tous ceux en dessous de lui ; la gérance tous ses encadrants, la direction pareil sauf entre eux ».
    Rang par poste ; on voit la semaine de toute personne de rang strictement inférieur (admin : tout le monde). */
-const AG_RANK={gerant:6,dir_adjointe:5,dir_technique:5,resp_operations:4,resp_exploitation:4,conducteur:3,chef:2,resp_rh:3,resp_admin_fin:3,resp_commercial:3,charge_affaires:2,resp_flotte:2};
+const AG_RANK={gerant:6,dir_adjointe:5,dir_technique:5,resp_secteur:5,resp_operations:4,resp_exploitation:4,referent_dh:3,conducteur:3,chef:2,resp_rh:3,resp_admin_fin:3,resp_commercial:3,charge_affaires:2,resp_flotte:2};
 const agRank=p=>AG_RANK[p.poste]||1;
 function agPeopleBelow(me){const r=me.admin?99:agRank(me);if(r<=1)return [];return DATA.personnes.filter(p=>p.active&&p.id!==me.id&&p.poste!=='visiteur'&&agRank(p)<r).sort((a,b)=>agRank(b)-agRank(a)||nomC(a).localeCompare(nomC(b),'fr'));}
 /* Import d'un calendrier Outlook (.ics exporté : Calendrier → Fichier → Enregistrer le calendrier) : les invitations et réunions remplissent la semaine ; dédoublonné par UID */
@@ -2526,18 +2553,18 @@ async function cptXls(){const ym=cptImpYm();const at=navEnd(ym);const head=CPT_I
 /* ── ⑦ HEURES & PRODUCTION (rapport du responsable d'exploitation) + VARIABLES DE PAIE (export RH) — nuit 09→10/10.
    Heures DÉFINITIVES = pointages validés en second (conducteur) ; validées chef = en attente du conducteur ; déclarées = à traiter. Objectifs (④) et production (②) en face. ── */
 function rapportSemaine(k){const js=semaineDe(k);const gens=DATA.personnes.filter(p=>p.active&&(can(p,'pointage.self')||DATA.pointages.some(x=>x.p===p.id&&js.includes(x.d))));
-  const rows=gens.map(p=>{const pts=js.map(d=>ptDe(p.id,d)).filter(Boolean);const tot=pts.reduce((a,x)=>a+calc(x).total,0),pa=pts.reduce((a,x)=>a+(calc(x).pa||0),0),it=pts.reduce((a,x)=>a+(calc(x).it||0),0);const fin=pts.filter(x=>valFinal(x)).reduce((a,x)=>a+calc(x).total,0),chef=pts.filter(x=>!valFinal(x)&&x.val&&x.val.length).reduce((a,x)=>a+calc(x).total,0),att=pts.filter(x=>!x.val||!x.val.length).reduce((a,x)=>a+calc(x).total,0);
+  const rows=gens.map(p=>{const pts=js.map(d=>ptDe(p.id,d)).filter(Boolean);const tot=pts.reduce((a,x)=>a+calc(x).total,0),pa=pts.reduce((a,x)=>a+(calc(x).pa||0),0),it=pts.reduce((a,x)=>a+(calc(x).it||0),0);const fin=pts.filter(x=>valFinal(x)).reduce((a,x)=>a+calc(x).total,0),def=pts.filter(x=>valDef(x)).reduce((a,x)=>a+calc(x).total,0) /* 08/12 (lot C) : validées définitivement (3e niveau) */,chef=pts.filter(x=>!valFinal(x)&&x.val&&x.val.length).reduce((a,x)=>a+calc(x).total,0),att=pts.filter(x=>!x.val||!x.val.length).reduce((a,x)=>a+calc(x).total,0);
     const sites=[...new Set(pts.map(x=>x.site).filter(Boolean))];const obj=js.reduce((a,d)=>a+missionsFor(p,d).reduce((b,m)=>b+(+m.h||0),0),0);const prod={};js.forEach(d=>addProd(prod,prodJour([p.id],d)));const gd=gdWeekOf(p,k);
-    return {p,n:pts.length,tot,pa,it,fin,chef,att,sites,obj,prod,manq:js.filter(d=>planDe(p.id,d).length&&!ptDe(p.id,d)).length,gd:gd&&gd.g.ok?gd:null};}).filter(r=>r.n||r.obj||r.manq);
+    return {p,n:pts.length,tot,pa,it,fin,def,chef,att,sites,obj,prod,manq:js.filter(d=>planDe(p.id,d).length&&!ptDe(p.id,d)).length,gd:gd&&gd.g.ok?gd:null};}).filter(r=>r.n||r.obj||r.manq);
   return {js,rows};}
-function vHeuresProd(me){const k=S.rpWeek||0;const R=rapportSemaine(k);const js=R.js;const T=R.rows.reduce((a,r)=>{a.tot+=r.tot;a.fin+=r.fin;a.chef+=r.chef;a.att+=r.att;a.obj+=r.obj;a.soud+=(r.prod.soudures||0);a.manch+=(r.prod.retractions||0);a.manq+=r.manq;return a;},{tot:0,fin:0,chef:0,att:0,obj:0,soud:0,manch:0,manq:0});
-  const row=r=>`<tr><td><b>${esc(nomC(r.p))}</b><div class="dim" style="font-size:11px">${esc((POSTES_ESP[r.p.poste]||{}).label||'')}${r.sites.length?' · '+r.sites.map(i=>esc(site(i).nom)).join(', '):''}</div></td><td class="num">${r.n}${r.manq?` <span class="eq-tag" style="color:#9b2c22">${r.manq} manquant${r.manq>1?'s':''}</span>`:''}</td><td class="num"><b>${fDuree(r.tot)}</b></td><td class="num">${r.fin?'<span style="color:#15673a">'+fDuree(r.fin)+'</span>':'—'}</td><td class="num">${r.chef?'<span style="color:#7a5200">'+fDuree(r.chef)+'</span>':'—'}</td><td class="num">${r.att?'<span style="color:#9b2c22">'+fDuree(r.att)+'</span>':'—'}</td><td class="num">${r.pa?fDuree(r.pa):'—'}</td><td class="num">${r.gd?'cas '+r.gd.g.cas.n+(r.gd.semaine&&r.gd.g.cas.n>1?' · '+r.gd.semaine.nuits+' n · '+r.gd.semaine.repas+' r':''):'—'}</td></tr>`;
+function vHeuresProd(me){const k=S.rpWeek||0;const R=rapportSemaine(k);const js=R.js;const T=R.rows.reduce((a,r)=>{a.tot+=r.tot;a.fin+=r.fin;a.def+=r.def||0;a.chef+=r.chef;a.att+=r.att;a.obj+=r.obj;a.soud+=(r.prod.soudures||0);a.manch+=(r.prod.retractions||0);a.manq+=r.manq;return a;},{tot:0,fin:0,def:0,chef:0,att:0,obj:0,soud:0,manch:0,manq:0});
+  const row=r=>`<tr><td><b>${esc(nomC(r.p))}</b><div class="dim" style="font-size:11px">${esc((POSTES_ESP[r.p.poste]||{}).label||'')}${r.sites.length?' · '+r.sites.map(i=>esc(site(i).nom)).join(', '):''}</div></td><td class="num">${r.n}${r.manq?` <span class="eq-tag" style="color:#9b2c22">${r.manq} manquant${r.manq>1?'s':''}</span>`:''}</td><td class="num"><b>${fDuree(r.tot)}</b></td><td class="num">${r.fin?'<span style="color:#15673a">'+fDuree(r.fin)+'</span>'+(r.def?'<div class="dim" style="font-size:11px">dont '+fDuree(r.def)+' déf.</div>':''):'—'}</td><td class="num">${r.chef?'<span style="color:#7a5200">'+fDuree(r.chef)+'</span>':'—'}</td><td class="num">${r.att?'<span style="color:#9b2c22">'+fDuree(r.att)+'</span>':'—'}</td><td class="num">${r.pa?fDuree(r.pa):'—'}</td><td class="num">${r.gd?'cas '+r.gd.g.cas.n+(r.gd.semaine&&r.gd.g.cas.n>1?' · '+r.gd.semaine.nuits+' n · '+r.gd.semaine.repas+' r':''):'—'}</td></tr>`;
   return `<div class="hint" style="margin:0 0 6px">Heures de la semaine par personne, telles qu'elles partent en paie — rien d'autre ici.</div><div class="eq-filtres">${[[-2,'S-2'],[-1,'Semaine dernière'],[0,'Cette semaine']].map(([n,t])=>`<button class="chip${k===n?' active':''}" data-act="rpweek" data-v="${n}">${t}</button>`).join('')}</div>
-    <div class="ac-stats" style="margin-bottom:8px"><div class="ac-stat"><b>${fDuree(T.tot)}</b><small>heures pointées</small></div><div class="ac-stat ok"><b>${fDuree(T.fin)}</b><small>définitives (conducteur)</small></div><div class="ac-stat ${T.chef?'warn':''}"><b>${fDuree(T.chef)}</b><small>validées chef, attendent le conducteur</small></div><div class="ac-stat ${T.att?'bad':''}"><b>${fDuree(T.att)}</b><small>à valider</small></div>${T.manq?`<div class="ac-stat bad"><b>${T.manq}</b><small>jours planifiés sans pointage</small></div>`:''}</div>
+    <div class="ac-stats" style="margin-bottom:8px"><div class="ac-stat"><b>${fDuree(T.tot)}</b><small>heures pointées</small></div><div class="ac-stat ok"><b>${fDuree(T.fin)}</b><small>validées (conducteur)${T.def?' · dont '+fDuree(T.def)+' définitives':''}</small></div><div class="ac-stat ${T.chef?'warn':''}"><b>${fDuree(T.chef)}</b><small>visées par le chef, attendent le conducteur</small></div><div class="ac-stat ${T.att?'bad':''}"><b>${fDuree(T.att)}</b><small>à valider</small></div>${T.manq?`<div class="ac-stat bad"><b>${T.manq}</b><small>jours planifiés sans pointage</small></div>`:''}</div>
     <div class="card"><h3>Semaine ${numSemaine(js[0])} <span class="hint">· du ${fDate(js[0]).slice(0,5)} au ${fDate(js[4])} · ${R.rows.length} personne${R.rows.length>1?'s':''}</span></h3>
-      ${R.rows.length?`<div style="overflow:auto"><table class="rc af-tab"><tr><th>Personne</th><th>Jours</th><th>Pointé</th><th>Définitif</th><th>Chef</th><th>À valider</th><th>Pauses</th><th>GD</th></tr>${R.rows.map(row).join('')}</table></div>`:'<div class="eq-s">Aucun pointage ni objectif cette semaine.</div>'}
+      ${R.rows.length?`<div style="overflow:auto"><table class="rc af-tab"><tr><th>Personne</th><th>Jours</th><th>Pointé</th><th>Validé</th><th>Chef</th><th>À valider</th><th>Pauses</th><th>GD</th></tr>${R.rows.map(row).join('')}</table></div>`:'<div class="eq-s">Aucun pointage ni objectif cette semaine.</div>'}
       <div class="eq-acts" style="margin-top:8px"><button class="btn primary" data-act="rpcsv" data-v="paie">⬇ Variables de paie (CSV, par jour)</button><button class="btn" data-act="rpcsv" data-v="semaine">⬇ Rapport de la semaine (CSV)</button></div>
-      <div class="hint" style="margin-top:6px">La vue définitive pour la paie (12/10 : la forme exacte se cale avec la RH). Heures définitives = validées en second par le conducteur de travaux ; « chef » = validées par le chef de chantier, en attente ; « à valider » = déclarées ; GD = cas de grand déplacement de la semaine (cycle par personne, détentes). Une pause non pointée n'est jamais déduite. La production et les objectifs sont dans « Production par équipe ».</div></div>`;}
+      <div class="hint" style="margin-top:6px">La vue définitive pour la paie (12/10 : la forme exacte se cale avec la RH). Heures validées = par le conducteur de travaux (avec ou sans le visa du chef) ou au-dessus : ce sont elles qui partent en paie ; « dont … définitives » = validées en plus par le responsable d'exploitation (08/12) ; « chef » = visées par le chef de chantier, en attente du conducteur ; « à valider » = déclarées ; GD = cas de grand déplacement de la semaine (cycle par personne, détentes). Une pause non pointée n'est jamais déduite. La production et les objectifs sont dans « Production par équipe ».</div></div>`;}
 /* 12/10 (Ethan, rapport) : « objectifs par équipe et par chantier dans le bon ordre » — chantier → équipe → jour (lun → ven), heures estimées, fait / pas fait, avancement sur le plan */
 /* ── 12/10 COMPTES CHANTIER v1 (Ethan : « créer des comptes chantier : chiffré vs réalisé par quantités posées ; facturé − heures − dépenses ») ──
    Par chantier : affaire(s) liée(s) → chiffré (marché, soudures chiffrées), facturé (situations) ; réalisé → soudures faites (fiches), heures pointées (toutes), notes de frais validées,
@@ -2569,9 +2596,9 @@ function cObjSemaine(me,js){const sc=objScope(me,js);const wk=weekKey(js[0]);con
 function rapportCSV(mode){const k=S.rpWeek||0;const R=rapportSemaine(k);const q=v=>'"'+String(v===undefined||v===null?'':v).replace(/"/g,'""')+'"';const h=m=>String(Math.round(m/6)/10).replace('.',',');const L=[];
   if(mode==='paie'){L.push(['Date','Nom','Prénom','Poste','E-mail','Chantier','Début','Fin','Pause (h)','Inter-chantier (h)','Total (h)','Statut','Validé par','Objectif (h)','Soudures','Manchons','Fils DH','GD cas','Nuitées sem.','Repas sem.','Indemnité trajet sem. (€)','Panier repas (cas 1)'].map(q).join(';')); /* 05/11 : un panier par jour pointé en cas 1 */
     R.rows.forEach(r=>R.js.forEach(d=>{const x=ptDe(r.p.id,d);if(!x)return;const c=calc(x);const st=statutPt(x);const ms=missionsFor(r.p,d);const pr=prodJour([r.p.id],d);const g=r.gd;
-      L.push([fDate(d),r.p.nom,r.p.prenom,(POSTES_ESP[r.p.poste]||{}).label||r.p.poste,r.p.email||'',sitesTxt(x,c) /* 19/11 soir : journée sur deux chantiers → « A → B » */,c.debut?fHeure(c.debut):'',c.fin?fHeure(c.fin):'',h(c.pa||0),h(c.it||0),h(c.total),valFinal(x)?'définitif':(x.val&&x.val.length)?'validé chef':x.status==='corrige'?'corrigé':'déclaré',(x.val||[]).map(v=>nomC(pers(v.by))).join(' / '),ms.reduce((a,m)=>a+(+m.h||0),0)||'',pr.soudures||'',pr.retractions||'',pr.fils||'',g?g.g.cas.n:'',g&&g.semaine?g.semaine.nuits:'',g&&g.semaine?g.semaine.repas:'',g&&g.semaine?g.semaine.eur:'',(g&&g.g&&g.g.cas&&g.g.cas.n===1&&c.total>0)?1:''].map(v=>typeof v==='number'?String(v).replace('.',','):q(v)).join(';'));}));}
-  else{L.push(['Semaine','Nom','Prénom','Poste','Jours pointés','Jours planifiés sans pointage','Heures pointées','Heures définitives','Heures validées chef','Heures à valider','Pauses (h)','Objectifs (h)','Soudures','Manchons','Fils DH','Chantiers','GD cas'].map(q).join(';'));
-    R.rows.forEach(r=>L.push([numSemaine(R.js[0]),r.p.nom,r.p.prenom,(POSTES_ESP[r.p.poste]||{}).label||r.p.poste,r.n,r.manq,h(r.tot),h(r.fin),h(r.chef),h(r.att),h(r.pa),r.obj||'',r.prod.soudures||'',r.prod.retractions||'',r.prod.fils||'',r.sites.map(i=>site(i).nom).join(' / '),r.gd?r.gd.g.cas.n:''].map(v=>typeof v==='number'?String(v).replace('.',','):q(v)).join(';')));}
+      L.push([fDate(d),r.p.nom,r.p.prenom,(POSTES_ESP[r.p.poste]||{}).label||r.p.poste,r.p.email||'',sitesTxt(x,c) /* 19/11 soir : journée sur deux chantiers → « A → B » */,c.debut?fHeure(c.debut):'',c.fin?fHeure(c.fin):'',h(c.pa||0),h(c.it||0),h(c.total),valDef(x)?'validé définitivement':valFinal(x)?'validé conducteur':(x.val&&x.val.length)?'visé chef':x.status==='corrige'?'corrigé':'déclaré',(x.val||[]).map(v=>nomC(pers(v.by))).join(' / '),ms.reduce((a,m)=>a+(+m.h||0),0)||'',pr.soudures||'',pr.retractions||'',pr.fils||'',g?g.g.cas.n:'',g&&g.semaine?g.semaine.nuits:'',g&&g.semaine?g.semaine.repas:'',g&&g.semaine?g.semaine.eur:'',(g&&g.g&&g.g.cas&&g.g.cas.n===1&&c.total>0)?1:''].map(v=>typeof v==='number'?String(v).replace('.',','):q(v)).join(';'));}));}
+  else{L.push(['Semaine','Nom','Prénom','Poste','Jours pointés','Jours planifiés sans pointage','Heures pointées','Heures validées (conducteur)','Heures visées chef','Heures à valider','Pauses (h)','Objectifs (h)','Soudures','Manchons','Fils DH','Chantiers','GD cas','Heures validées définitivement'].map(q).join(';')); /* 08/12 (lot C) : 3 niveaux ; la dernière colonne s'ajoute (les autres gardent leur place) */
+    R.rows.forEach(r=>L.push([numSemaine(R.js[0]),r.p.nom,r.p.prenom,(POSTES_ESP[r.p.poste]||{}).label||r.p.poste,r.n,r.manq,h(r.tot),h(r.fin),h(r.chef),h(r.att),h(r.pa),r.obj||'',r.prod.soudures||'',r.prod.retractions||'',r.prod.fils||'',r.sites.map(i=>site(i).nom).join(' / '),r.gd?r.gd.g.cas.n:'',h(r.def||0)].map(v=>typeof v==='number'?String(v).replace('.',','):q(v)).join(';')));}
   return '﻿'+L.join('\n');}
 function cMesDebours(me){const L=dbDe(me.id);return `<div class="card"><h3>🧾 Mes notes de frais <span class="hint">· ${L.length?L.length+' · '+L.filter(d=>d.etat==='saisi').length+' à valider':'aucun'}</span></h3>${L.length?dbListHTML(cmdCtx(me),true).replace(/<div class="ac-stats"[\s\S]*?<\/div><\/div>/,''):'<div class="eq-s">Une dépense avancée pour le chantier (carburant, péage, hébergement, repas…) : saisis-la ici, ton conducteur valide, le bureau rembourse.</div><div class="eq-acts" style="margin-top:8px"><button class="btn primary" data-act="cmd" data-v="dbnew|">➕ Débours</button></div>'}</div>`;}
 /* 11/10 (Ethan) : « le menu objectifs doit reprendre visuellement le planning : les équipes, le chantier, et tu mets l'objectif que tu veux à l'équipe » ;
@@ -2759,7 +2786,7 @@ function vExpl(me){const sub=vSub(me);if(sub!==null)return sub;if(S.hubSeg==='se
     ${hubSec('⏱',rhOn(me)?'Heures & production':'Heures & paie',rhOn(me)?'pointages, production, annulations':'pointages, variables de paie, production, déplacements',[
       row('Pointages à valider','Heures de l\'équipe, correction avec motif · pointages manquants',ICO.check,'#e6f5ec','valid',(nV+nM)||null,nM?'bad':''),
       featOn('production')?row('Production par équipe','Comme le planning : chantier → équipe → personne · heures de chacun, production de chacun → production de l\'équipe, face aux objectifs',ICO.flag,'#efeafb','prodEq',null):'',
-      (!rhOn(me)&&can(me,'pointage.validate')&&(can(me,'planning.edit')||rh))?row('Variables de paie · rapport RH','La vue définitive pour la paie : heures définitives, validées, à valider, pauses, grands déplacements — par jour (CSV)',ICO.clock,'#e6f5ec','rapport',(()=>{const R=rapportSemaine(-1);const a=R.rows.reduce((x,r)=>x+(r.att>0?1:0),0);return a||null;})(),'bad'):'',
+      (!rhOn(me)&&can(me,'pointage.validate')&&(can(me,'planning.edit')||rh))?row('Variables de paie · rapport RH','La vue pour la paie : heures validées (conducteur), définitives, visées chef, à valider, pauses, grands déplacements — par jour (CSV)',ICO.clock,'#e6f5ec','rapport',(()=>{const R=rapportSemaine(-1);const a=R.rows.reduce((x,r)=>x+(r.att>0?1:0),0);return a||null;})(),'bad'):'',
       (!rhOn(me)&&(can(me,'planning.edit')||rh))?row('Grands déplacements','Cas 1 à 4 selon la distance domicile → chantier, cycle par personne, détentes, nuitées, repas, indemnités',ICO.home,'#fff4d6','gd',null):'',
       (!rhOn(me)&&rhVoir(me))?row('Compteurs d\'heures','Contrat, compteur (plafond, solde), heures à reporter, cas forcés — import du compteur existant',ICO.clock,'#e8f0fb','cpt',null):'',
       row('Demandes d\'annulation','Soudures à annuler au-delà des crédits — tu tranches',ICO.undo,'#fdebe3','annul',nA||null)])}
@@ -3003,6 +3030,21 @@ function scrollTop0(){try{if(ROOT)ROOT.scrollTop=0;if(ROOT&&ROOT.parentElement)R
 export function espaceRender(el,tab){ROOT=el;const tab0=S.tab,seg0=S.hubSeg,lock0=S.parcLock;const seg=tab==='secu'?'secu':tab==='expl'?'eq':null;if(seg)S.hubSeg=seg;S.parcLock=tab==='magasin'?'magasin':null; /* 31/10 : onglet Magasin = la vue Parc verrouillée sur son segment */if(tab==='magasin')tab='parc';S.tab=tab==='secu'?'expl':['entreprise','accueil','expl','commerce','affaire','parc','rh'].includes(tab)?tab:'moi';if(S.parcLock!==lock0)S.xsub=null;const home=xsubHome(S.xsub);if(S.xsub&&!(home===S.tab||(home==='secu'&&S.tab==='expl'&&S.hubSeg==='secu')))S.xsub=null; /* une sous-vue ne survit que dans son onglet ; un re-rendu (modale fermée, données reçues) ne renvoie pas au hub */if(S.tab!==tab0||S.hubSeg!==seg0)S.fiche=null; /* 13/10 : une fiche ouverte reste ouverte quand des données arrivent (registre enregistré, ex. compteurs d'heures) — elle se ferme en changeant d'onglet */S.corr=null;S.edit=false;render();if(!LOADED&&!loading){loading=true;espaceLoad().catch(e=>console.warn(e)).finally(()=>{loading=false;});}}
 let loading=false;
 export function espaceOpenFiche(key){S.fiche=key;render();}
+/* 08/12 (lot C) : la vue grille du planning n'est plus proposée à l'écran (Ethan : « garde que le par chantier ») ; les tests l'ouvrent encore par ici */
+export function espacePlVue(v){S.plGrilleOk=v==='grille';S.plVue=v==='grille'?'grille':'chantiers';render();}
+/* 07/12 nuit (lot C, Ethan, Word v2 L4) : Administration → 🏛 Organisation — le tableau du module RH (tracerh.js : orga), avec ce que seul l'espace connaît :
+   le chantier où la personne est placée (chef, conducteur de ce chantier : son N+1 d'après le métier) et l'écriture du secteur de rattachement. */
+export function espaceOrgaRender(el){if(!el)return;try{if(!DATA)DATA=buildData();const acc=A.current?A.current():null;const key=acc?personKey(acc):'';
+    const me=DATA.personnes.find(p=>p.id===key)||(acc?{id:key,admin:!!acc.admin,poste:acc.poste,prenom:acc.prenom||acc.name||'',nom:acc.nom||'',active:true}:null);
+    const m=EXTS().find(x=>x.id==='rh');if(!m||!m.orga){el.innerHTML='<div class="card muted">Organisation indisponible (module RH absent).</div>';return;}
+    const ouEst=p=>{if(!p||!DATA)return null;let c=siteJour(p);if(!c){for(const d of semaineDe(0)){const id=planDe(p.id,d)[0];if(id){c=site(id);break;}}}return c&&c.id?c:null;};
+    const persDe=id=>id?DATA.personnes.find(q=>q.id===id&&q.active!==false)||null:null;
+    const c=Object.assign(extCtx(me),{render:()=>espaceOrgaRender(el),
+      chefDe:p=>{const s=ouEst(p);return s&&s.chef&&s.chef!==p.id?persDe(s.chef):null;},
+      conducDe:p=>{const s=ouEst(p);return s&&s.conducteur&&s.conducteur!==p.id?persDe(s.conducteur):null;},
+      chantierDe:p=>{const s=ouEst(p);return s?s.nom||'':'';},
+      setSecteur:(id,v)=>{savePeoplePart(id,'secteur',v||null);DATA=null;}});
+    m.orga(el,me,c);}catch(e){console.warn('organisation',e);el.innerHTML=`<div class="card muted">Organisation : affichage impossible (${esc(String(e&&e.message||e))}).</div>`;}}
 export function espaceSub(k){if(k==='orga'){S.tab='expl';S.xsub='orga';if(A.homeTab){A.homeTab('expl');return;}render();return;}S.tab='moi';S.sub=k;render();}
 /* ── Actions (clics délégués) : tout ce qui modifie est enregistré ── */
 const GO={mesheures:['moi','heures'],valid:['moi','heures'],meshabs:['moi','habs'],ech:['moi','habs'],annu:['entreprise','moi'],planning:['moi','planning'],prod:['moi','prod'],chantiers:['moi','chantiers'],avatar:['moi','avatar']};

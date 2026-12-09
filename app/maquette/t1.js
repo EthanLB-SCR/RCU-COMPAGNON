@@ -92,7 +92,7 @@ export function t1Init(api){const {state,esc}=api;
       if(J(o.parent||null)!==J(l.parent||null))return {k:'geo',kl:'tracé',txt:'départ de l\'antenne '+q(l)};
       return null;}}
   // versions (étude) : une ligne créée → v0 = vm = cv ; modifiée (géométrie, DN, extrémités, pièces, tranche, nom) → vm = cv. Jamais sur une sélection ou un affichage.
-  const stampKey=l=>JSON.stringify([l.name,l.dn,l.bar||0,l.pts,l.startType||'',l.endType||'',!!l.pause,(l.specials||[]).map(s=>{const o=Object.assign({},s);delete o.photo;return o;}),l.cuts||[],l.drapeaux||[],trOf(l),trOf(l)==='option'?optOf(l):0,!!l.inv,l.parent?l.parent.line:''],(k,v)=>typeof v==='number'?R4(v):v);
+  const stampKey=l=>JSON.stringify([l.name,l.dn,l.bar||0,l.pts,l.startType||'',l.endType||'',!!l.pause,(l.specials||[]).map(s=>{const o=Object.assign({},s);delete o.photo;return o;}),l.cuts||[],l.drapeaux||[],l.pens||[],trOf(l),trOf(l)==='option'?optOf(l):0,!!l.inv,l.parent?l.parent.line:''],(k,v)=>typeof v==='number'?R4(v):v);
   function stamp(prev){if(!ETUDE)return false;let P;try{P=JSON.parse(prev.lines);}catch(e){return false;}const pk=new Map(P.map(l=>[l.id,stampKey(l)]));const cv=state.cv;let ch=false;const before=P.some(l=>vmOf(l)>1);
     state.lines.forEach(l=>{if(!pk.has(l.id)){if(l.v0!==cv||l.vm!==cv){l.v0=cv;l.vm=cv;ch=true;}return;}if(pk.get(l.id)!==stampKey(l)){if(l.v0==null){l.v0=1;ch=true;}if(l.vm!==cv){l.vm=cv;ch=true;}}});
     if(TB.stamp(P,cv))ch=true; /* 16/10 soir (lot TB) : version de chaque tronçon (l.sv) et morceaux supprimés (l.del), calculés par rapport au début de la version */

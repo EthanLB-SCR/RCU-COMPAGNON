@@ -7,7 +7,7 @@ import {vehAll} from './flotte.js';
 import {SECTEURS,HAB_TYPES,cTableHabs,habsDe,espaceNavMois,espaceNavRegler,espaceNavChoisir,espaceNavRegle,espaceNavRegleSet,espaceRhControle,espaceRhAFaire,espaceGdBareme,espaceCptSoldes} from './espace.js';
 import {isFerie,GD_CAS} from './rh.js'; /* 19/11 nuit : les fériés (règle de la semaine, contrôle global) */
 import {lisserSemaine,navWeeks,isoWeekNum} from './navette.js';
-import {POSTES_DEF} from './acces.js'; /* 04/12 : libellé du poste de la personne qui accorde un congé */
+import {POSTES_DEF,adminView,FAMILLES,FAM_COLOR} from './acces.js'; /* 07/12 nuit (lot C) : « Régler dans Administration → Organisation » */ /* 04/12 : libellé du poste de la personne qui accorde un congé */
 import {sigPadHTML,sigPadInit} from './docs.js'; /* 24/11 : signature au doigt des demandes de congé (la même que les documents et l'accueil) */ /* 19/11 nuit : aperçu en direct d'une semaine réglée à la main (le même calcul que la navette) */
 let A=null;const ID='rh';
 /* ── 07/12 (Ethan, Word du 04/12 soir, L8 : « un espace où je peux définir qui est N+1 de qui, pour tout ce qui est contrôle, supervision, validation des congés ») —
@@ -569,19 +569,29 @@ const DEM_ST={demande:['⏳ En attente','w'],accorde:['✓ Accordée','ok'],refu
    toutes les demandes (et peuvent accorder à la place). Une demande d'avant le 04/12 (sans valideur) : comme avant, chez tous ceux qui ont le droit « Absences ». ── */
 const CIRC_CHANTIER=['soudeur','tuyauteur','manchonneur','activites_specifiques','chauffeur_engin','autre','chef','conducteur'];
 const CIRC_COMMERCE=['charge_affaires'];
-const CIRC_RESP=['resp_exploitation','resp_operations','resp_commercial','resp_rh','resp_admin_fin','resp_flotte','dir_adjointe','dir_technique'];
+const CIRC_RESP=['resp_secteur','resp_exploitation','resp_operations','resp_commercial','resp_rh','resp_admin_fin','resp_flotte','dir_adjointe','dir_technique','referent_dh']; /* 07/12 nuit (lot C) : + responsable de secteur, référent DH national */
 const CIRC_LAB={chantier:'chantier → responsable d\'exploitation du secteur',commerce:'commerce → responsable commercial',resp:'responsable → gérant',bureau:'bureau → gérant'};
 const circuitDe=p=>!p?'bureau':CIRC_CHANTIER.includes(p.poste)?'chantier':CIRC_COMMERCE.includes(p.poste)?'commerce':CIRC_RESP.includes(p.poste)||p.poste==='gerant'?'resp':'bureau';
 const peutAccorder=(q,ctx)=>!!q&&q.active!==false&&!q.invite&&(!!q.admin||(ctx.canDe?ctx.canDe(q,'rh.abs')||ctx.canDe(q,'rh.edit'):false));
-/** {k, q (la personne qui accorde, ou null), voulu (celle que la règle désigne), pourquoi} */
-function valideurDe(p,ctx){const k=circuitDe(p);const P=activePeople(ctx).filter(q=>!p||q.id!==p.id);const par=po=>P.filter(q=>q.poste===po);let voulu=null;
-  {const n1=n1Id(p);const q1=n1?P.find(q=>q.id===n1):null;if(q1){const q=peutAccorder(q1,ctx)?q1:null;return {k,n1:true,q,voulu:q1,pourquoi:'N+1 réglé : '+nomDe(q1)+(q?'':' — n\'a pas le droit « Absences » : la demande va à la RH')};}} /* 07/12 (L8) : le N+1 réglé pour la personne passe avant la règle du poste */
-  if(k==='chantier'){const R=par('resp_exploitation');voulu=(p&&p.secteur?R.find(q=>q.secteur===p.secteur):null)||(R.length===1?R[0]:null);}
-  else if(k==='commerce'){voulu=par('resp_commercial')[0]||par('gerant')[0]||null;}
-  else voulu=par('gerant')[0]||null;
+/* la RÈGLE DU POSTE (04/12) pour une personne x : {k, voulu} — 07/12 nuit (lot C) : un responsable d'exploitation → le responsable de secteur (de son secteur, ou le seul) s'il existe, sinon le gérant */
+function regleConges(x,P){const k=circuitDe(x);const par=po=>P.filter(q=>q.poste===po&&(!x||q.id!==x.id));const sect=L=>(x&&x.secteur?L.find(q=>q.secteur===x.secteur):null)||(L.length===1?L[0]:null);
+  if(k==='chantier')return {k,voulu:sect(par('resp_exploitation'))};
+  if(x&&x.poste==='resp_exploitation'){const s=sect(par('resp_secteur'));if(s)return {k:'sect',voulu:s};}
+  if(k==='commerce')return {k,voulu:par('resp_commercial')[0]||par('gerant')[0]||null};
+  return {k,voulu:par('gerant')[0]||null};}
+/** {k, q (la personne qui accorde, ou null), voulu (celle que la règle désigne), pourquoi}
+   07/12 (L8) : un N+1 réglé à la main passe avant la règle du poste. 07/12 nuit (lot C, Organisation) : on MONTE la chaîne des N+1 réglés jusqu'au premier qui a le
+   droit « Absences » (avant : un N+1 réglé sans ce droit → la RH) ; au bout de la chaîne réglée, la règle du poste de la dernière personne. Jamais bloqué : sinon la RH. */
+function valideurDe(p,ctx){const k=circuitDe(p);const P=activePeople(ctx);
+  {let cur=p;const vus=new Set([p&&p.id]);const ch=[];
+    for(let i=0;i<8&&cur;i++){const n1=n1Id(cur);const q1=n1?P.find(q=>q.id===n1):null;if(!q1||vus.has(q1.id))break;vus.add(q1.id);ch.push(q1);
+      if(peutAccorder(q1,ctx))return {k,n1:true,q:q1,voulu:q1,chaine:ch,pourquoi:'N+1 réglé : '+ch.map(nomDe).join(' → ')};cur=q1;}
+    if(ch.length){const R=regleConges(ch[ch.length-1],P.filter(q=>!vus.has(q.id)));const q=R.voulu&&peutAccorder(R.voulu,ctx)?R.voulu:null;
+      return {k,n1:true,q,voulu:q||ch[0],chaine:ch,pourquoi:'N+1 réglé : '+ch.map(nomDe).join(' → ')+' (sans le droit « Absences ») → '+(q?nomDe(q)+' ('+posteLab(q)+')':'la RH')};}}
+  const R=regleConges(p,P);const voulu=R.voulu;
   const q=voulu&&peutAccorder(voulu,ctx)?voulu:null;
   if(!voulu&&p&&p.poste==='gerant')return {k,q:null,voulu:null,pourquoi:'gérant → la RH (personne au-dessus)'};
-  return {k,q,voulu,pourquoi:CIRC_LAB[k]+(voulu?'':' (personne avec ce poste : à régler dans Réglages → Accès)')+(voulu&&!q?' — '+nomDe(voulu)+' n\'a pas le droit « Absences »':'')};}
+  return {k,q,voulu,pourquoi:(R.k==='sect'?'responsable d\'exploitation → responsable de secteur':CIRC_LAB[k])+(voulu?'':' (personne avec ce poste : à régler dans Réglages → Accès)')+(voulu&&!q?' — '+nomDe(voulu)+' n\'a pas le droit « Absences »':'')};}
 const posteLab=q=>{const x=POSTES_DEF.find(r=>r[0]===(q&&q.poste));return x?x[1]:'responsable';};
 const pourMoi=(d,me,ctx)=>!d.valideur||d.valideur===me.id||rhEdit(me,ctx); /* la demande est-elle à traiter par moi ? (RH et administrateur : toutes) */
 const demAll=()=>regAll('rhdem');
@@ -708,13 +718,14 @@ function circuitCarte(me,ctx){if(!rhEdit(me,ctx))return '';const P=activePeople(
   const L=[['Chantier — compagnons, chefs de chantier, conducteurs de travaux','responsable d\'exploitation de son secteur',R.length?R.map(q=>(q.secteur?esc(SECTEURS[q.secteur]||q.secteur)+' : ':'')+nom(q)).join('<br>'):nom(null)],
     ['Commerce — chargés d\'affaires','responsable commercial',nom(par('resp_commercial')[0]||null)],
     ['Bureau','gérant',nom(g)],
-    ['Responsables et direction','gérant',nom(g)]];
+    ['Responsables d\'exploitation','responsable de secteur (de son secteur, ou le seul), sinon le gérant',(()=>{const S=par('resp_secteur');return S.length?S.map(q=>(q.secteur?esc(SECTEURS[q.secteur]||q.secteur)+' : ':'')+nom(q)).join('<br>'):nom(g);})()], /* 07/12 nuit (lot C) */
+    ['Autres responsables et direction','gérant',nom(g)]];
   /* 07/12 (L8) : le N+1 de chacun — réglé ici par l'administrateur, il passe avant la règle du poste */
   const nN1=P.filter(q=>n1Id(q)).length;const adm=!!(me&&me.admin);
   const n1Tab=`<div class="rh-n1" data-rhn1="${nN1}"><div class="eq-s" style="margin:10px 0 6px"><b>N+1 de chacun</b> · ${nN1?nN1+' réglé'+(nN1>1?'s':'')+' à la main ; les autres : la règle du poste ci-dessus':'aucun réglé à la main : la règle du poste s\'applique à tous'}. Le N+1 reçoit ses demandes de congé${adm?'':' (réglage : administrateur)'}.</div>
     <div style="overflow:auto"><table class="rc ch-tab"><tr><th>Personne</th><th>Poste</th><th>N+1</th></tr>${P.map(q=>{const V=valideurDe(q,ctx);const v=V.voulu;return `<tr><td>${esc(nomDe(q))}${q.type==='interim'?' <span class="hint">· intérim</span>':''}</td><td>${esc(posteLab(q))}</td><td>${v?`<b>${esc(nomDe(v))}</b>`:'<span class="hint">la RH</span>'}${V.n1?' <span class="rh-chip ok">réglé</span>':' <span class="hint">· d\'après le poste</span>'}${v&&!V.q?' <span style="color:#9b2c22">— pas le droit « Absences »</span>':''}</td></tr>`;}).join('')}</table></div>
-    ${adm?`<div class="eq-acts" style="margin-top:8px">${btn('n1edit',null,'✏️ Régler les N+1','primary')}</div>`:''}</div>`;
-  return card('Qui accorde les congés',`<div class="eq-s" style="margin-bottom:6px">Chaque demande part à une personne : son N+1 s'il est réglé, sinon d'après son poste. La RH voit toutes les demandes et peut accorder à la place.</div><div style="overflow:auto"><table class="rc ch-tab"><tr><th>Qui demande</th><th>Va au</th><th>Aujourd'hui</th></tr>${L.map(([a,b,c])=>`<tr><td>${a}</td><td>${b}</td><td>${c}</td></tr>`).join('')}</table></div>${n1Tab}`);}
+    ${adm?`<div class="eq-acts" style="margin-top:8px">${btn('orgago',null,'🏛 Régler dans Administration → Organisation','primary')}</div>`:'<div class="hint" style="margin-top:6px">Réglage : Administration → 🏛 Organisation (administrateur).</div>'}</div>`; /* 07/12 nuit (lot C, Ethan L4 : « dans Administration, pas dans RH ») */
+  return card('Qui accorde les congés',`<div class="eq-s" style="margin-bottom:6px">Chaque demande part à une personne : le premier, en montant ses N+1 réglés, qui a le droit « Absences » ; sinon d'après son poste. La RH voit toutes les demandes et peut accorder à la place.</div><div style="overflow:auto"><table class="rc ch-tab"><tr><th>Qui demande</th><th>Va au</th><th>Aujourd'hui</th></tr>${L.map(([a,b,c])=>`<tr><td>${a}</td><td>${b}</td><td>${c}</td></tr>`).join('')}</table></div>${n1Tab}`);}
 /* 07/12 (L8) : la fenêtre « Régler les N+1 » (administrateur) — une ligne par personne active : « d'après le poste » (vide) ou une personne ; enregistrer = réglage partagé */
 function n1Modal(me,ctx){const api=ctx.api||A;if(!me||!me.admin){ctx.toast('Réglage réservé à l\'administrateur');return;}const P=activePeople(ctx);
   const regle=q=>{const sv=HIER;HIER=null;let V=null;try{V=valideurDe(q,ctx);}finally{HIER=sv;}return V&&V.voulu?nomDe(V.voulu):'la RH';};
@@ -727,6 +738,109 @@ function n1Modal(me,ctx){const api=ctx.api||A;if(!me||!me.admin){ctx.toast('Rég
     const v={v:1,at:new Date().toISOString(),par:nomDe(me),n1};
     if(api.state&&api.state.cloudUser&&api.sync&&api.sync.setSetting){ok.disabled=true;const err=await api.sync.setSetting(HIER_KEY,v);ok.disabled=false;if(err){ctx.toast('N+1 pas enregistrés : '+(err==='hors ligne'?'connexion perdue, rien n\'a changé':err));return;}}
     HIER=v;HIER_AT=Date.now();try{localStorage.setItem(HIER_LS,JSON.stringify(v));}catch(e){}if(api.closeModal)api.closeModal();ctx.toast('✓ N+1 enregistrés ('+Object.keys(n1).length+' réglé'+(Object.keys(n1).length>1?'s':'')+')');ctx.render();};}
+/* ══ 07/12 nuit (lot C, Ethan, Word v2 L4 : « plutôt un tableau clair de tout le monde et quel métier est son N+1 […] pour les gars de chantier ça fait opérateur,
+   chef de chantier, conduc, responsable exploitation, responsable secteur […] on va plutôt mettre ça dans Administration, pas dans RH, parce que de ça va découler
+   pas mal de choses derrière ») — L'ORGANISATION : Administration → 🏛 Organisation (acces.js → app.js → espace.js espaceOrgaRender → orgaRender ici).
+   Le N+1 de chacun = une personne réglée à la main (HIER.n1, le réglage partagé « hierarchie » du 07/12, inchangé) ou, sinon, D'APRÈS LE MÉTIER :
+     opérateurs → le chef de chantier de son chantier (sans chef : son conducteur) · chef de chantier → le conducteur de son chantier · conducteur → le responsable
+     d'exploitation de son secteur · responsable d'exploitation → le responsable de secteur (de son secteur, ou le seul ; sinon le gérant) · chargé d'affaires →
+     le responsable commercial · assistante / chargée RH → le responsable RH · référent magasin → le responsable flotte · les autres → le gérant.
+   Le chantier « de la personne » : celui où elle est placée aujourd'hui, sinon cette semaine (planning). Aucun nom dans le code : tout se règle ici.
+   Les congés suivent : le premier au-dessus (N+1 réglés) qui a le droit « Absences », sinon la règle du poste (valideurDe). ══ */
+const OPERATEURS=['soudeur','tuyauteur','manchonneur','activites_specifiques','chauffeur_engin','autre'];
+const CHAINE_TERRAIN=[['op','Opérateur',OPERATEURS],['chef','Chef de chantier',['chef']],['conducteur','Conducteur de travaux',['conducteur']],['resp_exploitation','Responsable d\'exploitation',['resp_exploitation']],['resp_secteur','Responsable de secteur',['resp_secteur']],['gerant','Gérant',['gerant']]];
+/** N+1 d'après le métier : {lab (le métier, en clair), q (la personne quand on la trouve), ou (le chantier)} */
+function n1Auto(p,ctx){if(!p)return {lab:'—',q:null};const P=activePeople(ctx).filter(q=>q.id!==p.id);const par=po=>P.filter(q=>q.poste===po);
+  const sect=L=>(p.secteur?L.find(q=>q.secteur===p.secteur):null)||(L.length===1?L[0]:null);const ger=()=>par('gerant')[0]||null;const po=p.poste;
+  const ou=ctx.chantierDe?ctx.chantierDe(p):'';
+  if(OPERATEURS.includes(po)){const c=ctx.chefDe?ctx.chefDe(p):null;if(c)return {lab:'le chef de chantier de son chantier',q:c,ou};const k=ctx.conducDe?ctx.conducDe(p):null;return {lab:'le chef de chantier de son chantier',q:k,ou,via:k?'pas de chef sur ce chantier : son conducteur':''};}
+  if(po==='chef')return {lab:'le conducteur de travaux de son chantier',q:ctx.conducDe?ctx.conducDe(p):null,ou};
+  if(po==='conducteur')return {lab:'le responsable d\'exploitation de son secteur',q:sect(par('resp_exploitation'))};
+  if(po==='resp_exploitation'){const q=sect(par('resp_secteur'));return q?{lab:'le responsable de secteur',q}:{lab:'le gérant (aucun responsable de secteur)',q:ger()};}
+  if(po==='charge_affaires')return {lab:'le responsable commercial',q:par('resp_commercial')[0]||ger()};
+  if(po==='assist_rh'||po==='charge_dev_rh')return {lab:'le responsable RH',q:par('resp_rh')[0]||ger()};
+  if(po==='referent_magasin')return {lab:'le responsable flotte',q:par('resp_flotte')[0]||ger()};
+  if(po==='gerant')return {lab:'personne : c\'est le gérant',q:null};
+  return {lab:'le gérant',q:ger()};}
+/** N+1 effectif : {q, regle (vrai = d'après le métier), lab, ou, via} */
+function n1De(p,ctx){const id=n1Id(p);if(id){const q=activePeople(ctx).find(x=>x.id===id);if(q)return {q,regle:false,lab:nomDe(q)};}const a=n1Auto(p,ctx);return Object.assign({regle:true},a);}
+/** la chaîne au-dessus (N+1, N+2…), jusqu'à 8, sans boucle */
+function chaineDe(p,ctx){const out=[];const vus=new Set([p&&p.id]);let cur=p;for(let i=0;i<8&&cur;i++){const n=n1De(cur,ctx);if(!n.q||vus.has(n.q.id))break;vus.add(n.q.id);out.push(n.q);cur=n.q;}return out;}
+/** boucle dans les N+1 réglés : A → B → … → A (null sinon) */
+function boucleN1(n1){for(const a of Object.keys(n1||{})){const vus=[a];let cur=n1[a];for(let i=0;i<20&&cur;i++){if(cur===a)return vus.concat([a]);if(vus.includes(cur))break;vus.push(cur);cur=n1[cur];}}return null;}
+const ORG={q:'',fam:'',sect:'',man:false,draft:null,sects:null,base:null};
+let CSSORG=false;function cssOrg(){if(CSSORG||typeof document==='undefined')return;CSSORG=true;const st=document.createElement('style');st.id='css-orga-0812';st.textContent=`
+.org-ch{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 4px}.org-ch .pc{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:#fff;border:1.5px solid var(--c,#1f6fd0);font-size:12.5px;font-weight:700;color:#1c2a3a}
+.org-ch .pc b{font-weight:800;color:var(--c,#1f6fd0)}.org-ch i{font-style:normal;color:#8a877f;font-weight:700}
+.org-tools{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}.org-tools .f{min-height:44px}
+@media(max-width:640px){.org-tools{grid-template-columns:1fr}}.org-tools-n{grid-template-columns:1fr 1fr}.org-tools-n #orgQ{grid-column:1/-1}
+.org-tab{width:100%;border-collapse:collapse;font-size:13px}.org-tab th{position:sticky;top:0;background:#f6f5f1;text-align:left;font-size:11.5px;color:#5b5a55;padding:7px 8px;border-bottom:1px solid #e3e1da;z-index:1}
+.org-tab td{padding:6px 8px;border-bottom:1px solid #eeece6;vertical-align:middle}.org-tab tr.fam td{background:#fbfaf7;font-weight:800;font-size:12px;color:#3b3a36;padding-top:10px}
+.org-tab tr.chg td{background:#fff8e6}.org-tab select{min-height:40px;max-width:100%;font-size:13px}.org-tab .who b{font-size:13.5px}.org-tab .dim{color:#7a786f;font-size:11.5px}
+.org-tab .regle{color:#5b5a55}.org-tab .man{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;background:#e6f6ea;color:#1d7a3a;font-size:10.5px;font-weight:800}
+.org-wrap{max-height:70vh;overflow:auto;border:1px solid #e3e1da;border-radius:12px;background:#fff}
+.org-list{padding:0 10px}.org-famc{margin:10px 0 2px;font-weight:800;font-size:12px;color:#3b3a36}.org-it{padding:9px 0;border-bottom:1px solid #eeece6}.org-it.chg{background:#fff8e6}
+.org-it .who b{font-size:14px}.org-it .dim{color:#7a786f;font-size:12px}.org-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px;margin-top:6px}.org-2 label{display:flex;flex-direction:column;gap:2px}.org-2 select{min-height:44px;width:100%}
+@media(max-width:480px){.org-2{grid-template-columns:1fr}}
+.org-bar{position:sticky;bottom:0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:10px;padding:10px 12px;border-radius:12px;background:#1c3d6b;color:#fff}
+.org-bar .btn{min-height:44px}.org-bar .btn.primary{background:#eb6834;border-color:#eb6834}
+@media(max-width:640px){.org-tab .c-ch,.org-tab th.c-ch{display:none}}`;document.head.appendChild(st);}
+/** Administration → 🏛 Organisation (administrateur) */
+function orgaRender(el,me,ctx){cssOrg();const api=ctx.api||A;const adm=!!(me&&me.admin);
+  const saved=Object.assign({},(HIER&&HIER.n1)||{});if(!ORG.draft||ORG.base!==JSON.stringify(saved)){ORG.draft=Object.assign({},saved);ORG.base=JSON.stringify(saved);ORG.sects={};}
+  const D=ORG.draft,DS=ORG.sects;
+  const ctx2=Object.assign({},ctx,{people:(ctx.people||[]).map(p=>DS[p.id]!==undefined?Object.assign({},p,{secteur:DS[p.id]||null}):p)});
+  const sv=HIER;HIER={v:1,n1:D};let html='';
+  const large=(el.clientWidth||0)>=720; /* tableau sur un écran large, cartes sur un écran étroit (téléphone, colonne de l'appli) */
+  try{const P=activePeople(ctx2).filter(p=>p.poste!=='visiteur');const fam=po=>(POSTES_DEF.find(x=>x[0]===po)||[])[2]||'exterieur';const pIdx=po=>{const i=POSTES_DEF.findIndex(x=>x[0]===po);return i<0?999:i;};
+    const nChg=Object.keys(Object.assign({},saved,D)).filter(k=>(saved[k]||'')!==(D[k]||'')).length+Object.keys(DS).length;
+    const q=String(ORG.q||'').toLowerCase();
+    const L=P.filter(p=>(!ORG.fam||fam(p.poste)===ORG.fam)&&(!ORG.sect||(ORG.sect==='_'?!p.secteur:p.secteur===ORG.sect))&&(!ORG.man||!!D[p.id])&&(!q||(nomDe(p)+' '+posteLab(p)+' '+(p.email||'')).toLowerCase().includes(q)))
+      .sort((a,b)=>Object.keys(FAMILLES).indexOf(fam(a.poste))-Object.keys(FAMILLES).indexOf(fam(b.poste))||pIdx(a.poste)-pIdx(b.poste)||nomDe(a).localeCompare(nomDe(b),'fr'));
+    const choix=P.filter(p=>p.poste!=='visiteur'&&!OPERATEURS.includes(p.poste)).sort((a,b)=>pIdx(a.poste)-pIdx(b.poste)||nomDe(a).localeCompare(nomDe(b),'fr'));
+    const nb=po=>P.filter(p=>po.includes(p.poste)).length;
+    const chaine=`<div class="org-ch" aria-label="La chaîne terrain">${CHAINE_TERRAIN.map(([k,t,pos],i)=>`${i?'<i>→</i>':''}<span class="pc" style="--c:${FAM_COLOR[fam(pos[0])]||'#1f6fd0'}">${esc(t)} <b>${nb(pos)}</b></span>`).join('')}</div>`;
+    let curFam='';const rowsH=L.map(p=>{const f=fam(p.poste);let h='';if(f!==curFam){curFam=f;h+=`<tr class="fam"><td colspan="5"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${FAM_COLOR[f]||'#888'};margin-right:6px"></span>${esc(FAMILLES[f]||f)}</td></tr>`;}
+      const n=n1De(p,ctx2);const a=n1Auto(p,ctx2);const ch=chaineDe(p,ctx2);const V=valideurDe(p,ctx2);const chg=(saved[p.id]||'')!==(D[p.id]||'')||DS[p.id]!==undefined;
+      const autoTxt='D\'après le métier : '+a.lab+(a.q?' — '+nomDe(a.q):'');
+      const sel=adm?`<select class="f" data-orgn1="${esc(p.id)}" aria-label="N+1 de ${esc(nomDe(p))}"><option value="">${esc(autoTxt)}</option>${choix.filter(o=>o.id!==p.id).map(o=>`<option value="${esc(o.id)}"${D[p.id]===o.id?' selected':''}>${esc(nomDe(o))} · ${esc(posteLab(o))}${o.secteur?' · '+esc(SECTEURS[o.secteur]||o.secteur):''}</option>`).join('')}</select>`:'';
+      const n1Txt=n.q?`<b>${esc(nomDe(n.q))}</b> <span class="dim">· ${esc(posteLab(n.q))}</span>${n.regle?'':' <span class="man">réglé</span>'}`:`<span class="regle">${esc(n.lab)}</span>`;
+      const secSel=adm?`<select class="f" data-orgsect="${esc(p.id)}" aria-label="Secteur de ${esc(nomDe(p))}" style="min-width:110px"><option value="">—</option>${Object.keys(SECTEURS).map(k=>`<option value="${k}"${(p.secteur||'')===k?' selected':''}>${esc(SECTEURS[k])}</option>`).join('')}</select>`:esc(SECTEURS[p.secteur]||p.secteur||'—');
+      const au=ch.length>1?ch.slice(1).map(x=>esc(nomDe(x))).join(' → '):'—',cg=V.q?esc(nomDe(V.q)):'la RH';
+      if(!large){h=h.replace(/<tr class="fam"><td colspan="5">/,'<div class="org-famc">').replace(/<\/td><\/tr>$/,'</div>');
+        return h+`<div class="org-it${chg?' chg':''}" data-orgp="${esc(p.id)}"><div class="who"><b>${esc(nomDe(p))}</b>${p.type==='interim'?' <span class="dim">· intérim</span>':''} <span class="dim">· ${esc(posteLab(p))}${n.regle&&a.ou?' · '+esc(a.ou):''}</span></div>
+          ${adm?`<div class="org-2"><label><span class="dim">Secteur</span>${secSel}</label><label><span class="dim">N+1</span>${sel}</label></div>`:''}<div class="dim" style="margin-top:4px">N+1 : ${n1Txt}${n.regle&&a.via?' · '+esc(a.via):''}${ch.length>1?' · au-dessus : '+au:''} · congés : ${cg}</div></div>`;}
+      h+=`<tr data-orgp="${esc(p.id)}"${chg?' class="chg"':''}><td class="who"><b>${esc(nomDe(p))}</b>${p.type==='interim'?' <span class="dim">· intérim</span>':''}<div class="dim">${esc(posteLab(p))}${n.regle&&a.ou?' · '+esc(a.ou):''}</div></td><td>${secSel}</td>
+        <td>${adm?sel+(n.q?`<div class="dim" style="margin-top:3px">${n1Txt}${n.regle&&a.via?' · '+esc(a.via):''}</div>`:''):n1Txt}</td>
+        <td class="c-ch dim">${au}</td>
+        <td class="dim">${cg}</td></tr>`;return h;}).join('');
+    const sects=Object.keys(SECTEURS).map(k=>`<option value="${k}"${ORG.sect===k?' selected':''}>${esc(SECTEURS[k])}</option>`).join('');
+    html=`<div class="card org" data-orga="1"><h3 style="margin:0 0 2px">🏛 Organisation <span class="hint">· le N+1 de chacun</span></h3>
+      <div class="hint" style="margin:0 0 4px">Laisse « d'après le métier » : la chaîne se fait toute seule (le chef de chantier et le conducteur sont ceux du chantier où la personne est placée). Choisis une personne pour la régler à la main. Les congés partent au premier au-dessus qui a le droit « Absences » (${large?'colonne de droite':'« congés : … » sous chaque personne'}). Les postes (dont <b>Responsable de secteur</b> et <b>Référent DH national</b>) se donnent dans 👥 Personnes.</div>
+      ${chaine}
+      <div class="org-tools${large?'':' org-tools-n'}"><input class="f" id="orgQ" placeholder="🔍 Nom, poste…" value="${esc(ORG.q)}" autocomplete="off"><select class="f" id="orgFam"><option value="">Toutes les familles</option>${Object.entries(FAMILLES).filter(([k])=>k!=='exterieur').map(([k,v])=>`<option value="${k}"${ORG.fam===k?' selected':''}>${esc(v)}</option>`).join('')}</select>
+        <select class="f" id="orgSect"><option value="">Tous les secteurs</option>${sects}<option value="_"${ORG.sect==='_'?' selected':''}>Sans secteur</option></select></div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:0 0 8px;min-height:32px"><input type="checkbox" id="orgMan"${ORG.man?' checked':''}> Seulement les N+1 réglés à la main (${Object.keys(D).length})</label>
+      ${large?`<div class="org-wrap"><table class="org-tab"><thead><tr><th>Personne</th><th>Secteur</th><th>N+1</th><th class="c-ch">Au-dessus (N+2…)</th><th>Ses congés</th></tr></thead><tbody>${rowsH||'<tr><td colspan="5" class="dim" style="padding:12px">Personne avec ces filtres.</td></tr>'}</tbody></table></div>`:`<div class="org-wrap org-list">${rowsH||'<div class="dim" style="padding:12px">Personne avec ces filtres.</div>'}</div>`}
+      ${adm&&nChg?`<div class="org-bar"><span><b>${nChg} changement${nChg>1?'s':''}</b> pas encore enregistré${nChg>1?'s':''}</span><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="orgUndo" type="button">Annuler</button><button class="btn primary" id="orgSave" type="button">✓ Enregistrer</button></span></div>`:''}
+      ${hierInfo(sv)}</div>`;}finally{HIER=sv;}
+  el.innerHTML=html;
+  const keepY=()=>{const w=el.querySelector('.org-wrap');return w?w.scrollTop:0;};const again=y=>{orgaRender(el,me,ctx);const w=el.querySelector('.org-wrap');if(w&&y)w.scrollTop=y;};
+  const qI=el.querySelector('#orgQ');if(qI)qI.oninput=()=>{ORG.q=qI.value;const pos=qI.selectionStart;again(0);const q2=el.querySelector('#orgQ');if(q2){q2.focus();try{q2.setSelectionRange(pos,pos);}catch(e){}}};
+  const fS=el.querySelector('#orgFam');if(fS)fS.onchange=()=>{ORG.fam=fS.value;again(0);};const sS=el.querySelector('#orgSect');if(sS)sS.onchange=()=>{ORG.sect=sS.value;again(0);};
+  const mC=el.querySelector('#orgMan');if(mC)mC.onchange=()=>{ORG.man=mC.checked;again(0);};
+  el.querySelectorAll('[data-orgn1]').forEach(s=>s.onchange=()=>{const id=s.dataset.orgn1;const y=keepY();const v=s.value;const nx=Object.assign({},D);if(v)nx[id]=v;else delete nx[id];
+    const b=boucleN1(nx);if(b){const P=ctx.people||[];const nm=i=>{const x=P.find(q=>q.id===i);return x?nomDe(x):i;};ctx.toast('Refusé : ça ferait une boucle ('+b.map(nm).join(' → ')+')');again(y);return;}
+    if(v)D[id]=v;else delete D[id];again(y);});
+  el.querySelectorAll('[data-orgsect]').forEach(s=>s.onchange=()=>{const id=s.dataset.orgsect;const y=keepY();const P=ctx.people||[];const p0=P.find(q=>q.id===id);if(p0&&(p0.secteur||'')===s.value)delete DS[id];else DS[id]=s.value;again(y);});
+  const un=el.querySelector('#orgUndo');if(un)un.onclick=()=>{ORG.draft=null;ORG.sects={};again(keepY());};
+  const ok=el.querySelector('#orgSave');if(ok)ok.onclick=async()=>{if(!adm){ctx.toast('Réglage réservé à l\'administrateur');return;}const b=boucleN1(D);if(b){ctx.toast('Refusé : boucle dans les N+1');return;}
+    const n1={};Object.keys(D).forEach(k=>{if(D[k]&&D[k]!==k)n1[k]=D[k];});const v={v:1,at:new Date().toISOString(),par:nomDe(me),n1};
+    if(JSON.stringify(n1)!==JSON.stringify(saved)){if(api&&api.state&&api.state.cloudUser&&api.sync&&api.sync.setSetting){ok.disabled=true;const err=await api.sync.setSetting(HIER_KEY,v);ok.disabled=false;if(err){ctx.toast('N+1 pas enregistrés : '+(err==='hors ligne'?'connexion perdue, rien n\'a changé':err));return;}}
+      HIER=v;HIER_AT=Date.now();try{localStorage.setItem(HIER_LS,JSON.stringify(v));}catch(e){}}
+    const nS=Object.keys(DS).length;if(nS&&ctx.setSecteur)Object.keys(DS).forEach(id=>{try{ctx.setSecteur(id,DS[id]);}catch(e){console.warn(e);}});
+    ORG.draft=null;ORG.sects={};ctx.toast('✓ Organisation enregistrée ('+Object.keys(n1).length+' N+1 réglé'+(Object.keys(n1).length>1?'s':'')+' à la main'+(nS?', '+nS+' secteur'+(nS>1?'s':''):'')+')');ctx.render();};}
+const hierInfo=h=>h&&h.at?`<div class="dim" style="margin-top:8px;font-size:11.5px">Dernier réglage des N+1 : ${esc(new Date(h.at).toLocaleString('fr-FR'))}${h.par?' par '+esc(h.par):''}.</div>`:'';
 function vMesConges(me,ctx){const y=todayIso().slice(0,4);const L=rows('rhabs').filter(a=>a.p===me.id&&String(a.du||'').slice(0,4)===y);const n=L.reduce((s,a)=>s+(+a.jours||0),0);
   return `<h2 class="vt">Mes congés <span class="hint">· demander, suivre, signer</span></h2>${warnDem()}${demCardsMoi(me,ctx)}${card('Mes absences en '+y+(n?' · '+nj(n)+' j':''),L.length?`<div class="eq-list">${L.map(a=>`<div class="eq-row"><span class="eq-grow"><span class="eq-t">${esc(DEF.rhabs.label(a))}</span><span class="eq-s">${esc(absExtra(a)||'')}</span></span></div>`).join('')}</div>`:'<div class="eq-s">Aucune absence enregistrée cette année.</div>')}`;}
 /* l'ancienne carte « Mes demandes de congé » de RH → Absences (avant le 04/12), gardée telle quelle — plus affichée : elle est dans le Compagnon (demCardsMoi) */
@@ -794,6 +908,7 @@ function tasks(me,ctx){hook(ctx);const today=todayIso();const out=[];
 const addDays=(d,n)=>{const t=new Date(d+'T12:00:00');t.setDate(t.getDate()+n);return t.toISOString().slice(0,10);};
 export default {id:ID,kinds:KINDS,hub:'rh', /* 10/11 soir (Ethan) : module à part entière — son onglet « RH » (app.js / espace.js : vRh), plus une ligne du hub Équipe */
   xview(k,me,ctx){hook(ctx);TAB=k||TAB||'home';return view(TAB,me,ctx);},
+  orga(el,me,ctx){hook(ctx);orgaRender(el,me,ctx);}, /* 07/12 nuit (lot C) : Administration → 🏛 Organisation */
   /* 04/12 (Ethan : « demander un congé, plutôt dans l'espace compagnon de chacun que dans RH ») : Compagnon → 🏖 Mes congés (pastille : absences à signer) */
   moiSubs(me,ctx){hook(ctx);if(!me||me.poste==='visiteur')return [];let n=0;try{n=aSignerDe(me,ctx).length;}catch(e){}return [['conges','Mes congés',n,n>0]];},
   view(sub,me,ctx){if(sub!=='conges')return null;hook(ctx);try{return `<div class="rh2">${vMesConges(me,ctx)}</div>`;}catch(e){console.warn('rh : mes congés',e);return '<div class="card"><div class="eq-s">Mes congés : affichage impossible pour le moment.</div></div>';}},
@@ -816,6 +931,7 @@ export default {id:ID,kinds:KINDS,hub:'rh', /* 10/11 soir (Ethan) : module à pa
       const r=espaceNavChoisir(parts[1],parts[2],ch||null,+parts[4]||0);if(!r.ok){ctx.toast(r.why||'Refusé');return;}ctx.toast(ch==='prime'?'💶 Prime enregistrée (navette du mois)':ch==='reporter'?'↪ Reporter : les heures se replaceront sur les semaines pas pleines':'Choix annulé');ctx.render();return;}
     if(k==='moiconges'){try{ctx.act('tab','moi');ctx.act('sub','conges');}catch(e){console.warn(e);}return;} /* 04/12 : RH → Absences → « 🏖 Mes congés » (espace Compagnon) */
     if(k==='n1edit'){n1Modal(me,ctx);return;} /* 07/12 (L8) : N+1 de chacun */
+    if(k==='orgago'){try{adminView('orga');const api=ctx.api||A;if(api&&api.homeTab)api.homeTab('admin');}catch(e){console.warn(e);}return;} /* 07/12 nuit (lot C) : le réglage est dans Administration → Organisation */
     if(k==='demnew'){demModal(me,ctx);return;} /* 24/11 (L28) : demandes de congé et signatures — chacun pour lui ; l'accord / le refus = rh.abs */
     if(k==='demx'){demCancel(parts.slice(1).join('|'),me,ctx);return;}
     if(k==='demv'){if(!absEdit(me,ctx)){ctx.toast('Réservé au responsable d\'exploitation, à la RH et à l\'assistante RH');return;}demDecide(parts.slice(1).join('|'),me,ctx);return;}

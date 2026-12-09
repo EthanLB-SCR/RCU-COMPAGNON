@@ -34,7 +34,7 @@ function norm(l,sess,m){let els=Array.isArray(l.els)?l.els:[];let cond=null,jc=f
     ['A','R'].forEach(c=>{const cd=l.cond[c];if(!cd)return;const E=Array.isArray(cd.els)?cd.els:[];cond[c]={els:E,joints:(cd.welds||[]).map((w,k)=>{const idx=w.idx!==undefined?w.idx:k;return {idx,dn:w.dn,sst:isEndWeld(w,E,idx)?true:undefined};}).filter(j=>j.idx>=0&&j.idx<E.length)};});jc=true;}
   const meta=m||l;return {id:l.id,l,els,cond,jc,nC:l.single?1:2,meta,tr:trancheOf(meta)};}
 /* les quantités d'un ensemble de lignes (ids = toutes les lignes du chantier : un piquage compte si l'antenne part d'une ligne du chantier) */
-function qtyLines(L,ids){const by={};const g=dn=>by[dn]||(by[dn]={dn,soud:0,mlTr:0,mlTube:0,mlPipe:0,coudes:0,tes:0,piq:0,red:0,vannes:0,kits:0,purges:0,vidanges:0,runs:[]});const ext={};
+function qtyLines(L,ids){let nPen=0;const by={};const g=dn=>by[dn]||(by[dn]={dn,soud:0,mlTr:0,mlTube:0,mlPipe:0,coudes:0,tes:0,piq:0,red:0,vannes:0,kits:0,purges:0,vidanges:0,runs:[]});const ext={};
   /* 27/10 soir (lot 2710i, Ethan : « toutes les pièces en face d'un quantitatif fournisseur ») : LES PIÈCES variante par variante — coude / courbe acier (angle), té (DN de la branche,
      purge / vidange), réduction (DN 2), vanne, by-pass, kit fin de ligne (fin provisoire signalée) — × 2 conduites (1 si simple) ; coude nu / vanne nue d'une remontée SST : pas une pièce pré-isolée */
   const pc={};const addPc=(o,n)=>{const key=[o.kind,o.dn,o.dn2||'',o.angle||'',o.pv||'',o.sub||''].join(':');(pc[key]=pc[key]||Object.assign({n:0},o)).n+=n;};
@@ -58,16 +58,16 @@ function qtyLines(L,ids){const by={};const g=dn=>by[dn]||(by[dn]={dn,soud:0,mlTr
     if(x.jc){['A','R'].forEach(c=>{const C=x.cond[c];if(!C||!Array.isArray(C.joints))return;C.joints.forEach(j=>{if(j.sst)return; /* 27/10 soir : point SST, pas une soudure */const e=Array.isArray(C.els)?C.els[j.idx]:null;const dn=+(j.dn||(e&&e.dn)||dnOf(j.idx||0))||0;if(dn)g(dn).soud++;});});}
     else if(Array.isArray(l.joints))l.joints.forEach(j=>{const dn=dnOf(+j.idx||0);if(dn)g(dn).soud+=nC;});
     /* C1 : extrémités — ends {start:{type,dn}|null, end:{type,dn}} ; ancien tracé : startType / endType + DN du premier / dernier élément (une antenne n'a pas de départ) */
-    const m=x.meta||{};const last=Math.max(0,els.length-1);
+    const m=x.meta||{};const last=Math.max(0,els.length-1);if(Array.isArray(m.pens))nPen+=m.pens.length; /* 08/12 (lot C) : pénétrations dessinées */
     if(m.ends&&typeof m.ends==='object'){const s=m.ends.start,e=m.ends.end;if(s&&s.type)addExt(s.type,+s.dn||dnOf(0));if(e&&e.type)addExt(e.type,+e.dn||dnOf(last));}
     else{if(m.startType&&!m.parent)addExt(m.startType,dnOf(0));if(m.endType)addExt(m.endType,dnOf(last));}});
   const rows=Object.values(by).filter(r=>r.soud||r.mlTr||r.purges||r.vidanges).sort((x,y)=>y.dn-x.dn).map(r=>({dn:r.dn,barres:r.runs.length?barresOf(r.runs):Math.ceil(r.mlPipe/12-1e-9),mlTube:r1(r.mlTube),mlTr:r1(r.mlTr),soud:r.soud,coudes:r.coudes,tes:r.tes,piq:r.piq,red:r.red,vannes:r.vannes,kits:r.kits,purges:r.purges,vidanges:r.vidanges,src:'tracé'}));
   const T=k=>rows.reduce((s,r)=>s+(r[k]||0),0);const KO={bend:1,steelbend:2,tee:3,reducer:4,valve:5,kit:6,bypass:7};
   const pcs=Object.values(pc).sort((a,b)=>(b.dn-a.dn)||((KO[a.kind]||9)-(KO[b.kind]||9))||((a.dn2||a.angle||0)-(b.dn2||b.angle||0))||String(a.pv||'').localeCompare(String(b.pv||'')));
-  return {rows,tot:{barres:T('barres'),mlTube:T('mlTube'),mlTr:r1(T('mlTr')),soud:T('soud'),coudes:T('coudes'),tes:T('tes'),piq:T('piq'),red:T('red'),vannes:T('vannes'),kits:T('kits'),purges:T('purges'),vidanges:T('vidanges')},ext,pcs};}
+  return {pen:nPen,rows,tot:{barres:T('barres'),mlTube:T('mlTube'),mlTr:r1(T('mlTr')),soud:T('soud'),coudes:T('coudes'),tes:T('tes'),piq:T('piq'),red:T('red'),vannes:T('vannes'),kits:T('kits'),purges:T('purges'),vidanges:T('vidanges')},ext,pcs};}
 export function traceQtyOf(o){o=o||{};const src=o.lines||[];if(!src.length)return null;const M={};(o.meta||[]).forEach(m=>{if(m&&m.id!==undefined&&!M[m.id])M[m.id]=m;});
   const L=src.filter(l=>l&&!l.ghost).map(l=>norm(l,!!o.sess,M[l.id]));const ids=new Set(L.map(x=>x.id)); /* 16/10 soir (lot TB, K3) : ce qui a été supprimé entre deux versions n'est jamais compté — tronçons (traceur.lines[].del) et lignes fantômes (traceur.ghosts, ghost:true) ne sont pas dans site.lines ; une ligne « ghost » passée par erreur est écartée ici */
-  const all=qtyLines(L,ids);const out={rows:all.rows,tot:all.tot,ext:all.ext,pcs:all.pcs}; /* 27/10 soir : pcs = les pièces variante par variante (comparatif fournisseur) */
+  const all=qtyLines(L,ids);const out={rows:all.rows,tot:all.tot,ext:all.ext,pcs:all.pcs,pen:all.pen}; /* 27/10 soir : pcs = les pièces variante par variante (comparatif fournisseur) */
   /* C2 : par tranche (seulement s'il y a des options) */
   if(L.some(x=>x.tr!=='ferme')){out.byTranche={};[...new Set(L.map(x=>x.tr))].sort(trSort).forEach(k=>{const q=qtyLines(L.filter(x=>x.tr===k),ids);out.byTranche[k]={rows:q.rows,tot:q.tot,ext:q.ext,pcs:q.pcs};});}
   /* C4 : par zone dessinée dans le traceur (une ligne dans une seule zone : la première qui la cite) + « hors zone » s'il reste des lignes */

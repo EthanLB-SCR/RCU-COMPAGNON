@@ -143,7 +143,7 @@ await tap(P.page,'#eq-app [data-act=pi][data-v^="saisieok|"]',1200);await W(P.pa
 await tap(P.page,'#eq-app [data-act=toutvalider]',900);
 await tapAct(P.page,'corr',K(TUY,F),400);o.tf=await form(P.page);await both(P,'v3 corr');await tap(P.page,'#eq-app [data-act=corrok]',900);
 await tapAct(P.page,'corr',K(MAN,F),400);o.mf=await form(P.page);await P.page.fill('#eq-c-h1','16:15');await W(P.page,200);o.mf1=(await form(P.page)).ecart[1];await tap(P.page,'#eq-app [data-act=corrok]',900);
-o.l2=await rows(P.page);o.head=(await txt(P.page)).match(/Pointages de l'équipe · \d+ à valider/)||[''];
+o.l2=await rows(P.page);o.head=(await txt(P.page)).match(/Pointages de l'équipe · \d+ à (valider|viser)/)||['']; /* 08/12 (lot C) : la cheffe « vise » */
 const rL=PTS[K(NEUF,F)],rT=PTS[K(TUY,F)],rM=PTS[K(MAN,F)];o.pts={lucas:rL&&{ev:evs(rL),st:rL.status,t:rL.corr&&rL.corr.t,val:rL.val.map(v=>v.by)},theo:{ev:evs(rT),chg:rT.corr&&rT.corr.chg,val:rT.val.map(v=>v.by)},marc:{ev:evs(rM),chg:rM.corr&&rM.corr.chg,val:rM.val.map(v=>v.by)},hugo:PTS[K(SOUD,F)].val.map(v=>v.by)};
 await shot(P,'val_v3_vendredi_fait_390','#eq-app .card');
 console.log('v3) vendredi :',J(o));
@@ -152,7 +152,7 @@ C.v3=/eq-corrform/.test(o.sf.cls)&&o.sf.ids.every(Boolean)&&o.sf.ecart.join('|')
   &&o.tf.pd==='60'&&o.tf.ecart[3]==='pas de pause pointée'&&o.mf.h1==='16:30'&&o.mf.ecart[1]==='rien de pointé'&&o.mf1==='rien de pointé'
   &&!!o.pts.lucas&&o.pts.lucas.ev==='start@07:30,pause@12:00,resume@13:00,end@16:30'&&o.pts.lucas.t==='saisie'&&o.pts.lucas.val.join()===CHEF.email
   &&o.pts.theo.ev==='start@07:30,pause@12:00,resume@13:00,end@16:30'&&o.pts.theo.chg.join()==='pause 12:00 → 13:00 (non pointée)'&&o.pts.marc.ev==='start@07:30,pause@12:00,resume@13:00,end@16:15'&&o.pts.marc.chg.join()==='fin 16:15 (manquante)'&&o.pts.hugo.join()===CHEF.email
-  &&['Hugo','Théo','Marc','Lucas'].every(n=>r(o.l2,n).cls==='done'&&r(o.l2,n).revoir)&&/4 personnes · rien à faire/.test(o.l2[0].h||'')&&o.head[0]==='Pointages de l\'équipe · 0 à valider';
+  &&['Hugo','Théo','Marc','Lucas'].every(n=>r(o.l2,n).cls==='done'&&r(o.l2,n).revoir)&&/4 personnes · rien à faire/.test(o.l2[0].h||'')&&o.head[0]==='Pointages de l\'équipe · 0 à viser';
 await P.ctx.close();
 
 // ── v4 : le conducteur (PC 1366), après la cheffe
