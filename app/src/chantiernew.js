@@ -11,6 +11,7 @@
 // administrateur) — jamais un soudeur, un intérimaire ou un visiteur. Rien d'ancien ne bouge : les accroches dans app.js / espace.js / next.js sont locales.
 import {SECTEURS,personKey} from './espace.js';
 import {posteLabel,POSTE_FAM} from './acces.js';
+import {villeLink,villeFicheHTML} from './villes.js'; /* 10/12 (lot V) : « ＋ Nouveau chantier dans cette ville » (ville + code postal seulement), fiche du Bureau */
 let A=null; // API fournie par app.js (voir initChantierNew)
 const HANDOFF='trace:handoff:';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -56,7 +57,7 @@ export function ncTagHTML(id){const i=manualInfo(id);if(!i||!i.empty)return '';r
 export function ncHeadTxt(net){if(!net||!net.manuel||(net.lines||[]).length)return '';return 'créé à la main · sans tracé';}
 /* fiche du Bureau (next.js, héros) : ville, client, début prévu, note + étiquette + « ✎ Fiche » */
 export function ncFicheHTML(net){if(!net||net.id==='__vide')return '';const f=net.fiche||{};let h='';
-  if(f.ville)h+=`<span class="nc-kv">🏙 ${esc(f.ville)}${f.cp?' ('+esc(f.cp)+')':''}</span>`;if(f.client)h+=`<span class="nc-kv">🏛 ${esc(f.client)}</span>`;if(f.debut)h+=`<span class="nc-kv">📅 début prévu ${esc(frDate(f.debut))}</span>`;if(net.supplier)h+=`<span class="nc-kv">🧱 ${esc(net.supplier)}</span>`;if(f.note)h+=`<span class="nc-kv">📝 ${esc(f.note)}</span>`;
+  {let vh='';try{vh=villeFicheHTML(net);}catch(e){}if(vh)h+=vh;else if(f.ville)h+=`<span class="nc-kv">🏙 ${esc(f.ville)}${f.cp?' ('+esc(f.cp)+')':''}</span>`;} /* 10/12 (lot V) : chantier regroupé → « 📍 Rennes · 3 chantiers dans la ville » */if(f.client)h+=`<span class="nc-kv">🏛 ${esc(f.client)}</span>`;if(f.debut)h+=`<span class="nc-kv">📅 début prévu ${esc(frDate(f.debut))}</span>`;if(net.supplier)h+=`<span class="nc-kv">🧱 ${esc(net.supplier)}</span>`;if(f.note)h+=`<span class="nc-kv">📝 ${esc(f.note)}</span>`;
   if(f.adresse)h+=`<span class="nc-kv" data-nc-adr="1">🏠 ${esc(f.adresse)} · <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([f.adresse].concat([f.cp,f.ville].filter(x=>x&&!String(f.adresse).toLowerCase().includes(String(x).toLowerCase()))).join(', '))}" target="_blank" rel="noopener noreferrer">🗺 Itinéraire</a></span>`; /* 07/12 */
   if(canFiche())h+=`<button type="button" class="btn sm" data-nc-fiche="${esc(net.id)}" style="min-height:40px;background:#fff">✎ Fiche du chantier${f.adresse?'':' · ajouter l\'adresse'}</button>`;return h;}
 export function ncPlanToolsHTML(){const net=A&&A.net();if(!net||net.id==='__vide'||!canFiche())return '';return `<button class="btn sm" data-nc-fiche="${esc(net.id)}">✎ Fiche du chantier</button>`;}
@@ -76,10 +77,11 @@ const peopleOpts=(kind,sel)=>{const P=people();const first=P.filter(p=>p.poste==
 /* ---------- formulaire (création, ou modification de la fiche d'un chantier existant) ---------- */
 export function ncOpenForm(o){o=o||{};const edit=o.edit?A.SITES[o.edit]:null;if(o.edit&&!edit){A.toast('Chantier pas chargé sur cet appareil : ouvre-le une fois');return;}
   if(edit?!canFiche():!ncCanCreate()){A.toast('Réservé au chef / bureau');return;}
-  const f=(edit&&edit.fiche)||{};const cur=A.current&&A.current();const me=cur?personKey(cur):'';
+  const vl=!edit&&o.ville&&o.ville.with?o.ville:null; /* 10/12 (lot V) : nouveau chantier DANS la ville d'un chantier — seuls la ville et le code postal sont repris */
+  const f=(edit&&edit.fiche)||(vl?{ville:vl.ville||'',cp:vl.cp||''}:{});const cur=A.current&&A.current();const me=cur?personKey(cur):'';
   const chef0=edit?(f.chef||''):(cur&&cur.poste==='chef'?me:''),cond0=edit?(f.conducteur||''):(cur&&cur.poste==='conducteur'?me:'');
   const manu=!!(edit&&edit.manuel);
-  A.openModal(`<div class="nc-form"><h3 style="margin:0 0 2px">${edit?'✎ Fiche du chantier':'＋ Nouveau chantier'}</h3><div class="hint">${edit?'Adresse, ville, client, chef, conducteur, secteur, horaires, rassemblement, début prévu, note — la même fiche que la ⚙ du planning. '+(manu?'Le nom se modifie aussi (chantier créé à la main).':'Le nom du chantier vient de son tracé (traceur / import).'):'Sans passer par Commerce : la fiche seule, le tracé viendra plus tard (plan DXF ou traceur). Une affaire gagnée pourra s\'y lier depuis Commerce.'}</div>
+  A.openModal(`<div class="nc-form"><h3 style="margin:0 0 2px">${edit?'✎ Fiche du chantier':vl?'＋ Nouveau chantier'+(vl.nom?' à '+esc(vl.nom):' dans la ville'):'＋ Nouveau chantier'}</h3><div class="hint">${vl?`📍 Avec « ${esc(vl.from||'')} »${vl.nom?' sous '+esc(vl.nom):''} : seuls la ville et le code postal sont repris — client, adresse… à remplir (chaque chantier a sa fiche). Le tracé viendra plus tard.`:''}${vl?'':edit?'Adresse, ville, client, chef, conducteur, secteur, horaires, rassemblement, début prévu, note — la même fiche que la ⚙ du planning. '+(manu?'Le nom se modifie aussi (chantier créé à la main).':'Le nom du chantier vient de son tracé (traceur / import).'):'Sans passer par Commerce : la fiche seule, le tracé viendra plus tard (plan DXF ou traceur). Une affaire gagnée pourra s\'y lier depuis Commerce.'}</div>
     <label class="f" for="nc-name">Nom du chantier *</label><input class="f" id="nc-name" maxlength="90" placeholder="ex. Réseau de chaleur — rue des Exemples" value="${esc(edit?edit.name||'':'')}"${edit&&!manu?' readonly':''}>
     <div class="nc-grid"><div><label class="f" for="nc-ville">Ville</label><input class="f" id="nc-ville" maxlength="60" autocomplete="off" value="${esc(f.ville||'')}"></div><div><label class="f" for="nc-cp">Code postal</label><input class="f" id="nc-cp" inputmode="numeric" maxlength="5" placeholder="35000" value="${esc(f.cp||'')}"></div></div>
     <label class="f" for="nc-adr">🏠 Adresse du chantier</label><input class="f" id="nc-adr" maxlength="140" autocomplete="off" placeholder="n° et rue (la ville et le code postal au-dessus)" value="${esc(f.adresse||'')}">
@@ -95,7 +97,7 @@ export function ncOpenForm(o){o=o||{};const edit=o.edit?A.SITES[o.edit]:null;if(
   const ok=document.getElementById('nc-ok');if(!ok)return;
   ok.onclick=async()=>{const name=v('nc-name');if(!name){A.toast('Il faut un nom de chantier');const n=document.getElementById('nc-name');if(n)n.focus();return;}
     const cp=v('nc-cp');if(cp&&!/^\d{5}$/.test(cp)){A.toast('Code postal : 5 chiffres (ou rien)');return;}
-    const fields={name,ville:v('nc-ville'),cp,client:v('nc-client'),chef:v('nc-chef'),conducteur:v('nc-cond'),secteur:v('nc-secteur'),debut:v('nc-debut'),supplier:v('nc-sup'),note:v('nc-note'),adresse:v('nc-adr'),horaires:v('nc-hor'),rassemblement:v('nc-ras'),filsDoc:(()=>{const c=document.getElementById('nc-filsdoc');return c?c.checked:true;})()}; /* 07/12 : + adresse, horaires, rassemblement (les mêmes que la ⚙ du planning) */
+    const fields={name,ville:v('nc-ville'),cp,client:v('nc-client'),chef:v('nc-chef'),conducteur:v('nc-cond'),secteur:v('nc-secteur'),debut:v('nc-debut'),supplier:v('nc-sup'),note:v('nc-note'),adresse:v('nc-adr'),horaires:v('nc-hor'),rassemblement:v('nc-ras'),filsDoc:(()=>{const c=document.getElementById('nc-filsdoc');return c?c.checked:true;})()};if(vl)fields.villeWith=vl.with; /* 10/12 (lot V) */ /* 07/12 : + adresse, horaires, rassemblement (les mêmes que la ⚙ du planning) */
     ok.disabled=true;ok.textContent=edit?'Enregistrement…':'Création…';
     try{if(edit)await ncSaveFiche(edit.id,fields);else await ncCreate(fields);}catch(e){console.warn('nc',e);A.toast('Impossible : '+((e&&e.message)||e));ok.disabled=false;ok.textContent=edit?'Enregistrer la fiche':'Créer le chantier';}};
   setTimeout(()=>{const n=document.getElementById('nc-name');if(n&&!edit&&window.innerWidth>700)n.focus();},50);}
@@ -107,6 +109,7 @@ export async function ncCreate(fields){if(!A)throw new Error('module non branch�
   const net={id,name,lines:[],w:100,h:100,sheetType:'plain',source:'manuel',fiche:ficheOf(fields),createdAt:at,createdBy:by,manuel:true};
   if(fields.supplier&&SUPS.includes(fields.supplier)){net.supplier=fields.supplier;net.serie=fields.supplier==='LOGSTOR'||fields.supplier==='RENALIA'?2:1;}
   A.dropVide();A.addSiteOption(net);try{A.invalidate();}catch(e){}
+  if(fields.villeWith&&fields.villeWith!==id){try{villeLink(fields.villeWith,id);}catch(e){console.warn('ville',e);}} /* 10/12 (lot V) : dans la ville du chantier d'où on vient (registre « ville » : le chantier lui-même n'en porte rien) */
   const ok=await ncPersist(net,'création');
   A.closeModal();
   A.toast(ok?'Chantier « '+name+' » créé et enregistré sur le serveur':(navigator.onLine===false||!A.state.cloudUser||/fetch|network|réseau|délai|timeout/i.test(A.sync.lastError||'')?'Chantier « '+name+' » créé — enregistré sur l\'appareil, il part au serveur au retour du réseau':'Chantier « '+name+' » créé sur l\'appareil — le serveur a refusé ('+String(A.sync.lastError||'').slice(0,80)+'), nouvel essai automatique'));

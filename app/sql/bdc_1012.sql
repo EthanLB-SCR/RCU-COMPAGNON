@@ -4,10 +4,12 @@
 --   (rôle serveur « soudeur ») ne pouvait ni faire un bon ni marquer une réception. Ce fichier ajoute le droit « Magasin » (can_mag) au registre « commande ».
 --   Rien d'autre ne change (les plafonds et la validation du N+1 sont dans l'appli ; le réglage « bdc_plafonds » passe par app_settings, déjà en place).
 -- CONTIENT TOUT retours_2411.sql (registre_set) : à passer APRÈS lui. Ré-exécutable. Ne repasse pas retours_2411.sql après celui-ci (il refuse : « Fichier dépassé »).
+-- 10/12 (villes) : villes_1012.sql contient tout ce fichier ; une fois villes_1012.sql passé, celui-ci refuse (« Fichier dépassé »).
 -- Sans ce fichier : tout marche, sauf qu'un référent magasin qui fait un bon de commande se le voit refuser au serveur (gardé sur son appareil, l'appli le dit).
 do $do$ begin
   if not exists (select 1 from pg_proc p where p.proname = 'registre_set' and pg_get_functiondef(p.oid) like '%''planpub''%') then raise exception 'Passe d''abord sql/retours_2411.sql (registre « planpub » absent de registre_set).'; end if;
   if not exists (select 1 from pg_proc p where p.proname = 'can_mag') then raise exception 'Passe d''abord sql/retours_14-10a.sql (fonction can_mag absente).'; end if;
+  if exists (select 1 from pg_proc p where p.proname = 'registre_set' and pg_get_functiondef(p.oid) like '%villes_1012%') then raise exception 'Fichier dépassé : villes_1012.sql est déjà passé et contient déjà tout bdc_1012.sql (registre_set). Ne le repasse pas.'; end if;
 end $do$;
 -- registre_set : celle de retours_2411.sql, le registre « commande » ouvert au magasin
 create or replace function public.registre_set(p_kind text, p_id text, p_patch jsonb, p_mode text default 'merge') returns jsonb

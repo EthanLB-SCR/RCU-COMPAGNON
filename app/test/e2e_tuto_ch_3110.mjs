@@ -75,6 +75,8 @@ await page.reload();await wait(1400);{const sk=await page.$('#loginSkip');if(sk&
 // chantier fictif créé à la main (pour « Mes chantiers ») ; un chantier ouvert une fois (pour « Reprendre »)
 await asUser('ethan');const nc=await page.evaluate(async()=>{try{return await window.TRACE.nc.create({name:'Chantier fictif TU',ville:'Ville fictive',client:'Client fictif'});}catch(e){return 'ERR '+e.message;}});await wait(1500);
 console.log('chantier fictif :',nc);
+// 10/12 (lot V) : le chantier fictif et « bain » regroupés dans la même ville (fictive) → la carte « 📍 Ville fictive » existe pour l'étape « Chantiers d'une même ville »
+console.log('ville :',await page.evaluate(nc=>{const S=window.TRACE.sites;S.bain.fiche=Object.assign({},S.bain.fiche||{},{ville:'Ville fictive'});return window.TRACE.villes.link(nc,'bain');},nc));await wait(400);
 
 /* ── c1 : chantiers (accueil du module) ── */
 let o={};await asUser('ethan');await homeSites('map');o.where=await where();
@@ -82,7 +84,7 @@ o.ethan=await run('chantiers','ethan',{shotAt:'Mes chantiers',shot:'tu_ch_chanti
 await page.evaluate(()=>{const b=document.querySelector('#homeSubTabs .tuHelp');if(b)b.click();});await wait(350);o.help=await page.evaluate(()=>window.TRACE.tuto.open());await page.evaluate(()=>window.TRACE.tuto.close(null));
 await asUser('karim');await homeSites('list');o.whereK=await where();o.karim=await run('chantiers','karim');
 console.log('c1) chantiers — where',o.where,'/',o.whereK);report('Ethan (carte)',o.ethan);report('Karim (liste)',o.karim);console.log('   ? des tuiles →',J(o.help));
-C.c1=o.where==='chantiers'&&o.whereK==='chantiers'&&o.ethan.ok&&o.karim.ok&&o.ethan.n===7&&o.karim.n===5&&o.help&&o.help.k==='chantiers';
+C.c1=o.where==='chantiers'&&o.whereK==='chantiers'&&o.ethan.ok&&o.karim.ok&&o.ethan.n===8&&o.karim.n===6&&o.help&&o.help.k==='chantiers';
 
 /* ── c2 : chantier (vue d'ensemble) ── */
 o={};await openSite('ethan','plan');o.where=await where();

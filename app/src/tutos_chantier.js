@@ -4,7 +4,7 @@
 // (api.can(droit), api.feat(option)). Le nom affiché de chaque option est dans NOMS.
 //
 // Lot « ch » (31/10) — module Chantier, hors onglets techniques (lot « te ») :
-//  · chantiers        accueil du module (Carte / Liste, ouvrir un chantier, Mes chantiers, ＋ Nouveau chantier, Reprendre) — remplace la clé de base (elle parlait encore de « Sécurité »)
+//  · chantiers        accueil du module (Carte / Liste, ouvrir un chantier, 📍 chantiers d'une même ville (10/12), Mes chantiers, ＋ Nouveau chantier, Reprendre) — remplace la clé de base (elle parlait encore de « Sécurité »)
 //  · chantier         VUE D'ENSEMBLE d'un chantier ouvert : bandeau, 2e ligne, les 3 familles, puis UNE étape par onglet (ceux du lot « te » compris), chacune sur son entrée
 //  · chantier:plan / :bureau / :conv / :admin (Dossier) / :qse / :export / :liste / :recap   tutoriels détaillés, dans l'ordre du travail réel
 // Choix (notés pour Ethan) :
@@ -43,6 +43,7 @@ export default {
   {sel:'#htMap',titre:"🗺 Carte",texte:"Les chantiers à leur place : orange en cours, vert terminé. Touche une pastille puis « Ouvrir » ; une pastille noire en regroupe plusieurs, touche-la pour zoomer."},
   {sel:'#htList',titre:"☰ Liste",texte:"Tous les chantiers en cartes. Cherche par nom (🔍 Rechercher un chantier…) et trie par Récents, A → Z ou Avancement."},
   {sel:'#homeBody .siteCard, #homeMap .hmPin, #homeBody .siteRecap',titre:"Ouvrir un chantier",texte:"Chaque carte montre l'avancement (% soudé) et la dernière mise à jour : touche-la pour ouvrir le chantier. 🔒 : pas dans ton planning, vois avec ton conducteur."},
+  {sel:'#homeBody .vlCard',titre:"📍 Chantiers d'une même ville",texte:"Les chantiers d'une même ville sont rangés ensemble, sous le nom de la ville : choisis le bon. Chacun garde sa fiche, son client et ses soudures."}, /* 10/12 (lot V) */
   {sel:'#homeBody .siteRecaps',titre:"Mes chantiers",texte:"Sous la carte, tes chantiers avec leur récap : présents du jour, ✓ en règle, ✗ ce qui bloque. Touche-en un pour arriver directement dans son Bureau.",si:a=>C(a,'planning.edit','pointage.validate','qse.manage')},
   {sel:'#homeBody [data-nc-new]',titre:"＋ Nouveau chantier",texte:"Crée la fiche d'un chantier (nom, ville, client, chef, conducteur…) sans passer par Commerce. Le tracé viendra ensuite : plan DXF ou traceur.",si:a=>C(a,'site.tracer')},
   {sel:'#homeResume',titre:"↩ Reprendre",texte:"En bas de l'écran : le dernier chantier ouvert, à rouvrir d'un seul toucher."}

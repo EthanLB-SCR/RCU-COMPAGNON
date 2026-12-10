@@ -11,6 +11,7 @@ import {qhsFor,qhsBlockHTML,qhsParcours,qhsTriggerOpen,qhsRuns,qhsSheetHTML,qhsC
 import {ccBureauTile} from './comptech.js'; // 31/10 (lot CC) : tuile « 💶 Compte chantier » du Bureau (conducteur, bureau, direction ; option « comptechantier »)
 import {initDossier,dosTopHTML,dosBind,dosCount,dosHeadRefresh,OBLIG_KEYS,dosDriveHTML,dosDriveLast} from './dossier.js'; // 31/10 (lot DX) : Dossier du chantier V1 — pièces obligatoires, compteur, Drive
 import {pxDossierHTML,pxDossierBind,pxImportFiles} from './plansexe.js';
+import {villeOf,villeDocsForeign,deVille} from './villes.js'; // 10/12 (lot V) : Dossier — les documents des autres chantiers de la ville (si la ville a coché « Dossier »)
 import {mondeFor,chantier3D,setChantierVue} from './monde.js'; // 07/11 nuit (Monde 3D, Labo, éteint par défaut) : réseau « raccordé » en tête du Bureau du chantier // 31/10 (lot DX) : plans d'exé (planches, indices, zones) — option « plansexe »
 let A=null; // API fournie par app.js (state, NET, sync, openModal, toast, esc…)
 const FEATS=[
@@ -101,13 +102,21 @@ const dhFR=x=>x?new Date(x).toLocaleDateString('fr-FR')+' '+new Date(x).toLocale
 // ---------- DOSSIER ADMINISTRATIF ----------
 export const ADMIN_CATS=[['dt','DT / DICT'],['exe','Plans d’exécution'],['plans','Plans'],['qualif','Qualifications (soudeurs / manchonneurs)'],['pgc','PGC'],['ppsps','PPSPS'],['planning','Planning d’exécution'],['habil','Habilitations / procédures'],['voirie','Autorisations de voirie / arrêtés'],['bl','Bons de livraison'],['epreuves','Épreuves & essais hydrauliques (PV, courbes du manomètre)'],['accueil','Accueil chantier'],['autre','Autre']]; /* 31/10 (lot DX) : + voirie (pièce obligatoire du Dossier V1) */
 let dxFold=false; /* 31/10 (lot DX) : pli « Autres documents » ouvert / fermé (gardé tant que l'appli reste ouverte) */
+/* 10/12 (lot V) : « 📍 Documents des autres chantiers de <ville> » — en lecture, chacun reste dans le dossier de son chantier ; lus au serveur (les chantiers déjà
+   ouverts sur l'appareil servent hors connexion). Seulement si la ville a coché « Dossier » (⚙ de la ville). */
+let vlDocsOpen=true;
+function vlDocsHTML(){const NET=A.net();if(!NET)return '';let v=null;try{v=villeOf(NET.id);}catch(e){v=null;}if(!v||!v.mix.docs)return '';const esc=A.esc;
+  const L=villeDocsForeign(v,()=>{if(A.state.tab==='admin'&&document.getElementById('admin'))renderAdmin();});const n=L.reduce((t,x)=>t+x.docs.length,0);const cat=k=>(ADMIN_CATS.find(c2=>c2[0]===k)||[k,k||'Autre'])[1];
+  return `<details class="card vlDocs" id="vlDocs"${vlDocsOpen?' open':''}><summary>📍 <b>Documents des autres chantiers ${esc(deVille(v.nom))}</b> <span class="dim">(${n})</span></summary>
+    <div class="hint">En lecture : chaque document reste dans le dossier de son chantier.${A.state.cloudUser?'':' Hors connexion : seulement les chantiers déjà ouverts sur cet appareil.'}</div>
+    ${L.map(x=>`<div class="vlDs">${esc(x.nm)}</div>${x.docs.length?`<table class="rc">${x.docs.map(d0=>`<tr><td>${d0.url?`<a href="${esc(d0.url)}" target="_blank" rel="noopener" style="color:#1c3d6b;font-weight:600">${esc(d0.name||'document')}</a>`:`${esc(d0.name||'document')} <span class="dim" style="font-size:10px">(gardé sur l'appareil qui l'a déposé)</span>`}<div class="dim" style="font-size:11px">${esc(cat(d0.cat))}</div></td><td class="dim">${esc(d0.by||'')} · ${dFR(d0.at)}</td></tr>`).join('')}</table>`:'<div class="hint" style="margin:2px 0 0">rien pour l\'instant</div>'}`).join('')}</details>`;}
 function renderAdmin(){const el=document.getElementById('admin');if(!el)return;const ad=adminOf();const esc=A.esc;
   if(!ad){el.innerHTML='<h2 class="vt">Dossier du chantier</h2><div class="card muted">Aucun chantier.</div>';return;}
   const canEd=A.can?A.can('dossier.edit'):(A.role()==='chef'||A.role()==='bureau');
   /* 31/10 (lot DX) — Dossier du chantier V1 : en tête les pièces obligatoires (compteur, ✓ / ✗ / ⚠, « Déposer »), le Drive du chantier, les plans d'exé (option plansexe) ;
      tout ce qui existait (dépôt par catégorie, BL, épreuves, plans, accueil, autres, émargements QSE) reste tel quel sous le pli « Autres documents » */
   const nOth=ad.docs.filter(d0=>d0&&!OBLIG_KEYS.includes(d0.cat)).length;
-  el.innerHTML=`<h2 class="vt">Dossier du chantier — ${esc(A.net().name||'')}</h2>${dosTopHTML({net:A.net(),canEd,pxOn:!A.feat||A.feat('plansexe')})}${pxDossierHTML()}
+  el.innerHTML=`<h2 class="vt">Dossier du chantier — ${esc(A.net().name||'')}</h2>${dosTopHTML({net:A.net(),canEd,pxOn:!A.feat||A.feat('plansexe')})}${pxDossierHTML()}${vlDocsHTML()}
    <button type="button" class="dx-fold" id="dx-fold" aria-expanded="${dxFold?'true':'false'}" aria-controls="dx-others"><span class="tx"><b>Autres documents</b><small>BL, épreuves, plans, accueil, autres, émargements QSE${nOth?' · '+nOth+' document'+(nOth>1?'s':''):''}${canEd?' · dépôt par catégorie':''}</small></span><span class="chev">${dxFold?'▾':'▸'}</span></button>
    <div id="dx-others"${dxFold?'':' hidden'}>
    <div class="hint" style="margin-bottom:8px">Les fichiers partent au SERVEUR (l'appli ne garde que la fiche : nom, date, qui). Hors connexion, un petit fichier (&lt; 1,5 Mo) peut être gardé dans l'appli en dépannage — évite pour les gros plans.</div>
@@ -115,6 +124,7 @@ function renderAdmin(){const el=document.getElementById('admin');if(!el)return;c
    ${ADMIN_CATS.filter(c2=>!OBLIG_KEYS.includes(c2[0])).map(([k,t])=>{const docs=ad.docs.filter(d0=>d0.cat===k);if(!docs.length&&k==='autre')return '';
      return `<details class="card" ${docs.length?'open':''}><summary style="cursor:pointer;font-size:13px"><b>${t}</b> <span class="dim">(${docs.length||'—'})</span></summary>
       ${k==='epreuves'?'<div class="hint" style="margin-top:4px">Les procès-verbaux (PDF) et les exports du manomètre déposés depuis l’onglet Hydraulique (section 5 · Exécution) arrivent ici.</div>':''}${docs.length?`<table class="rc" style="margin-top:6px">${docs.map(d0=>`<tr><td><a href="${d0.url||d0.data||'#'}" target="_blank" rel="noopener" ${d0.url?'':'download="'+esc(d0.name)+'"'} style="color:#1c3d6b;font-weight:600">${esc(d0.name)}</a>${d0.note?'<div class="dim" style="font-size:11px">'+esc(d0.note)+'</div>':''}${d0.data?' <span class="dim" style="font-size:10px">(gardé dans l’appli)</span>':''}</td><td class="dim">${esc(d0.by||'')} · ${dFR(d0.at)}</td><td>${canEd?`<button data-admdel="${d0.id}" style="border:0;background:none;cursor:pointer;color:#d03b3b">✕</button>`:''}</td></tr>`).join('')}</table>`:'<div class="hint" style="margin-top:4px">rien pour l’instant</div>'}</details>`;}).join('')}${qseDossierHTML()}</div>`;
+  {const vd=document.getElementById('vlDocs');if(vd)vd.addEventListener('toggle',()=>{vlDocsOpen=vd.open;});} /* 10/12 (lot V) */
   {const fb=document.getElementById('dx-fold'),fo=document.getElementById('dx-others');if(fb&&fo)fb.onclick=()=>{dxFold=fo.hidden;fo.hidden=!dxFold;fb.setAttribute('aria-expanded',dxFold?'true':'false');const ch=fb.querySelector('.chev');if(ch)ch.textContent=dxFold?'▾':'▸';};}
   el.insertAdjacentHTML('beforeend',dosDriveHTML({drive:dosDriveLast()})); /* 07/12 soir (L33) : le Drive tout en bas */
   dosBind(el);pxDossierBind(el);dosHeadRefresh(A.net()); /* 31/10 (lot DX) */
