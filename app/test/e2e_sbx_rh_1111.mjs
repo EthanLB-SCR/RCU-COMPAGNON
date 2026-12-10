@@ -59,7 +59,7 @@ async function mkCtx(U,viewport,mobile){const ctx=await browser.newContext({view
       return json(/object/.test(acc)?(rows[0]?metaRow(rows[0]):null):rows.map(metaRow));}
     if(p.startsWith('/rest/v1/rpc/'))return json(null);if(p.startsWith('/rest/v1/'))return json(/object/.test(acc)?null:[]);return json([]);});
   await ctx.route(u=>/open-meteo\.com$|(^|\.)geopf\.fr$|^geo\.api\.gouv\.fr$/.test(u.hostname),r=>r.fulfill({status:200,contentType:'application/json',body:'{}'}));
-  const page=await ctx.newPage();page.on('dialog',d=>d.accept().catch(()=>{}));
+  const page=await ctx.newPage();await page.addInitScript(()=>{try{localStorage.setItem('trace:modAll','1');localStorage.setItem('trace:rhAll','1');}catch(e){}}); /* 09/12 soir : Flotte, Magasin et RH (contraventions, mutuelle, accidents) sont masqués par défaut — ce test vérifie le code gardé */page.on('dialog',d=>d.accept().catch(()=>{}));
   page.on('pageerror',e=>logs.push(U.prenom+' PAGEERROR: '+e.message.slice(0,300)));page.on('console',m=>{if(m.type()==='error'&&!/realtime|websocket|Failed to fetch|net::ERR|404|400|open-meteo|geopf|geo\.api|status of 4\d\d|supabase/i.test(m.text()))logs.push(U.prenom+': '+m.text().slice(0,200));});
   return {ctx,page,U};}
 const W=(pg,ms)=>pg.waitForTimeout(ms);

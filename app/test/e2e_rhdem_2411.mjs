@@ -22,7 +22,7 @@
 import { chromium } from 'playwright';
 const BASE=process.env.BASE||'http://localhost:8765';
 const browser=await chromium.launch({headless:true, executablePath: process.env.CHROMIUM_PATH||undefined});
-const ctx=await browser.newContext({viewport:{width:1280,height:1000}});const page=await ctx.newPage();
+const ctx=await browser.newContext({viewport:{width:1280,height:1000}});const page=await ctx.newPage();await page.addInitScript(()=>{try{localStorage.setItem('trace:modAll','1');localStorage.setItem('trace:rhAll','1');}catch(e){}}); /* 09/12 soir : Flotte, Magasin et RH (contraventions, mutuelle, accidents) sont masqués par défaut — ce test vérifie le code gardé */
 const logs=[];page.on('pageerror',e=>logs.push('PAGEERROR: '+e.message.slice(0,300)));page.on('console',m=>{if(m.type()==='error'&&!/supabase|Failed to fetch|net::ERR|404|WebSocket/i.test(m.text()))logs.push(m.text().slice(0,200));});
 page.on('dialog',d=>d.accept().catch(()=>{}));
 await page.route(u=>/(^|\.)geopf\.fr$|^geo\.api\.gouv\.fr$|open-meteo\.com$/.test(u.hostname),route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({type:'FeatureCollection',features:[],results:[],daily:{time:[],weathercode:[],temperature_2m_max:[],precipitation_sum:[],precipitation_probability_max:[]}})}));

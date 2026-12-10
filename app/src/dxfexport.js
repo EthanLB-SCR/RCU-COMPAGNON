@@ -50,14 +50,25 @@ export function dxfOf(o){o=o||{};const opts=Object.assign({soudures:true,pieces:
     Object.keys(by).forEach(id=>{const l=lines.find(x=>String(x.id)===String(id));const A=l&&(l.cond.A||l.cond.R);if(!A)return;by[id].forEach(([a,b])=>{ivPath(A.els,a,b).forEach(pl=>{poly('SCR_TRONCONS',pl,{aci,w:0.8});const L=polyLen(pl);if(!best||L>best.L)best={L,pl};});});});
     if(best){const s=axisSub(best.pl,0,best.L/2);const p=s.length?s[s.length-1]:best.pl[0];text('SCR_TRONCONS',{x:p.x,y:p.y+1.6},1.0,t.name||('Tronçon '+(i+1)),0,{aci});stat.troncons++;}});
   if(!isFinite(x0)){x0=y0=0;x1=y1=1;}
-  /* en-tête, tables, entités */
+  /* 09/12 (retour Ethan : « un DXF mais aucun dessin dessus, pas de tube, rien ») — deux causes corrigées :
+     ① la VUE D'OUVERTURE : AutoCAD, TrueView, BricsCAD ouvrent sur la vue enregistrée (table VPORT « *ACTIVE ») ; sans elle, la vue par défaut est près de 0,0
+        et le dessin, aux coordonnées réelles (X ≈ 1 355 000, Y ≈ 7 210 000), est hors écran → on enregistre une vue centrée sur le dessin, qui le montre en entier
+        ($VIEWCTR / $VIEWSIZE aussi, $LIMMIN / $LIMMAX = l'emprise) ;
+     ② un VRAI réseau (des dizaines de milliers de sommets) faisait déborder la pile (out.push(...ents) → « Maximum call stack size exceeded ») : copie en boucle.
+     En-tête strictement R12 (comme ezdxf, éprouvé sur AutoCAD) : pas de $INSUNITS / $MEASUREMENT (variables R2000) — les unités sont dans le commentaire et le nom. */
+  const cx=(x0+x1)/2,cy=(y0+y1)/2,AR=1.2,vh=Math.max(y1-y0,(x1-x0)/AR,k)*1.1;stat.ext=[x0,y0,x1,y1];stat.view={cx,cy,h:vh};
   P(999,dxfTxt('Trace (SCR) — '+(o.name||'trace')+' — '+(TF.kind==='origine'?'coordonnees du DXF d\'origine':TF.kind==='geo'?'coordonnees du calage GPS':'repere local du plan')+' — '+(opts.mm?'millimetres':'metres')));
   P(0,'SECTION');P(2,'HEADER');P(9,'$ACADVER');P(1,'AC1009');P(9,'$DWGCODEPAGE');P(3,'ANSI_1252');P(9,'$INSBASE');P(10,'0.0');P(20,'0.0');P(30,'0.0');
-  P(9,'$EXTMIN');P(10,F(x0));P(20,F(y0));P(30,'0.0');P(9,'$EXTMAX');P(10,F(x1));P(20,F(y1));P(30,'0.0');P(9,'$INSUNITS');P(70,opts.mm?4:6);P(9,'$MEASUREMENT');P(70,1);P(0,'ENDSEC');
+  P(9,'$EXTMIN');P(10,F(x0));P(20,F(y0));P(30,'0.0');P(9,'$EXTMAX');P(10,F(x1));P(20,F(y1));P(30,'0.0');
+  P(9,'$LIMMIN');P(10,F(x0));P(20,F(y0));P(9,'$LIMMAX');P(10,F(x1));P(20,F(y1));P(9,'$VIEWCTR');P(10,F(cx));P(20,F(cy));P(9,'$VIEWSIZE');P(40,F(vh));P(0,'ENDSEC');
   P(0,'SECTION');P(2,'TABLES');
+  P(0,'TABLE');P(2,'VPORT');P(70,1);P(0,'VPORT');P(2,'*ACTIVE');P(70,0);P(10,'0.0');P(20,'0.0');P(11,'1.0');P(21,'1.0');P(12,F(cx));P(22,F(cy));P(13,'0.0');P(23,'0.0');
+    P(14,'1.0');P(24,'1.0');P(15,'1.0');P(25,'1.0');P(16,'0.0');P(26,'0.0');P(36,'1.0');P(17,'0.0');P(27,'0.0');P(37,'0.0');P(40,F(vh));P(41,AR.toFixed(2));P(42,'50.0');P(43,'0.0');P(44,'0.0');P(50,'0.0');P(51,'0.0');
+    P(71,0);P(72,1000);P(73,1);P(74,3);P(75,0);P(76,0);P(77,0);P(78,0);P(0,'ENDTAB');
   P(0,'TABLE');P(2,'LTYPE');P(70,1);P(0,'LTYPE');P(2,'CONTINUOUS');P(70,0);P(3,'Solid line');P(72,65);P(73,0);P(40,'0.0');P(0,'ENDTAB');
   P(0,'TABLE');P(2,'LAYER');P(70,DXF_LAYERS.length+1);P(0,'LAYER');P(2,'0');P(70,0);P(62,7);P(6,'CONTINUOUS');DXF_LAYERS.forEach(([n,c])=>{P(0,'LAYER');P(2,n);P(70,0);P(62,c);P(6,'CONTINUOUS');});P(0,'ENDTAB');
   P(0,'TABLE');P(2,'STYLE');P(70,1);P(0,'STYLE');P(2,'STANDARD');P(70,0);P(40,'0.0');P(41,'1.0');P(50,'0.0');P(71,0);P(42,'2.5');P(3,'txt');P(4,'');P(0,'ENDTAB');
+  P(0,'TABLE');P(2,'APPID');P(70,1);P(0,'APPID');P(2,'ACAD');P(70,0);P(0,'ENDTAB');
   P(0,'ENDSEC');P(0,'SECTION');P(2,'BLOCKS');P(0,'ENDSEC');
-  P(0,'SECTION');P(2,'ENTITIES');out.push(...ents);P(0,'ENDSEC');P(0,'EOF');
+  P(0,'SECTION');P(2,'ENTITIES');for(let i=0;i<ents.length;i++)out.push(ents[i]);P(0,'ENDSEC');P(0,'EOF');
   const txt=out.join('\r\n')+'\r\n';dxfOf.last=stat;return txt;}

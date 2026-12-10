@@ -24,7 +24,7 @@ for(const [k,st] of Object.entries(TU)){const T=st.map(s=>s.titre);if(new Set(T)
 console.log('r1) fichier :',J(o));
 /* ── navigateur ── */
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});
-let ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});let page=await ctx.newPage();
+let ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});await ctx.addInitScript(()=>{try{localStorage.setItem('trace:modAll','1');localStorage.setItem('trace:rhAll','1');}catch(e){}}); /* 09/12 soir : RH sans contraventions / mutuelle / accidents par défaut ; ce test vise les tutoriels complets (réglage trace:rhAll) */let page=await ctx.newPage();
 const wait=ms=>page.waitForTimeout(ms);
 const hook=p=>{p.on('pageerror',e=>logs.push('PAGEERROR: '+e.message.slice(0,300)));p.on('console',m=>{if(m.type()==='error'&&!/supabase|Failed to fetch|net::ERR|404|geopf|WebSocket|open-meteo|nominatim|ERR_/i.test(m.text()))logs.push(m.text().slice(0,200));});p.on('dialog',d=>d.accept().catch(()=>{}));
   p.route(u=>/(^|\.)geopf\.fr$|^geo\.api\.gouv\.fr$|open-meteo\.com$/.test(u.hostname),r=>r.fulfill({status:200,contentType:'application/json',body:'{"type":"FeatureCollection","features":[],"results":[]}'}));};
@@ -95,7 +95,7 @@ const anc={};for(const [k,t] of [['rh:gd','gd'],['rh:cpt','cpt']]){await rh(t);a
 await rh('nav');await page.evaluate(()=>{const b=document.querySelector('#eq-app [data-act="x"][data-v="rh|tab|paie"]');if(b)b.click();});await wait(700);anc['rh:paie']={where:await where(),help:await help()};{const r=await run('rh:paie');anc['rh:paie'].ok=ok(r);anc['rh:paie'].n=r.n;}
 console.log('r7) anciens :',J(anc));
 /* ── r6 : 1re arrivée ── */
-await ctx.close();ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});page=await ctx.newPage();hook(page);await start(true);
+await ctx.close();ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});await ctx.addInitScript(()=>{try{localStorage.setItem('trace:modAll','1');localStorage.setItem('trace:rhAll','1');}catch(e){}});page=await ctx.newPage();hook(page);await start(true);
 await page.evaluate(()=>{const T=window.TRACE;T.state.userId='ethan';T.showScreen('home');T.renderHome();});await wait(300);await page.evaluate(()=>{window.TRACE.tuto.close('passe');window.TRACE.tuto.reset();});
 await page.evaluate(()=>document.getElementById('htRh').click());await wait(2600);const a1=await page.evaluate(()=>window.TRACE.tuto.open());await page.evaluate(()=>window.TRACE.tuto.close('passe'));
 await page.evaluate(()=>{const b=document.querySelector('#eq-app [data-act="x"][data-v="rh|tab|nav"]');if(b)b.click();});await wait(2600);const a2=await page.evaluate(()=>window.TRACE.tuto.open());await page.evaluate(()=>window.TRACE.tuto.close('passe'));

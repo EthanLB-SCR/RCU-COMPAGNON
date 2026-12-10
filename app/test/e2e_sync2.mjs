@@ -51,7 +51,7 @@ async function mkCtx(U,viewport,mobile){const ctx=await browser.newContext({view
     if(p==='/rest/v1/sites'){const sel=u.searchParams.get('select')||'';if(req.method()!=='GET')return json([]);if(/name/.test(sel)&&!/data,/.test(sel))return json(SITES);return json(/object/.test(acc)?null:[]);}
     if(p.startsWith('/rest/v1/rpc/'))return json(null);if(p.startsWith('/rest/v1/'))return json(/object/.test(acc)?null:[]);return json([]);});
   await ctx.route(u=>/open-meteo\.com$|(^|\.)geopf\.fr$|^geo\.api\.gouv\.fr$/.test(u.hostname),r=>r.fulfill({status:200,contentType:'application/json',body:'{}'}));
-  const page=await ctx.newPage();page.on('dialog',d=>d.accept().catch(()=>{}));
+  const page=await ctx.newPage();await page.addInitScript(()=>{try{localStorage.setItem('trace:modAll','1');localStorage.setItem('trace:rhAll','1');}catch(e){}}); /* 09/12 soir : Flotte, Magasin et RH (contraventions, mutuelle, accidents) sont masqués par défaut — ce test vérifie le code gardé */page.on('dialog',d=>d.accept().catch(()=>{}));
   page.on('pageerror',e=>logs.push(U.prenom+' PAGEERROR: '+e.message.slice(0,300)));page.on('console',m=>{if(m.type()==='error'&&!/realtime|websocket|Failed to fetch|net::ERR|404|400|open-meteo|geopf|geo\.api/i.test(m.text()))logs.push(U.prenom+': '+m.text().slice(0,200));});
   return {ctx,page};}
 const login=async(page,em)=>{await page.goto(BASE+'/index.html');await page.waitForTimeout(400);await page.evaluate(()=>{localStorage.clear();localStorage.setItem('trace:syncMs','4000');});await page.evaluate(()=>new Promise(r=>{try{const q=indexedDB.deleteDatabase('trace-kv');q.onsuccess=q.onerror=q.onblocked=()=>r();}catch(e){r();}}));await page.reload();await page.waitForTimeout(800);

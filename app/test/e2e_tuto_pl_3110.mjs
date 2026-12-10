@@ -32,7 +32,7 @@ console.log('c1) fichier :',J({n:o.keys.length,miss:o.miss,extra:o.extra,noms:o.
 const c1a=!o.miss.length&&!o.extra.length&&!o.noms.length&&!o.pb.length;
 /* ── navigateur ── */
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});
-const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});const page=await ctx.newPage();
+const ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});const page=await ctx.newPage();await page.addInitScript(()=>{try{localStorage.setItem('trace:modAll','1');localStorage.setItem('trace:rhAll','1');}catch(e){}}); /* 09/12 soir : Flotte, Magasin et RH (contraventions, mutuelle, accidents) sont masqués par défaut — ce test vérifie le code gardé */
 page.on('pageerror',e=>logs.push('PAGEERROR: '+e.message.slice(0,300)));page.on('console',m=>{if(m.type()==='error'&&!/supabase|Failed to fetch|net::ERR|404|geopf|WebSocket|open-meteo|nominatim|ERR_/i.test(m.text()))logs.push(m.text().slice(0,200));});page.on('dialog',d=>d.accept().catch(()=>{}));
 const wait=ms=>page.waitForTimeout(ms);
 /* données fictives : semaine 45 (lun. 02/11 → ven. 06/11), aujourd'hui mercredi 04/11 ; le chantier de démo « bain » */

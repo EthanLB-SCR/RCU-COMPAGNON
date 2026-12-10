@@ -25,7 +25,7 @@ const BASE=process.env.BASE||'http://localhost:8765';const SHOTS=process.env.SHO
 const here=path.dirname(fileURLToPath(import.meta.url));
 const TU=await import('data:text/javascript;base64,'+Buffer.from(fs.readFileSync(path.join(here,'..','src','tutos_technique.js'),'utf8')).toString('base64'));
 const DEF=TU.default,NOMS=TU.NOMS;
-const TABS=['bouclage','hydro','stock','fourniture','troncons','phasage','ts','points','catalogue']; /* 09/12 (lot D) : + Tronçons */
+const TABS=['bouclage','hydro','stock','fourniture','troncons','ts','points','catalogue']; /* 09/12 soir : l'onglet Phasage est masqué (Tronçons le remplace) — son tutoriel reste dans le fichier */ /* 09/12 (lot D) : + Tronçons */
 const LEGIT_ABSENT={'chantier:points':['Mode opératoire hydraulique'],concepteur:['🕑 Versions']};
 const EMPTY_ABSENT={'chantier:stock':['📦 Le camion est arrivé','Une carte par zone','Besoin / livré / reste à poser'],'chantier:ts':['Les modifs déclarées']};
 const C={};const logs=[];const J=x=>JSON.stringify(x);

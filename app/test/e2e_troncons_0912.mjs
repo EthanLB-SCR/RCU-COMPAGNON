@@ -11,6 +11,14 @@
 //  t7  ⤓ Excel (5 feuilles) ; 📐 DXF : fichier à part, calques SCR_*, coordonnées du DXF d'origine, tronçons
 //  t8  l'affaire est gagnée → Tracé Chantier → ✂️ Tronçons : les mêmes tronçons (noms, dates), modifiables ; aussi dans le Phasage ; 🧽 Retirer puis ↶
 //  t9  DOE et exports : 📐 Plan DXF ; téléphone 390 : rien ne déborde, boutons ≥ 44 px ; console propre
+// 09/12 soir (retours de recette d'Ethan, L9 · L12 · L13 · L14) :
+//  t1  onglets : 1 · Dossier (Lecture dedans), 2 · Quantités, 3 · Tronçons, 4 · Offre
+//  t2  mode par défaut 📍 Début → fin ; t3 : ⭕ Entourer reste en option
+//  t4b 📍 DÉBUT → FIN sur le tronçon 2 : début près du té → l'antenne proposée « en entier » ; fin sur la même rue ; une autre rue refusée ; ✓ Ajouter
+//  t4c le plan : barre des tronçons (puces), DN sur le plan (épaisseur, étiquettes, changement de DN), 🛰 photo IGN (chantier calé), 🔎 cadrer le tronçon
+//  t5  coefficient : jours de soudure (1 équipe) ÷ jours ouvrés ; « Caler la fin » → coef ≤ 1 ; 1 seul jour → coef = jours de soudure, plusieurs équipes
+//  t5b ⚙ Cadences : la base SCR ; DN 150 modifié pour CE chantier → jours recalculés ; ↺ retour à la base
+//  t8  le Phasage masqué (onglet caché, données gardées : la Fourniture / Tronçons les voient)
 import { chromium } from 'playwright';
 import { unzipSync, strFromU8 } from 'fflate';
 import fs from 'fs';
@@ -37,7 +45,7 @@ const vbox=()=>page.evaluate(R=>{const v=(document.querySelector(R+' .trc [data-
 const lasso=async pts=>{await page.evaluate(R=>{const s=document.querySelector(R+' .trc [data-trc-svg]');s.scrollIntoView({block:'center'});},R);await wait(250);const P=[];for(const [x,y] of pts)P.push(await scr(x,y));
   await page.mouse.move(P[0][0],P[0][1]);await page.mouse.down();for(let i=1;i<P.length;i++)await page.mouse.move(P[i][0],P[i][1],{steps:8});await page.mouse.move(P[0][0],P[0][1],{steps:8});await page.mouse.up();await wait(450);};
 const fdl=async(fn)=>{const [d]=await Promise.all([page.waitForEvent('download',{timeout:8000}).catch(()=>null),fn()]);if(!d)return null;const p=await d.path();return {name:d.suggestedFilename(),buf:fs.readFileSync(p)};};
-const calc=()=>page.evaluate(id=>{const K=window.TRACE.troncons.calc(id);if(!K)return null;return {phs:K.phs,T:K.T,cad:K.cad,hors:K.hors?{soud:K.hors.tot.soud,ml:K.hors.tot.mlTr,lines:K.hors.lines}:null,q:Object.fromEntries(Object.entries(K.by).map(([k,g])=>[k,{soud:g.tot.soud,ml:g.tot.mlTr,rep:g.reprise,ext:g.ext,purges:g.tot.purges,vid:g.tot.vidanges,pcs:g.pcs.length,lines:g.lines}])),J:Object.fromEntries(Object.entries(K.J).map(([k,j])=>[k,j?{j:j.j,j1:j.j1,eq:j.eq}:null]))};},SID);
+const calc=()=>page.evaluate(id=>{const K=window.TRACE.troncons.calc(id);if(!K)return null;return {phs:K.phs,T:K.T,cad:K.cad,hors:K.hors?{soud:K.hors.tot.soud,ml:K.hors.tot.mlTr,lines:K.hors.lines}:null,q:Object.fromEntries(Object.entries(K.by).map(([k,g])=>[k,{soud:g.tot.soud,ml:g.tot.mlTr,rep:g.reprise,ext:g.ext,purges:g.tot.purges,vid:g.tot.vidanges,pcs:g.pcs.length,lines:g.lines}])),J:Object.fromEntries(Object.entries(K.J).map(([k,j])=>[k,j?{j:j.j,j1:j.j1,eq:j.eq,lines:j.lines}:null])),CO:K.CO,G:K.G,ov:K.ov};},SID);
 // ── le tracé fictif (format remis par le traceur), 4 lignes horizontales, l'origine d'un DXF importé
 const T=(kind,dn,len,x)=>Object.assign({kind,dn,len},x||{});
 let Y0=0;const TL=(id,els,o)=>{const y=(Y0+=15);let m=0;els.forEach(e=>{e.m0=m;m+=e.len;e.m1=m;e.axis=[[[e.m0,y],[e.m1,y]]];e.from=[e.m0,y];e.to=[e.m1,y];e.casing=250;});
@@ -63,13 +71,16 @@ await openAff(N1,'fiche');
 const t1=await page.evaluate(()=>{const ch=[...document.querySelectorAll('#eq-app .eq-filtres [data-v^="tab|"]')];const shown=b=>getComputedStyle(b).display!=='none';return {vis:ch.filter(shown).map(b=>b.textContent.trim()),hid:ch.filter(b=>!shown(b)).map(b=>b.dataset.v),more:!!document.querySelector('#eq-app [data-v="allsteps|"]')};});
 await click('allsteps|');const t1b=await page.evaluate(()=>[...document.querySelectorAll('#eq-app .eq-filtres [data-v^="tab|"]')].filter(b=>getComputedStyle(b).display!=='none').length);await click('allsteps|');
 console.log('t1) onglets :',J({t1,t1b}));
-C.t1=J(t1.vis)===J(['Fiche','1 · Dossier','2 · Lecture','3 · Quantités','4 · Tronçons','5 · Offre','Tracé & chantiers'])&&J(t1.hid.sort())===J(['tab|chiffrage','tab|dpgf','tab|memoire'])&&t1.more&&t1b===10;
+const t1c=await page.evaluate(()=>({lect:!!document.querySelector('#eq-app #af-lect-in .cm-lcard'),pieces:!!document.querySelector('#eq-app .af-lect-in')}));await click('tab|dossier');const t1d=await page.evaluate(()=>({lect:!!document.querySelector('#eq-app #af-lect-in .cm-lcard')}));
+console.log('t1c) Dossier + Lecture :',J({t1c,t1d}));
+C.t1=J(t1.vis)===J(['Fiche','1 · Dossier','2 · Quantités','3 · Tronçons','4 · Offre','Tracé & chantiers'])&&J(t1.hid.sort())===J(['tab|chiffrage','tab|dpgf','tab|memoire'])&&t1.more&&t1b===9&&t1d.lect;
 // ══ t2 · l'outil, premier tronçon
 await click('tab|troncons');await wait(500);
 const t2a=await page.evaluate(sid=>{const h=document.querySelector('#afTrc .trc');if(!h)return {html:(document.querySelector('#afTrc')||{}).textContent};return {site:h.dataset.trcSite,svg:document.querySelectorAll('.trc .trc-l').length,ks:[...h.querySelectorAll('.trc-head~.trc-ks .trc-k')].map(k=>k.textContent.trim()),hors:!!h.querySelector('.trc-card.hors'),dxf:!!h.querySelector('[data-trc="dxf"]')};},SID);
 await trc('new');const t2b=await page.evaluate(()=>({cards:[...document.querySelectorAll('.trc .trc-card:not(.hors) .trc-name')].map(x=>x.value||x.textContent),mode:(document.querySelector('.trc-m.on')||{}).textContent||''}));
 console.log('t2) outil :',J({t2a,t2b}));
-C.t2=t2a.site===SID&&t2a.svg===4&&t2a.hors&&t2a.dxf&&t2a.ks.some(k=>/^0\s*tronçon/.test(k))&&J(t2b.cards)===J(['Tronçon 1'])&&/Entourer/.test(t2b.mode);
+C.t2=t2a.site===SID&&t2a.svg===4&&t2a.hors&&t2a.dxf&&t2a.ks.some(k=>/^0\s*tronçon/.test(k))&&J(t2b.cards)===J(['Tronçon 1'])&&/Début → fin/.test(t2b.mode);
+await trc('mode','lasso');
 // ══ t3 · lasso : x ∈ [−2, 30], toutes les lignes
 {const v=await vbox();const y0=v.y+0.6,y1=v.y+v.h-0.6,x0=Math.max(v.x+0.6,-2);await lasso([[x0,y0],[30,y0],[30,y1],[x0,y1]]);}
 const K3=await calc();const p1=K3&&K3.phs[0];
@@ -78,10 +89,29 @@ console.log('t3) lasso :',J({tr:p1&&p1.tr,q:K3&&K3.q[p1&&p1.id],J:K3&&K3.J[p1&&p
 const by3={};(p1?p1.tr:[]).forEach(t=>{by3[t.line]=[t.m0,t.m1];});
 C.t3=!!p1&&Object.keys(by3).sort().join()==='L1,L2,L3,L4'&&by3.L1[0]===0&&Math.abs(by3.L1[1]-30)<0.6&&by3.L2[0]===0&&by3.L2[1]>=20&&by3.L4[1]>=20.9&&K3.cad&&K3.J[p1.id]&&K3.J[p1.id].j>0&&/m · \d+ soudures? · ≈/.test(t3.card)&&t3.det&&t3.dn>=4;
 // ══ t4 · tronçon 2, ligne entière « Rue A »
-await trc('new');await trc('mode','tap');const yA=45;const [px,py]=await scr(20,yA);await page.mouse.click(px,py);await wait(450);
+await trc('new');await trc('mode','tap');await page.evaluate(R=>{const s=document.querySelector(R+' .trc [data-trc-svg]');s.scrollIntoView({block:'center'});},R);await wait(250);const yA=45;const [px,py]=await scr(20,yA);await page.mouse.click(px,py);await wait(450);
 const K4=await calc();const P1=K4.phs[0],P2=K4.phs[1];
 console.log('t4) ligne entière :',J({p1:P1.tr,p2:P2&&P2.tr}));
 C.t4=!!P2&&P2.tr.length===1&&P2.tr[0].line==='L3'&&P2.tr[0].m0===0&&Math.abs(P2.tr[0].m1-30.8)<0.05&&!P1.tr.some(t=>t.line==='L3');
+// ══ t4b · 📍 début → fin (tronçon 2) : début près du té de l'antenne (L2 part de L1 au PK 24) → proposée en entier ; fin ; une autre rue refusée ; ✓ Ajouter
+await trc('pick',P2.id);await trc('mode','span');
+const clickAt=async(x,y)=>{await page.evaluate(R=>{const s=document.querySelector(R+' .trc [data-trc-svg]');const r=s.getBoundingClientRect();if(r.top<0||r.bottom>innerHeight)s.scrollIntoView({block:'center'});},R);const [cx,cy]=await scr(x,y);await page.mouse.click(cx,cy);await wait(380);};
+await clickAt(24.4,15);const b1=await page.evaluate(sid=>({st:window.TRACE.troncons.state(sid),bar:(document.querySelector('.trc .trc-pose')||{}).textContent||'',ask:!!document.querySelector('.trc [data-trc="askyes"]'),pv:document.querySelectorAll('.trc .trc-pm').length}),SID).catch(e=>({err:e.message}));
+await trc('askyes');await clickAt(40,15);
+await clickAt(10,60); /* L4 : ni la même rue ni une antenne de L1 → refusée */
+const b2=await page.evaluate(sid=>({st:window.TRACE.troncons.state(sid),bar:(document.querySelector('.trc .trc-pose')||{}).textContent||'',ok:!!document.querySelector('.trc [data-trc="posok"]'),pvp:document.querySelectorAll('.trc .trc-pv').length}),SID);
+await trc('posok');const K4b=await calc();const Q2=K4b.phs.find(p=>p.id===P2.id),Q1=K4b.phs.find(p=>p.id===P1.id);const by4b={};Q2.tr.forEach(t=>{(by4b[t.line]=by4b[t.line]||[]).push([t.m0,t.m1]);});const st4b=await page.evaluate(sid=>window.TRACE.troncons.state(sid),SID);
+console.log('t4b) début → fin :',J({b1,b2:{pose:b2.st.pose,bar:b2.bar.slice(0,200),ok:b2.ok,pvp:b2.pvp},tr2:Q2.tr,tr1:Q1.tr,pose:st4b.pose}));
+C.t4b=!!b1.st&&b1.st.pose&&b1.st.pose.a.line==='L1'&&Math.abs(b1.st.pose.a.m-24.9)<0.05&&b1.st.ask==='L2'&&b1.ask&&/Antenne école/.test(b1.bar)&&b1.pv===1
+  &&b2.st.pose.b&&b2.st.pose.b.m===40&&b2.st.pose.ant.some(x=>x.line==='L2'&&Math.abs(x.m1-20.4)<0.05)&&/Feeder · PK 24,9 → 40/.test(b2.bar)&&/Antenne école \(entière\)/.test(b2.bar)&&/soudure/.test(b2.bar)&&b2.ok&&b2.pvp>=2
+  &&!!by4b.L1&&by4b.L1.some(([a,b])=>Math.abs(a-24.9)<0.05&&b===40)&&!!by4b.L2&&by4b.L2[0][0]===0&&Math.abs(by4b.L2[0][1]-20.4)<0.05&&!Q1.tr.some(t=>t.line==='L2')&&!st4b.pose;
+// ══ t4c · le plan : puces des tronçons, DN, photo IGN (le tracé de test est calé par l'origine de son DXF), 🔎 cadrer
+const c4=await page.evaluate(()=>{const h=document.querySelector('.trc');return {chips:[...h.querySelectorAll('.trc-chip')].map(b=>b.textContent.replace(/\s+/g,' ').trim()).slice(0,6),on:(h.querySelector('.trc-chip.on')||{}).textContent||'',dnl:[...h.querySelectorAll('.trc-lb.dn text')].map(t=>t.textContent),names:[...h.querySelectorAll('.trc-lb:not(.dn) text')].map(t=>t.textContent),w:[...h.querySelectorAll('.trc-l')].map(p=>p.style.strokeWidth),photo:!!h.querySelector('[data-trc="photo"]'),dim:h.querySelectorAll('.trc-s.dim').length};});
+await trc('pick',P1.id);const on2=await page.evaluate(()=>(document.querySelector('.trc .trc-chip.on')||{}).textContent||'');
+const v0=await vbox();await trc('zoomact');await wait(300);const v1=await vbox();
+await trc('photo');await wait(600);const ph4=await page.evaluate(()=>({ph:document.querySelector('.trc .trc-svg').classList.contains('ph'),img:[...document.querySelectorAll('.trc .trc-ortho image')].map(i=>i.getAttribute('href')).slice(0,1),n:document.querySelectorAll('.trc .trc-ortho image').length,cred:!!document.querySelector('.trc .trc-cred')}));await trc('photo');await trc('fit');
+console.log('t4c) plan :',J({c4,on2,v0,v1,ph4}));
+C.t4c=c4.chips.length>=4&&/Tronçon 2/.test(c4.on)&&c4.dnl.includes('DN100')&&c4.names.some(n=>/Feeder · DN150/.test(n))&&c4.w.some(w=>w!==c4.w[0])&&c4.photo&&c4.dim>0&&/Tronçon 1/.test(on2)&&Math.abs(v1.x+v1.w/2-12.45)<0.6&&Math.abs(v1.y+v1.h/2-37.5)<0.6&&ph4.ph&&ph4.n>0&&/data\.geopf\.fr\/wmts/.test(ph4.img[0]||'')&&ph4.cred;
 // ══ t5 · dates, caler la fin, planning, équipes
 await trc('pick',P1.id);
 await page.evaluate(id=>{const i=document.querySelector(`.trc [data-trcin="d0"][data-v="${id}"]`);i.value='2026-12-14';i.dispatchEvent(new Event('change',{bubbles:true}));},P1.id);await wait(350);
@@ -89,9 +119,21 @@ await trc('cale',P1.id);
 const K5=await calc();const p5=K5.phs.find(p=>p.id===P1.id);
 const exp5=await page.evaluate(([d0,j])=>{const isW=k=>window.TRACE.troncons.isWork(k,4);const n=Math.max(1,Math.ceil(j-1e-9));let k=0;const d=new Date(d0+'T00:00');const iso=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');for(let g=0;g<400;g++){if(isW(iso(d))){k++;if(k>=n)return iso(d);}d.setDate(d.getDate()+1);}return '';},['2026-12-14',K5.J[P1.id].j]);
 const g5=await page.evaluate(()=>({bars:document.querySelectorAll('.trc .trc-gantt .trc-gb').length,txt:(document.querySelector('.trc .trc-gantt .trc-dh')||{}).textContent||''}));
-const j1=K5.J[P1.id].j;await trc('eq',P1.id+'|1');const K5b=await calc();
-console.log('t5) dates :',J({so:p5.dates.so,exp5,g5,j1,j2:K5b.J[P1.id]}));
-C.t5=p5.dates.so[0]==='2026-12-14'&&p5.dates.so[1]===exp5&&g5.bars===1&&/soudure du 14\/12/.test(g5.txt)&&K5b.J[P1.id].eq===2&&Math.abs(K5b.J[P1.id].j-j1/2)<0.001;
+const j1=K5.J[P1.id].j1;const co5=K5.CO[P1.id];const cd5=await page.evaluate(id=>(document.querySelector(`.trc .trc-card[data-v="${id}"] .trc-coef`)||{}).textContent||'',P1.id);
+await page.evaluate(id=>{const i=document.querySelector(`.trc [data-trcin="d1"][data-v="${id}"]`);i.value='2026-12-14';i.dispatchEvent(new Event('change',{bubbles:true}));},P1.id);await wait(350);const K5b=await calc();const co5b=K5b.CO[P1.id];
+const g5b=await page.evaluate(()=>({gl:(document.querySelector('.trc .trc-gantt .trc-gc2')||{}).textContent||'',hd:(document.querySelector('.trc .trc-gantt .trc-dh')||{}).textContent||'',k:[...document.querySelectorAll('.trc .trc-head~.trc-ks .trc-k')].map(k=>k.textContent.trim())}));
+await trc('cale',P1.id);const K5c=await calc();
+console.log('t5) dates, coefficient :',J({so:p5.dates.so,exp5,g5,j1,co5,cd5,co5b,g5b,so5c:K5c.phs.find(p=>p.id===P1.id).dates.so}));
+C.t5=p5.dates.so[0]==='2026-12-14'&&p5.dates.so[1]===exp5&&g5.bars===1&&/soudure du 14\/12/.test(g5.txt)&&co5&&co5.c<=1.0001&&co5.eq===1&&/coef/.test(cd5)&&/1 équipe/.test(cd5)
+  &&co5b.wd===1&&Math.abs(co5b.c-j1)<0.001&&co5b.eq===Math.ceil(j1-0.005)&&co5b.eq>1&&new RegExp(co5b.eq+' équipes').test(g5b.hd)&&g5b.k.some(k=>/^coef/.test(k))&&K5c.phs.find(p=>p.id===P1.id).dates.so[1]===exp5;
+// ══ t5b · ⚙ Cadences : la base SCR, DN 150 modifié pour ce chantier, ↺ retour à la base
+const cb=await page.evaluate(()=>{const d=document.querySelector('.trc details.trc-cad');if(!d)return null;d.open=true;return {txt:d.textContent.replace(/\s+/g,' ').slice(0,260),inp:[...d.querySelectorAll('[data-trcin="cadn"]')].map(i=>i.dataset.v+':'+i.placeholder),pan:d.querySelectorAll('[data-trcin="capan"]').length};});
+const jb=K5c.J[P1.id];const r150=jb.lines.find(L=>L.k==='soud'&&L.dn===150);
+await page.evaluate(()=>{const i=document.querySelector('.trc [data-trcin="cadn"][data-v="150"]');i.value='4';i.dispatchEvent(new Event('change',{bubbles:true}));});await wait(400);
+const K5d=await calc();const jd=K5d.J[P1.id];const r150d=jd.lines.find(L=>L.k==='soud'&&L.dn===150);const cd=await page.evaluate(()=>({open:!!(document.querySelector('.trc details.trc-cad')||{}).open,mod:(document.querySelector('.trc .trc-modn')||{}).textContent||'',det:/cadence du chantier/.test((document.querySelector('.trc .trc-det')||{}).textContent||'')}));
+await trc('cadreset');const K5e=await calc();
+console.log('t5b) cadences :',J({cb,r150,r150d,ov:K5d.ov,cd,ov2:K5e.ov,j:[jb.j1,jd.j1,K5e.J[P1.id].j1]}));
+C.t5b=!!cb&&/base de chiffrage SCR/.test(cb.txt)&&cb.inp.includes('150:8')&&!!r150&&r150.cad===8&&!!r150d&&r150d.cad===4&&Math.abs(r150d.j-2*r150.j)<1e-6&&K5d.ov&&K5d.ov.dn&&K5d.ov.dn['150']===4&&cd.open&&/1 modifiée/.test(cd.mod)&&cd.det&&!K5e.ov&&Math.abs(K5e.J[P1.id].j1-jb.j1)<1e-6;
 await SHOT('commerce','#afTrc');
 // ══ t6 · le reste → tronçon 3
 await trc('horsnew');const K6=await calc();
@@ -115,12 +157,13 @@ await page.evaluate(async id=>{const T=window.TRACE;T.renderHome();await T.openS
 await page.evaluate(()=>{const T=window.TRACE;T.state.tab='troncons';T.renderAll();});await wait(700);R='#troncons';
 const t8=await page.evaluate(sid=>{const T=window.TRACE;const h=document.querySelector('#troncons .trc');return {site:T.state.siteId,screen:T.state.screen,on:!!h,names:[...document.querySelectorAll('#troncons .trc-card:not(.hors) .trc-name')].map(x=>x.value||x.textContent),d0:(document.querySelector('#troncons [data-trcin="d0"]')||{}).value||'',edit:!!document.querySelector('#troncons [data-trc="new"]'),tab:!!document.querySelector('#tabbar [data-tab="troncons"]')};},SID);
 await page.evaluate(()=>{const i=document.querySelector('#troncons [data-trcin="name"]');i.value='Tranche place';i.dispatchEvent(new Event('change',{bubbles:true}));});await wait(400);
+const phHid=await page.evaluate(()=>{const b=document.querySelector('#tabbar [data-tab="phasage"]');return !!b&&getComputedStyle(b).display==='none';});
 const ph8=await page.evaluate(()=>{const T=window.TRACE;T.state.tab='phasage';T.renderAll();return [...document.querySelectorAll('#phasage')].map(x=>x.textContent).join(' ');});
 await page.evaluate(()=>{const T=window.TRACE;T.state.tab='troncons';T.renderAll();});await wait(500);
 const K8=await calc();const before=J(K8.phs[0].tr);
 await trc('pick',K8.phs[0].id);await trc('mode','erase');await (async()=>{const v=await vbox();const y0=Math.max(v.y+0.6,8),x0=Math.max(v.x+0.6,-2);await lasso([[x0,y0],[8,y0],[8,22],[x0,22]]);})();const mid=J((await calc()).phs[0].tr);await trc('undo');const after=J((await calc()).phs[0].tr);
-console.log('t8) chantier :',J({t8,phasage:/Tranche place/.test(ph8),before,mid,after}));
-C.t8=t8.site===SID&&t8.screen==='site'&&t8.on&&t8.tab&&J(t8.names)===J(names)&&t8.d0==='2026-12-14'&&t8.edit&&/Tranche place/.test(ph8)&&mid!==before&&after===before;
+console.log('t8) chantier :',J({t8,phasage:/Tranche place/.test(ph8),phHid,before,mid,after}));
+C.t8=phHid&&t8.site===SID&&t8.screen==='site'&&t8.on&&t8.tab&&J(t8.names)===J(names)&&t8.d0==='2026-12-14'&&t8.edit&&/Tranche place/.test(ph8)&&mid!==before&&after===before;
 await SHOT('chantier','#troncons');
 if(process.env.SHOTS){await page.evaluate(()=>{const d=document.querySelector('#troncons .trc-det');if(d)d.scrollIntoView({block:'start'});});await wait(300);await SHOT('detail');await page.evaluate(()=>{const d=document.querySelector('#troncons .trc-gantt');if(d)d.scrollIntoView({block:'start'});});await wait(300);await SHOT('gantt');}
 // ══ t9 · DOE et exports, téléphone
@@ -128,7 +171,7 @@ await page.evaluate(()=>{const T=window.TRACE;T.state.tab='export';T.renderAll()
 const t9a=await page.evaluate(()=>!!document.querySelector('#exportview #doeDxf'));
 await page.evaluate(()=>document.querySelector('#exportview #doeDxf').click());await wait(300);const t9m=await page.evaluate(()=>{const M=document.getElementById('modal');const ok=!!(M&&M.classList.contains('show')&&M.querySelector('#dxfGo'));const b=M&&M.querySelector('[data-close]');if(b)b.click();return ok;});
 await page.setViewportSize({width:390,height:844});await wait(300);await page.evaluate(()=>{const T=window.TRACE;T.state.tab='troncons';T.renderAll();});await wait(600);
-const t9=await page.evaluate(()=>{const small=[...document.querySelectorAll('#troncons .trc-m,#troncons .trc-new,#troncons .trc-eq .btn,#troncons .trc-x')].filter(b=>b.offsetParent&&b.getBoundingClientRect().height<39.5).map(b=>b.textContent.trim().slice(0,12));return {ov:document.documentElement.scrollWidth<=innerWidth+1,small,svgH:Math.round((document.querySelector('#troncons .trc-svgw')||{getBoundingClientRect:()=>({height:0})}).getBoundingClientRect().height)};});
+const t9=await page.evaluate(()=>{const small=[...document.querySelectorAll('#troncons .trc-m,#troncons .trc-new,#troncons .trc-chip,#troncons .trc-x,#troncons .trc-pacts .btn')].filter(b=>b.offsetParent&&b.getBoundingClientRect().height<39.5).map(b=>b.textContent.trim().slice(0,12));return {ov:document.documentElement.scrollWidth<=innerWidth+1,small,svgH:Math.round((document.querySelector('#troncons .trc-svgw')||{getBoundingClientRect:()=>({height:0})}).getBoundingClientRect().height)};});
 await SHOT('phone');
 console.log('t9) exports + téléphone :',J({t9a,t9m,t9}),'console :',J(logs));
 C.t9=t9a&&t9m&&t9.ov&&!t9.small.length&&t9.svgH>=280&&!logs.length;

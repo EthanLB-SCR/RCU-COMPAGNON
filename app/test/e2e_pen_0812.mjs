@@ -3,7 +3,7 @@
 //  n1  traceur : « ＋ Ajouter » propose « 🧱 Pénétration » ; deux pénétrations posées sur L1 (PK 40 et 150) → dessinées (pan de mur g.pen), listées dans la fiche de la ligne
 //  n2  elles suivent la ligne : retirer le début (PK 0 → 20) les recule de 20 m ; raccourcir avant la 2e la retire ; ✕ dans la fiche retire la 1re (Ctrl+Z la remet)
 //  n3  enregistrer → l'appli : le plan dessine la pénétration (#penG g.penM) ; un toucher dit la ligne et le PK
-//  n4  quantitatif (Récap → 📋 Quantitatif) : « Pénétrations de bâtiment · 1 » (dessinées, sans ≈) ; sans pénétration dessinée : estimées (≈) ; console propre
+//  n4  quantitatif (Récap → 📋 Quantitatif) : 09/12 soir — plus de ligne « Pénétrations de bâtiment » (Ethan L23) ; avant : « · 1 » (dessinées, sans ≈) ; sans pénétration dessinée : estimées (≈) ; console propre
 import { chromium } from 'playwright';
 const BASE = process.env.BASE || 'http://localhost:8765'; const J = x => JSON.stringify(x); const C = {}; const errs = [];
 const b = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined });
@@ -43,6 +43,6 @@ console.log('n3) appli :', J(n3)); C.n3 = n3.g === 1 && n3.pens && n3.pens.lengt
 // n4 : quantitatif
 await page.evaluate(() => { const T = window.TRACE; T.state.recapVue = 'quanti'; T.state.tab = 'recap'; T.renderAll(); }); await page.waitForTimeout(500);
 const n4 = await page.evaluate(() => { const t = (document.getElementById('recap') || {}).textContent || ''; const m = t.match(/Pénétrations de bâtiment · (≈ )?(\d+)/); return { m: m ? m[0] : '', note: /dessinées dans le tracé/.test(t) }; });
-console.log('n4) quantitatif :', J({ n4, errs })); C.n4 = n4.m === 'Pénétrations de bâtiment · 1' && n4.note && !errs.length;
+console.log('n4) quantitatif :', J({ n4, errs })); C.n4 = n4.m === '' && !errs.length; /* 09/12 soir (Ethan, L23 : « enlève ça des stats récap ») : le dessin reste, plus de ligne au quantitatif */
 console.log('RÉSULTATS', J(C)); const ko = Object.keys(C).filter(k => !C[k]); console.log(ko.length ? 'RESULTAT: ÉCHEC ' + ko.join(' ') : 'RESULTAT: TOUT VERT');
 await b.close(); process.exit(ko.length ? 1 : 0);

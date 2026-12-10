@@ -48,7 +48,7 @@ await wait(4000);/* premier contrôle de connexion (6 s après le démarrage) */
 let o=await page.evaluate(()=>{const T=window.TRACE;const sel=document.getElementById('homeAs');return {banner:document.getElementById('srvBannerHome').style.display!=='none',srv:T.srv.state(),cloud:!!T.state.cloudUser,me:(T.acces.current()||{}).email,admin:T.acces.isAdmin(),opts:sel?[...sel.options].map(x=>x.value):null,fiches:/Chargement des fiches/.test(document.getElementById('homeBody').textContent),on:T.paliers.on(),accounts:(T.state.accounts||[]).length};});
 await openSite();o.tabs=await siteTabs();o.home=await homeTabs();
 console.log('c1) démarrage connecté :',J(o));
-C.c1=!o.banner&&!o.srv.down&&o.cloud&&o.me==='elebihan@scr-soudure.fr'&&o.admin&&o.opts&&o.opts.includes('acc:'+KARIM)&&!o.fiches&&o.on===false&&o.accounts===4&&['hydro','stock','phasage','ts'].every(t=>o.tabs.includes(t))&&o.home.includes('htCom');
+C.c1=!o.banner&&!o.srv.down&&o.cloud&&o.me==='elebihan@scr-soudure.fr'&&o.admin&&o.opts&&o.opts.includes('acc:'+KARIM)&&!o.fiches&&o.on===false&&o.accounts===4&&['hydro','stock','troncons','ts'].every(t=>o.tabs.includes(t))&&o.home.includes('htCom');
 /* ── c2 */
 await admin('Options');
 o={rows:await page.evaluate(()=>document.querySelectorAll('.admOpt').length)};
@@ -56,7 +56,7 @@ await page.evaluate(()=>{const t=document.getElementById('admPalOn');t.checked=t
 o.calls=calls.filter(c=>c.fn==='admin_set_setting').map(c=>[c.key,c.value&&c.value.on]);o.on=await page.evaluate(()=>window.TRACE.paliers.on());o.btn=await page.evaluate(()=>(document.querySelector('label[for], #admPalOn')&&document.getElementById('admPalOn').parentElement.textContent.trim())||'');
 await openSite();o.tabs=await siteTabs();o.home=await homeTabs();
 console.log('c2) allumé (serveur) :',J(o));
-C.c2=o.rows>=20&&o.calls.length===1&&o.calls[0][0]==='paliers'&&o.calls[0][1]===true&&o.on===true&&['hydro','stock','fourniture','phasage','ts','points'].every(t=>!o.tabs.includes(t))&&['bouclage','conv','qse','export'].every(t=>o.tabs.includes(t))&&!o.home.includes('htCom')&&!o.home.includes('htParc');
+C.c2=o.rows>=20&&o.calls.length===1&&o.calls[0][0]==='paliers'&&o.calls[0][1]===true&&o.on===true&&['hydro','stock','fourniture','troncons','ts','points'].every(t=>!o.tabs.includes(t))&&['bouclage','conv','qse','export'].every(t=>o.tabs.includes(t))&&!o.home.includes('htCom')&&!o.home.includes('htParc');
 /* ── c3 */
 await admin('Personnes');
 o={row:await page.evaluate(()=>{const r=[...document.querySelectorAll('.admAcc')].find(x=>/Ethan/.test(x.textContent));if(!r)return null;const b=r.querySelector('[data-admpalier]');const t0=b.textContent.trim();b.click();return {id:b.dataset.admpalier,t0};})};await wait(900);
@@ -65,7 +65,7 @@ await openSite();o.tabs=await siteTabs();o.home=await homeTabs();
 await admin('Personnes');await page.evaluate(()=>{const r=[...document.querySelectorAll('.admAcc')].find(x=>/Ethan/.test(x.textContent));r.querySelector('[data-admpalier]').click();});await wait(900);
 o.back=await page.evaluate(()=>window.TRACE.paliers.personPalier(window.TRACE.acces.current()));
 console.log('c3) Ethan Labo puis Socle :',J(o));
-C.c3=!!o.row&&o.row.id===ETHAN&&o.row.t0==='Socle'&&o.people&&o.people[ETHAN]==='labo'&&o.pal==='labo'&&['hydro','stock','phasage','ts'].every(t=>o.tabs.includes(t))&&o.home.includes('htCom')&&o.back==='socle';
+C.c3=!!o.row&&o.row.id===ETHAN&&o.row.t0==='Socle'&&o.people&&o.people[ETHAN]==='labo'&&o.pal==='labo'&&['hydro','stock','troncons','ts'].every(t=>o.tabs.includes(t))&&o.home.includes('htCom')&&o.back==='socle';
 /* ── c4 */
 await asHome('acc:'+KARIM);
 o=await page.evaluate(()=>{const T=window.TRACE;const a=T.acces.current();return {me:a.email,acting:!!a.acting||!!a.test,hydro:T.paliers.feat('hydro'),conv:T.paliers.feat('conv'),banner:document.getElementById('homeBanner').style.display!=='none'};});

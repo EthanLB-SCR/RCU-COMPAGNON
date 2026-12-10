@@ -57,7 +57,13 @@ export const featModule=f=>{const d=Array.isArray(f)?f:featDef(f);if(!d)return '
    son onglet, sa ligne du menu des modules et toutes ses options, y compris leurs accès depuis un autre module (ex. véhicules dans Pilotage) — interrupteur des
    paliers éteint ou allumé. Chantier, Compagnon et Équipe sont toujours là (marque.js : MODULES_OPTION). Par défaut : tout est pris (rien ne change). */
 const MKEY='trace:modules';let MODOFF=new Set();try{const v=JSON.parse(localStorage.getItem(MKEY)||'null');if(v&&Array.isArray(v.off))MODOFF=new Set(v.off.filter(x=>typeof x==='string'));}catch(e){}
-export const moduleOn=m=>!m||!MODOFF.has(m);
+/* 09/12 soir (Ethan : « tout ce qui est flotte et qui touche au véhicule, on enlève pour le moment ; garder en mémoire mais plus rien dessus » ; « le magasin, on ne
+   gère que les demandes et le suivi des demandes, pas le magasin en lui-même pour l'instant ») : Flotte et Magasin MASQUÉS pour tout le monde, quel que soit le réglage
+   de l'entreprise — code et données gardés ; les demandes de matériel restent (option « demandes » : Compagnon → Mes demandes, Pilotage → Demandes de matériel,
+   sans magasin). localStorage 'trace:modAll' = '1' les ré-affiche sur un appareil (essais). */
+export const MOD_MASK=['flotte','magasin'];
+export const moduleMasked=m=>{try{if(localStorage.getItem('trace:modAll')==='1')return false;}catch(e){}return MOD_MASK.includes(m);};
+export const moduleOn=m=>!m||(!MODOFF.has(m)&&!moduleMasked(m));
 export const modulesOff=()=>[...MODOFF];
 export function setModulesLocal(v){MODOFF=new Set(v&&Array.isArray(v.off)?v.off.filter(x=>typeof x==='string'):[]);try{localStorage.setItem(MKEY,JSON.stringify({off:[...MODOFF],at:(v&&v.at)||null,by:(v&&v.by)||''}));}catch(e){}}
 export async function loadModules(){if(!A||!A.sync||!A.sync.getSetting||!A.state.cloudUser)return false;try{const v=await A.sync.getSetting('modules');if(v&&typeof v==='object'){setModulesLocal(v);return true;}}catch(e){console.warn(e);}return false;}

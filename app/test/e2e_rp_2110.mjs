@@ -3,6 +3,9 @@
 // retour passent à cet état avec un événement « reprise » (sans photo, sans étape, sans événement « soudée » : rien dans la production du jour) ; celles déjà saisies
 // ne bougent pas ; fiche : « Déclarée posée avant l'appli … sans traçabilité » + « ↶ Annuler cette déclaration » (celles saisies depuis sont gardées).
 // Réseau FICTIF du traceur : L1 DN 100, 40 m + coude + 25 m (8 soudures par conduite).
+// 09/12 soir (Ethan : « ça oublie quelques soudures ; pouvoir sélectionner plusieurs soudures ; les soudures déclarées n'ont pas le moussage fait ») :
+// c4 manchonnée = 4/4 (moussage compris, aucune étape proposée) · c10 un toucher à 1 m d'une soudure se cale dessus (elle est comprise) · c11 soudures choisies une à une
+// (pastilles) → « ✅ Déclarer les N soudures » → déclarées, « choisies une à une » dans la liste, annulables · c12 le PK d'une soudure = sa projection (un « m » faux n'oublie plus rien)
 // c1 le ＋ : « Déjà posé » pour le chef, grisé pour le soudeur · c2 début PK 5 + « Jusqu'au bout » → fenêtre : 13 à déclarer, 1 déjà saisie · c3 déclarées
 // Manchonnées + fils : 13 soudures, S-0001 (PK 0) et S-0003 (déjà soudée) intactes, événement reprise, pas d'événement « soudée », fils raccordés · c4 fiche : mention +
 // annuler → tout revient (état, fils) · c5 annulation partielle : une soudure contrôlée depuis reste · c6 « Toute la ligne » (Soudées, sans fils) · c7 tronçon déjà
@@ -48,7 +51,7 @@ const fiche=await page.evaluate(()=>{const s=document.getElementById('sheet');re
 const ops=await page.evaluate(()=>{const T=window.TRACE;const L=T.state.lines.L1;const j=L.cond.A.joints.find(x=>x.weldId==='S-0004');return {ops:T.act.ops(j,L).length,rep:Object.values(j.steps||{}).filter(x=>x&&x.rep).length,by:(j.steps&&j.steps[1]||{}).by};}); /* étapes cochées d'office à l'ouverture : jamais de la production */
 if(fiche.btn){await page.click('#sheet [data-act="rep-cancel"]');await page.waitForTimeout(400);}const S2=await st(page);
 console.log('c4) fiche + annuler :',JSON.stringify({ops,next:fiche.next,fiche:fiche.txt.match(/✅ Déclarée[^↶]*/)?.[0]||fiche.txt.slice(0,200),btn:fiche.btn,back:Object.keys(S2).filter(k=>S2[k].s!==S0[k].s)}));
-C.c4=fiche.next==='4'&&ops.ops===0&&ops.rep===3&&/reprise, sans traçabilité/.test(ops.by)&&/✅ Déclarée posée avant l'appli \(reprise du .* par Ethan L\.\) — sans traçabilité · 13 soudures dans cette déclaration/.test(fiche.txt)&&/Déclarée Manchonnée avant l'appli/.test(fiche.txt)&&fiche.btn
+C.c4=fiche.next===''&&ops.ops===0&&ops.rep===4&&/reprise, sans traçabilité/.test(ops.by)&&/✅ Déclarée posée avant l'appli \(reprise du .* par Ethan L\.\) — sans traçabilité · 13 soudures dans cette déclaration/.test(fiche.txt)&&/Déclarée Manchonnée avant l'appli/.test(fiche.txt)&&fiche.btn
   &&ids.every(k=>S2[k].s===S0[k].s&&S2[k].w===S0[k].w&&S2[k].ev===S0[k].ev);
 // ── c5) annulation partielle : déclarée à nouveau (hooks), S-0006 contrôlée depuis → annuler : S-0006 gardée, les autres reviennent
 let o=await page.evaluate(()=>{const T=window.TRACE;const L=T.state.lines.L1;const n=T.rep.apply('L1',5,1e9,'controlee',false,'');const j=L.cond.A.joints.find(x=>x.weldId==='S-0006');j.events.push({type:'controle',by:'ethan',at:new Date(),data:{result:'OK',mode:'Visuel'},photos:[]});
@@ -62,6 +65,28 @@ C.c6=/Toute la ligne/.test(modal6)&&/14 soudures à souder/.test(modal6)&&/2 dé
 // ── c7) tout est déjà saisi → « Rien à déclarer »
 await page.evaluate(()=>window.TRACE.rep.start());await page.waitForTimeout(150);await tapAt(page,20);await page.click('#slideBar [data-rp="all"]');await page.waitForTimeout(300);
 const t7=await page.evaluate(()=>({toast:(document.getElementById('toast')||{}).textContent||'',modal:!!document.querySelector('#modal #rpGo')}));console.log('c7) rien à déclarer :',JSON.stringify(t7));C.c7=/Rien à déclarer : les 16 soudures du tronçon sont déjà saisies/.test(t7.toast)&&!t7.modal;
+// ── c10) calage : toucher à PK 23,2 (la soudure est au PK 24) → début calé sur elle ; « Jusqu'au bout » : elle est comprise
+await page.evaluate(()=>{const T=window.TRACE;const L=T.state.lines.L1;['A','R'].forEach(c=>L.cond[c].joints.forEach(j=>{j.status='a_souder';j.events=[];j.wire='a_raccorder';delete j.steps;}));L._jm=null;T.renderAll();});
+const wpk=await page.evaluate(()=>{const T=window.TRACE;const L=T.state.lines.L1;return L.cond.A.joints.map((j,i)=>({id:j.weldId,m:j.m}));});
+const w24=wpk.find(x=>Math.abs(x.m-24)<0.6)||wpk[2];
+await page.evaluate(()=>window.TRACE.rep.start());await page.waitForTimeout(150);await tapAt(page,(w24.m||24)-0.8);const bar10=await page.evaluate(()=>(document.getElementById('slideBar')||{}).textContent||'');const pose10=await page.evaluate(()=>JSON.parse(JSON.stringify(window.TRACE.rep.pose()||{})));
+await page.click('#slideBar [data-rp="end"]');await page.waitForTimeout(300);await page.click('#rpGo');await page.waitForTimeout(400);const S10=await st(page);
+console.log('c10) calage :',JSON.stringify({w24,pose10,bar:bar10.slice(0,90),s:S10[w24.id]}));
+C.c10=!!pose10.a&&Math.abs(pose10.a.m-w24.m)<0.15&&pose10.a.weldId===w24.id&&S10[w24.id].s==='manchonnee';
+// ── c11) soudures choisies une à une : deux de l'aller, une du retour → déclarées ; la liste dit « choisies une à une » ; ↶ annuler
+await page.evaluate(()=>{const T=window.TRACE;const L=T.state.lines.L1;['A','R'].forEach(c=>L.cond[c].joints.forEach(j=>{j.status='a_souder';j.events=[];j.wire='a_raccorder';delete j.steps;}));T.renderAll();});
+await page.evaluate(()=>window.TRACE.rep.start());await page.waitForTimeout(150);
+await page.evaluate(()=>{const T=window.TRACE;T.rep.tapWeld('L1','A',1);T.rep.tapWeld('L1','A',4);T.rep.tapWeld('L1','R',2);T.rep.tapWeld('L1','A',4);T.rep.tapWeld('L1','A',5);});await page.waitForTimeout(200);
+const bar11=await page.evaluate(()=>(document.getElementById('slideBar')||{}).textContent||'');const ring=await page.evaluate(()=>document.querySelectorAll('#phG circle[stroke="#15924d"]').length);await shot(page,'11_choix');
+await page.click('#slideBar [data-rp="sel"]');await page.waitForTimeout(300);const modal11=await page.evaluate(()=>(document.getElementById('modal')||{}).textContent.replace(/[\s  ]+/g,' '));
+await page.click('#rpGo');await page.waitForTimeout(400);const S11=await st(page);const ids11=await page.evaluate(()=>{const L=window.TRACE.state.lines.L1;return [L.cond.A.joints[1].weldId,L.cond.A.joints[5].weldId,L.cond.R.joints[2].weldId,L.cond.A.joints[4].weldId];});
+await page.evaluate(()=>window.TRACE.rep.start());await page.waitForTimeout(150);await page.click('#slideBar [data-rp="list"]');await page.waitForTimeout(300);const list11=await page.evaluate(()=>(document.getElementById('modal')||{}).textContent.replace(/[\s  ]+/g,' '));
+await page.evaluate(()=>{const b=document.querySelector('#modal [data-rpx]');if(b)b.click();});await page.waitForTimeout(400);const S11b=await st(page);await page.evaluate(()=>{try{window.TRACE.closeSheet&&0;}catch(e){}const x=document.querySelector('#slideBar [data-rp="cancel"]');if(x)x.click();});
+console.log('c11) une à une :',JSON.stringify({bar:bar11.slice(0,140),ring,modal:modal11.slice(0,160),ids11,s:ids11.map(k=>S11[k].s),list:list11.slice(0,200),back:ids11.map(k=>S11b[k].s)}));
+C.c11=/3 soudures choisies/.test(bar11)&&ring>=3&&/3 soudures choisies/.test(modal11)&&ids11.slice(0,3).every(k=>S11[k].s==='manchonnee')&&S11[ids11[3]].s==='a_souder'&&/choisies une à une · 3 soudures/.test(list11)&&ids11.every(k=>S11b[k].s==='a_souder');
+// ── c12) un « m » faux sur une soudure (soudure ajoutée / coulissée) : le PK vient de sa position sur le plan → elle est comprise
+const o12=await page.evaluate(()=>{const T=window.TRACE;const L=T.state.lines.L1;const j=L.cond.A.joints[3];const m0=j.m;j.m=undefined;L._jm=null;const R=T.rep.range('L1',m0-0.5,m0+0.5);j.m=m0;return {id:j.weldId,todo:R.todo};});
+console.log('c12) PK projeté :',JSON.stringify(o12));C.c12=o12.todo.includes(o12.id);
 await ctx.close();
 // ── c8) téléphone 390 : la barre et la fenêtre tiennent
 ({ctx,page}=await mk({width:390,height:844},'ethan'));await page.evaluate(()=>window.TRACE.rep.start());await page.waitForTimeout(150);await tapAt(page,5);

@@ -85,7 +85,7 @@ const k1=await page.evaluate(()=>{const c=document.querySelector('#eq-app .card.
 const n2=await page.evaluate(()=>document.querySelectorAll('#eq-app .card.qt').length);
 console.log('k1) commerce :',J({k1,n2,Q:{soud:Q.tot.soud,mlTr:Q.tot.mlTr}}));
 C.k1=!!k1&&k1.top&&k1.xl&&k1.reste&&n2===2&&k1.kpis.some(k=>new RegExp('^'+String(Q.tot.mlTr).replace('.',',')+' m de tranchée').test(k))&&k1.kpis.some(k=>k==='38 soudures')&&k1.dn.length===Q.rows.length+1&&/^Total\|/.test(k1.dn[k1.dn.length-1])
-  &&k1.ext.includes('Sous-station · 3')&&k1.ext.includes('Chaufferie · 2')&&k1.ext.includes('Raccordement sur existant · 3')&&k1.ext.includes('Fin de ligne · 5')&&/Pénétrations de bâtiment · ≈ 5/.test(k1.pen)&&/estimées/.test(k1.pen)&&k1.pcs>=5;
+  &&k1.ext.includes('Sous-station · 3')&&k1.ext.includes('Chaufferie · 2')&&k1.ext.includes('Raccordement sur existant · 3')&&k1.ext.includes('Fin de ligne · 5')&&!k1.pen /* 09/12 soir (L23) : plus de carte Pénétrations au quantitatif */&&k1.pcs>=5;
 await SHOT('quanti_commerce','#eq-app .card.qt[data-quanti="trc_q1"]');
 // ══ k2 · Excel
 const k2=await fdl(()=>page.evaluate(()=>document.querySelector('#eq-app [data-v="qtxlsx|trc_q1"]').click()));

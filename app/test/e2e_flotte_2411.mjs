@@ -16,7 +16,7 @@
 import { chromium } from 'playwright'; import fs from 'fs';
 const BASE=process.env.BASE||'http://127.0.0.1:8766';const J=x=>JSON.stringify(x);const C={};const logs=[];
 const browser=await chromium.launch({headless:true});const FIX=fs.readFileSync(new URL('./fixtures/flotte_demo.js',import.meta.url),'utf8');const W=(pg,ms)=>pg.waitForTimeout(ms);
-const page=await browser.newPage({viewport:{width:1366,height:768},deviceScaleFactor:1});const T=(f,a)=>page.evaluate(f,a);
+const page=await browser.newPage({viewport:{width:1366,height:768},deviceScaleFactor:1});await page.addInitScript(()=>{try{localStorage.setItem('trace:modAll','1');localStorage.setItem('trace:rhAll','1');}catch(e){}}); /* 09/12 soir : Flotte, Magasin et RH (contraventions, mutuelle, accidents) sont masqués par défaut — ce test vérifie le code gardé */const T=(f,a)=>page.evaluate(f,a);
 page.on('pageerror',e=>logs.push('PAGEERROR: '+e.message.slice(0,300)));page.on('console',m=>{if(m.type()==='error'&&!/net::ERR|Failed to fetch|404|supabase|fonts/i.test(m.text()))logs.push(m.text().slice(0,200));});
 page.on('dialog',d=>d.accept().catch(()=>{}));
 await page.route(u=>/geopf|geo\.api|open-meteo/.test(u.hostname),r=>r.fulfill({status:200,contentType:'application/json',body:'{}'}));

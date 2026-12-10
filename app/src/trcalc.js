@@ -73,3 +73,46 @@ export function workDays(d0,d1,isWork){const a=dOf(d0),b=dOf(d1);if(!a||!b||b<a)
 export function endAfter(d0,n,isWork){const a=dOf(d0);if(!a)return '';n=Math.max(1,Math.ceil(num(n)-1e-9));let k=0;const d=new Date(a);for(let g=0;g<800;g++){if(isWork(isoOf(d))){k++;if(k>=n)return isoOf(d);}d.setDate(d.getDate()+1);}return isoOf(d);}
 /* lundi de la semaine d'une date */
 export function mondayOf(s){const d=dOf(s);if(!d)return null;const wd=(d.getDay()+6)%7;d.setDate(d.getDate()-wd);return d;}
+/* ═════════ 5 · DÉBUT → FIN, comme la pose d'un objectif (09/12 soir, retour Ethan L9 : « que la saisie de tronçon soit plus simple, comme pour poser un objectif :
+   début, fin, pouvant inclure les antennes ») — même règle que la pose d'objectif / de phase sur le plan d'ensemble (app.js, phTap) :
+   1er toucher = DÉBUT (n'importe où sur la conduite) ; toucher la MÊME rue = la FIN (re-toucher la déplace) ; toucher une ANTENNE (ou antenne d'antenne) = elle est
+   prise depuis son départ JUSQU'OÙ on touche (près de son départ : retirée) ; les antennes intermédiaires sont prises au moins jusqu'au départ de la suivante ;
+   toucher près d'un té (± 2 m) : on PROPOSE l'antenne qui part là, en entier. Sans fin posée, la rue va du début jusqu'au départ des antennes prises.
+   net = [{id, parent, parentM, LL}] ; pose = {a:{line, m}, b:{line, m} | null, ant:[{line, m1}]} (modifiée en place). */
+export function spanAnc(net,id){const by={};(net||[]).forEach(l=>{if(l)by[String(l.id)]=l;});const out=[];let cur=by[String(id)],g=0;while(cur&&cur.parent!=null&&by[String(cur.parent)]&&g++<12){cur=by[String(cur.parent)];if(out.includes(cur))break;out.push(cur);}return out;}
+export function spanTap(net,pose,lineId,m){const P=pose||{a:null,b:null,ant:[]};P.ant=Array.isArray(P.ant)?P.ant:[];const L=String(lineId);const by={};(net||[]).forEach(l=>{if(l)by[String(l.id)]=l;});const l=by[L];if(!l)return {kind:'none',pose:P,ask:null};
+  m=Math.max(0,Math.min(num(l.LL)||m,num(m)));
+  const ask=at=>{const kids=(net||[]).filter(k=>k&&String(k.parent)===L&&k.parentM!=null&&isFinite(+k.parentM)&&Math.abs(+k.parentM-at)<=2&&!(P.a&&String(k.id)===P.a.line)&&!P.ant.some(x=>x.line===String(k.id)));return kids.length?String(kids[0].id):null;};
+  if(!P.a){P.a={line:L,m};P.b=null;P.ant=[];return {kind:'a',pose:P,ask:ask(m)};}
+  if(L===P.a.line){P.b={line:L,m};return {kind:'b',pose:P,ask:ask(m)};}
+  const anc=spanAnc(net,L);const k=anc.findIndex(x=>String(x.id)===P.a.line);
+  if(k>=0){const i=P.ant.findIndex(x=>x.line===L);
+    if(m<0.3){if(i>=0)P.ant.splice(i,1);return {kind:'antOff',pose:P,ask:null};}
+    if(i>=0)P.ant[i].m1=m;else P.ant.push({line:L,m1:m});
+    let child=l;for(let q=0;q<k;q++){const par=anc[q];const need=Math.max(0,num(child.parentM));const j=P.ant.findIndex(x=>x.line===String(par.id));if(j>=0)P.ant[j].m1=Math.max(num(P.ant[j].m1),need);else P.ant.push({line:String(par.id),m1:need});child=par;}
+    return {kind:'ant',pose:P,ask:ask(m)};}
+  return {kind:P.b?'notAnt':'notSame',pose:P,ask:null};}
+/* l'antenne proposée (près d'un té) : prise EN ENTIER */
+export function spanAddWhole(net,pose,lineId){const l=(net||[]).find(x=>x&&String(x.id)===String(lineId));if(!l||!pose)return false;const i=(pose.ant=pose.ant||[]).findIndex(x=>x.line===String(lineId));if(i>=0)pose.ant[i].m1=num(l.LL);else pose.ant.push({line:String(lineId),m1:num(l.LL)});return true;}
+/* la pose → plages par ligne {line:[[m0, m1]]} (prêtes pour trAssign) */
+export function spanBy(net,pose){const P=pose||{};const by={};if(!P.a)return by;const add=(k,a,b)=>{if(!(b-a>=0.05))return;(by[k]=by[k]||[]).push([+(+a).toFixed(2),+(+b).toFixed(2)]);};
+  const lines={};(net||[]).forEach(l=>{if(l)lines[String(l.id)]=l;});
+  let lo=P.a.m,hi=P.a.m;if(P.b){lo=Math.min(P.a.m,P.b.m);hi=Math.max(P.a.m,P.b.m);}
+  else (P.ant||[]).forEach(x=>{const l=lines[x.line];if(l&&String(l.parent)===P.a.line&&isFinite(+l.parentM)&&num(x.m1)>0.05){lo=Math.min(lo,+l.parentM);hi=Math.max(hi,+l.parentM);}}); /* sans fin : la rue jusqu'au départ des antennes */
+  add(P.a.line,lo,hi);(P.ant||[]).forEach(x=>add(x.line,0,num(x.m1)));
+  Object.keys(by).forEach(k=>{by[k]=ivMerge(by[k]);if(!by[k].length)delete by[k];});return by;}
+/* ═════════ 6 · CADENCES DU CHANTIER (09/12 soir, retour Ethan L12 : « ce ne sont pas les cadences de base du chiffrage SCR ? fais en sorte qu'on puisse les modifier ») :
+   la base = les cadences de la base de chiffrage SCR (cadence.js : colonne S+T par DN, paniers des points de bout de ligne) ; un chantier peut en modifier :
+   ov = {dn:{"150":9} (soudures / jour, soudeur + tuyauteur), pan:{"sst":{"150":14}} (heures soudeur d'un point aller + retour)} → la référence modifiée (copie). */
+export function trCadMerge(ref,ov){if(!ref||!ov||typeof ov!=='object')return ref;const D=ov.dn||{},Pn=ov.pan||{};
+  const hasD=Object.keys(D).some(k=>num(D[k])>0),hasP=Object.keys(Pn).some(k=>Object.keys(Pn[k]||{}).some(d=>num(Pn[k][d])>0));if(!hasD&&!hasP)return ref;
+  const out=Object.assign({},ref,{ov:true});
+  if(hasD){out.dn=(ref.dn||[]).map(r=>{const v=num(D[String(r.dn)]);if(!(v>0))return r;const s=(Array.isArray(r.s)?r.s:[]).slice();s[1]=v;return Object.assign({},r,{s,mod:true});});
+    Object.keys(D).forEach(k=>{const v=num(D[k]);if(v>0&&!out.dn.some(r=>num(r.dn)===num(k)))out.dn.push({dn:num(k),po:0,s:[0,v,0],mt:[],me:[],dh:0,mod:true,add:true});});out.dn.sort((a,b)=>num(a.dn)-num(b.dn));}
+  if(hasP){out.pan=Object.assign({},ref.pan||{});Object.keys(Pn).forEach(key=>{const O=Pn[key]||{};const ks=Object.keys(O).filter(d=>num(O[d])>0);if(!ks.length)return;const B=out.pan[key]||{id:key,t:key,u:2,dn:{}};const dn=Object.assign({},B.dn||{});
+    ks.forEach(d=>{const old=dn[d]||dn[String(num(d))]||[0,0];dn[String(num(d))]=[num(O[d]),num(old[1])];});out.pan[key]=Object.assign({},B,{dn,mod:true});});}
+  return out;}
+/* COEFFICIENT (retour Ethan L12 : « nombre de jours de soudure ÷ nombre de jours du planning = un coef ; 1 = pile une équipe, 1,5 = il faudrait plus d'une équipe ») :
+   jours de soudure pour UNE équipe ÷ jours ouvrés de la période ; équipes nécessaires = l'entier au-dessus (à 0,5 % près) */
+export const trCoef=(j1,wd)=>num(wd)>0&&num(j1)>0?num(j1)/num(wd):null;
+export const trEquipes=c=>c==null||!isFinite(c)?null:Math.max(1,Math.ceil(c-0.005));

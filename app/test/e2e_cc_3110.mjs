@@ -116,7 +116,7 @@ async function mkCtx(U,viewport,mobile){const ctx=await browser.newContext({view
     if(p.startsWith('/rest/v1/rpc/'))return json(null);
     if(p.startsWith('/rest/v1/'))return json(/object/.test(acc)?null:[]);
     return json([]);});
-  const page=await ctx.newPage();page.on('dialog',d=>d.accept().catch(()=>{}));
+  const page=await ctx.newPage();await page.addInitScript(()=>{try{localStorage.setItem('trace:modAll','1');localStorage.setItem('trace:rhAll','1');}catch(e){}}); /* 09/12 soir : Flotte, Magasin et RH (contraventions, mutuelle, accidents) sont masqués par défaut — ce test vérifie le code gardé */page.on('dialog',d=>d.accept().catch(()=>{}));
   page.on('pageerror',e=>logs.push(U.prenom+' PAGEERROR: '+e.message.slice(0,300)));page.on('console',m=>{if(m.type()==='error'&&!/realtime|websocket|Failed to fetch|net::ERR|404|400|406|open-meteo|geopf|geo\.api/i.test(m.text()))logs.push(U.prenom+': '+m.text().slice(0,200));});
   await page.route(u=>/open-meteo\.com$|(^|\.)geopf\.fr$|^geo\.api\.gouv\.fr$/.test(u.hostname),r=>r.fulfill({status:200,contentType:'application/json',body:'{}'}));
   return {ctx,page};}
@@ -238,7 +238,7 @@ C.c7=['w390','w360'].every(k=>{const r=o[k];return r.list&&r.n1&&r.n2&&r.f&&r.lb
 await Bx.ctx.close();await Dx.ctx.close();await Cx.ctx.close();
 
 /* ═════════════ PARTIE B : compte chantier, hors connexion, jeu fictif ═════════════ */
-const ctx2=await browser.newContext({viewport:{width:1366,height:900},acceptDownloads:true});const page=await ctx2.newPage();
+const ctx2=await browser.newContext({viewport:{width:1366,height:900},acceptDownloads:true});const page=await ctx2.newPage();await page.addInitScript(()=>{try{localStorage.setItem('trace:modAll','1');localStorage.setItem('trace:rhAll','1');}catch(e){}}); /* 09/12 soir : Flotte, Magasin et RH (contraventions, mutuelle, accidents) sont masqués par défaut — ce test vérifie le code gardé */
 page.on('pageerror',e=>logs.push('B PAGEERROR: '+String(e.stack||e.message).slice(0,600)));page.on('console',m=>{if(m.type()==='error'&&!/supabase|Failed to fetch|net::ERR|404|WebSocket/i.test(m.text()))logs.push('B: '+m.text().slice(0,200));});page.on('dialog',d=>d.accept().catch(()=>{}));
 await ctx2.route(u=>!u.href.startsWith(BASE)&&/^https?:/.test(u.href),rt=>rt.fulfill({status:200,contentType:'application/json',body:/geopf|geo\.api/.test(rt.request().url())?'{"type":"FeatureCollection","features":[]}':'{}'}));
 const wait=ms=>page.waitForTimeout(ms);

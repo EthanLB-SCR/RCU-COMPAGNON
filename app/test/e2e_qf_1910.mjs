@@ -71,7 +71,7 @@ async function mkCtx(who,vp,mobile){const ctx=await browser.newContext(Object.as
     if(p.startsWith('/storage/v1/'))return json({Key:'x',signedURL:'/x'});
     if(p.startsWith('/rest/v1/'))return json(/object/.test(acc)?null:[]);
     return json([]);});
-  const page=await ctx.newPage();page.on('dialog',d=>d.accept().catch(()=>{}));
+  const page=await ctx.newPage();await page.addInitScript(()=>{try{localStorage.setItem('trace:modAll','1');localStorage.setItem('trace:rhAll','1');}catch(e){}}); /* 09/12 soir : Flotte, Magasin et RH (contraventions, mutuelle, accidents) sont masqués par défaut — ce test vérifie le code gardé */page.on('dialog',d=>d.accept().catch(()=>{}));
   page.on('pageerror',e=>logs.push('PAGEERROR ('+who.prenom+') : '+e.message.slice(0,300)+' @ '+String(e.stack||'').split('\n').slice(1,4).join(' | ').slice(0,400)));page.on('console',m=>{if(m.type()==='error'&&!/realtime|websocket|Failed to fetch|net::ERR|404|400|ERR_/i.test(m.text()))logs.push(who.prenom+': '+m.text().slice(0,200));});
   await page.clock.install({time:new Date(NOW)});
   await page.goto(BASE+'/index.html');await page.waitForTimeout(500);await page.evaluate(()=>{localStorage.clear();localStorage.setItem('trace:wide','1');});await page.evaluate(()=>new Promise(r=>{try{const q=indexedDB.deleteDatabase('trace-kv');q.onsuccess=q.onerror=q.onblocked=()=>r();}catch(e){r();}}));

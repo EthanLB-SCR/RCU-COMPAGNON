@@ -13,7 +13,7 @@ import { chromium } from 'playwright';
 const BASE=process.env.BASE||'http://localhost:8765';
 const browser=await chromium.launch({headless:true, executablePath: process.env.CHROMIUM_PATH||undefined});
 const C={};const logs=[];const J=x=>JSON.stringify(x);
-const ctx=await browser.newContext({viewport:{width:1366,height:900},deviceScaleFactor:1});const page=await ctx.newPage();
+const ctx=await browser.newContext({viewport:{width:1366,height:900},deviceScaleFactor:1});const page=await ctx.newPage();await page.addInitScript(()=>{try{localStorage.setItem('trace:modAll','1');localStorage.setItem('trace:rhAll','1');}catch(e){}}); /* 09/12 soir : Flotte, Magasin et RH (contraventions, mutuelle, accidents) sont masqués par défaut — ce test vérifie le code gardé */
 page.on('pageerror',e=>logs.push('PAGEERROR: '+e.message.slice(0,300)));page.on('console',m=>{if(m.type()==='error'&&!/supabase|Failed to fetch|net::ERR|404|geopf|WebSocket/i.test(m.text()))logs.push(m.text().slice(0,200));});page.on('dialog',d=>d.accept().catch(()=>{}));
 const wait=ms=>page.waitForTimeout(ms);
 await page.goto(BASE+'/index.html');await wait(600);await page.evaluate(()=>{localStorage.clear();});await page.evaluate(()=>new Promise(r=>{try{const q=indexedDB.deleteDatabase('trace-kv');q.onsuccess=q.onerror=q.onblocked=()=>r();}catch(e){r();}}));
@@ -28,7 +28,7 @@ const layers=async()=>{await page.evaluate(()=>{window.TRACE.showScreen('site');
 await asUser('ethan');await openSite();
 let o={on:await page.evaluate(()=>window.TRACE.paliers.on()),tabs:await siteTabs(),poser:await poser(),home:await homeTabs()};
 console.log('c1) éteint :',J(o));
-C.c1=o.on===false&&['hydro','stock','fourniture','phasage','ts','conv','qse','export','bouclage'].every(t=>o.tabs.includes(t))&&o.poser.includes('ts')&&o.poser.includes('fourn')&&o.home.includes('htCom')&&o.home.includes('htParc');
+C.c1=o.on===false&&['hydro','stock','fourniture','troncons','ts','conv','qse','export','bouclage'].every(t=>o.tabs.includes(t))&&o.poser.includes('ts')&&o.poser.includes('fourn')&&o.home.includes('htCom')&&o.home.includes('htParc');
 /* ── c2 : écran Options */
 await page.evaluate(()=>document.getElementById('htAdmin').click());await wait(600);
 await page.evaluate(()=>{const b=[...document.querySelectorAll('#homeBody .admNav button')].find(x=>/Options/.test(x.textContent));b.click();});await wait(400);
@@ -42,7 +42,7 @@ o={on:await page.evaluate(()=>window.TRACE.paliers.on())};await openSite();o.tab
 await page.evaluate(()=>document.getElementById('htEspace').click());await wait(500);o.moi=await page.evaluate(()=>({frais:/Notes de frais/.test(document.getElementById('eq-app').textContent),subFrais:!!document.querySelector('#homeSubTabs [id*="frais"], #homeSubTabs button[data-sub="frais"]')}));
 await page.evaluate(()=>document.getElementById('htSites').click());await wait(300);await page.evaluate(()=>document.getElementById('htSecu').click());await wait(500);o.secu=await page.evaluate(()=>({accident:/Déclarer un accident/.test(document.getElementById('eq-app').textContent)}));
 console.log('c3) allumé, Socle :',J(o));
-C.c3=o.on===true&&['hydro','stock','fourniture','phasage','ts','points'].every(t=>!o.tabs.includes(t))&&['bouclage','conv','qse','export'].every(t=>o.tabs.includes(t))&&!o.poser.includes('ts')&&!o.poser.includes('fourn')&&o.poser.includes('note')&&!o.layers.includes('ts')&&!o.layers.includes('ecart')&&o.layers.includes('conv')&&!o.home.includes('htCom')&&!o.home.includes('htParc')&&!o.moi.frais&&!o.secu.accident;
+C.c3=o.on===true&&['hydro','stock','fourniture','troncons','ts','points'].every(t=>!o.tabs.includes(t))&&['bouclage','conv','qse','export'].every(t=>o.tabs.includes(t))&&!o.poser.includes('ts')&&!o.poser.includes('fourn')&&o.poser.includes('note')&&!o.layers.includes('ts')&&!o.layers.includes('ecart')&&o.layers.includes('conv')&&!o.home.includes('htCom')&&!o.home.includes('htParc')&&!o.moi.frais&&!o.secu.accident;
 /* ── c4 : Ethan passé Labo (API : le personnage de démo n'est pas dans la liste des comptes) → tout revient ; puis un compte créé sur l'appareil : bouton « Socle / 🧪 Labo » de sa fiche,
       puce « 🧪 labo », fiche des droits avec une ligne par option, « Hydro en moins » → ne voit plus Hydro (les autres oui), « suivant palier » → revient */
 o={me:await page.evaluate(async()=>{const T=window.TRACE;const me=T.acces.current();const r=await T.paliers.setPerson(me,'labo');return {id:me.id,ok:!!r.ok,pal:T.paliers.personPalier(me)};})};await wait(300);
@@ -61,7 +61,7 @@ await page.evaluate(()=>{const s=document.querySelector('#modal select[data-pk="
 o.back=await page.evaluate(async()=>{const T=window.TRACE;const r=await T.acces.list();const a=r.rows.find(x=>x.email==='testeur.labo@scr-soudure.fr');return {hydro:T.paliers.featFor(a,'hydro'),extra:Object.keys(T.paliers.cfg().extra).length};});
 await page.evaluate(()=>{document.getElementById('modal').classList.remove('show');});
 console.log('c4) Labo + option perso :',J(o));
-C.c4=o.me.ok&&o.me.pal==='labo'&&['hydro','stock','fourniture','phasage','ts'].every(t=>o.tabs.includes(t))&&o.home.includes('htCom')&&o.home.includes('htParc')&&o.created&&o.created.ok&&!!o.row&&o.row.t0==='Socle'&&o.after.pal==='labo'&&o.after.hydro===true&&o.after.chip===true&&/Labo/.test(o.after.btn)&&o.after.testeurs===1&&o.after.ban&&o.modal.sel>=20&&o.modal.lab&&o.minus.hydro===false&&o.minus.stock===true&&o.minus.conv===true&&o.back.hydro===true&&o.back.extra===0;
+C.c4=o.me.ok&&o.me.pal==='labo'&&['hydro','stock','fourniture','troncons','ts'].every(t=>o.tabs.includes(t))&&o.home.includes('htCom')&&o.home.includes('htParc')&&o.created&&o.created.ok&&!!o.row&&o.row.t0==='Socle'&&o.after.pal==='labo'&&o.after.hydro===true&&o.after.chip===true&&/Labo/.test(o.after.btn)&&o.after.testeurs===1&&o.after.ban&&o.modal.sel>=20&&o.modal.lab&&o.minus.hydro===false&&o.minus.stock===true&&o.minus.conv===true&&o.back.hydro===true&&o.back.extra===0;
 /* ── c5 : Phasage → Socle ; voir comme Karim (soudeur, Socle) ; éteindre */
 await page.evaluate(()=>document.getElementById('htAdmin').click());await wait(500);await page.evaluate(()=>{const b=[...document.querySelectorAll('#homeBody .admNav button')].find(x=>/Options/.test(x.textContent));b.click();});await wait(400);
 await page.evaluate(()=>{const b=document.querySelector('[data-admfeat="phasage:socle"]');b.click();});await wait(400);

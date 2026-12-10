@@ -15,7 +15,7 @@ const BASE = process.env.BASE || 'http://127.0.0.1:8801'; const J = x => JSON.st
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined });
 const logs = [];
 const ouvrir = async (vp, premium, mobile) => {
-  const ctx = await browser.newContext(mobile ? { viewport: vp, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { viewport: vp }); const page = await ctx.newPage();
+  const ctx = await browser.newContext(mobile ? { viewport: vp, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { viewport: vp }); const page = await ctx.newPage();await page.addInitScript(()=>{try{localStorage.setItem('trace:modAll','1');localStorage.setItem('trace:rhAll','1');}catch(e){}}); /* 09/12 soir : Flotte, Magasin et RH (contraventions, mutuelle, accidents) sont masqués par défaut — ce test vérifie le code gardé */
   page.on('pageerror', e => logs.push('PAGEERROR ' + e.message.slice(0, 200))); page.on('console', m => { if (m.type() === 'error' && !/supabase|Failed to fetch|net::ERR|404|WebSocket|geopf|open-meteo|fonts.googleapis/i.test(m.text())) logs.push(m.text().slice(0, 200)); });
   page.on('dialog', d => d.dismiss().catch(() => { }));
   await page.route(/supabase\.co|geopf|open-meteo|geo\.api/, r => r.abort());

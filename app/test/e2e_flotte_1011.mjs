@@ -21,12 +21,12 @@ function diff(a,b,name){const w=Math.min(a.width,b.width),h=Math.min(a.height,b.
   const n=pixelmatch(A.data,B.data,D.data,w,h,{threshold:0.1});if(SHOTS)fs.writeFileSync(SHOTS+'/'+name+'_diff.png',PNG.sync.write(D));return {wa:a.width,ha:a.height,wb:b.width,hb:b.height,n,pct:Math.round(n/(w*h)*10000)/100};}
 const PAGES=['accueil','calendrier','vehicules','mouvements','qui','journal'];const PIX_HORS=['accueil','qui']; /* 24/11 : pages changées à la demande d'Ethan (voir en tête) */
 /* ── la maquette ── */
-const M=await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:1});let MAQ_OK=!!PNG;const mm={};
+const M=await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:1});await M.addInitScript(()=>{try{localStorage.setItem('trace:modAll','1');localStorage.setItem('trace:rhAll','1');}catch(e){}}); /* 09/12 soir : Flotte, Magasin et RH (contraventions, mutuelle, accidents) sont masqués par défaut — ce test vérifie le code gardé */let MAQ_OK=!!PNG;const mm={};
 try{await M.goto(MAQ+'/index.html#accueil',{timeout:8000});}catch(e){MAQ_OK=false;console.log('maquette non servie ('+MAQ+') : captures non comparées');}
 if(MAQ_OK)for(const p of PAGES){await M.goto(MAQ+'/index.html#'+p);await W(M,500);await M.addStyleTag({content:'.af-haut{display:none}.af-nav{position:static;height:auto}.af-cadre{min-height:auto}'+HIDE});await W(M,200);mm[p]=await shot(M,'maq_'+p);}
 await M.close();
 /* ── l'appli ── */
-const page=await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:1});const T=(f,a)=>page.evaluate(f,a);
+const page=await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:1});await page.addInitScript(()=>{try{localStorage.setItem('trace:modAll','1');localStorage.setItem('trace:rhAll','1');}catch(e){}}); /* 09/12 soir : Flotte, Magasin et RH (contraventions, mutuelle, accidents) sont masqués par défaut — ce test vérifie le code gardé */const T=(f,a)=>page.evaluate(f,a);
 page.on('pageerror',e=>logs.push('PAGEERROR: '+e.message.slice(0,300)));page.on('console',m=>{if(m.type()==='error'&&!/net::ERR|Failed to fetch|404|supabase|fonts/i.test(m.text()))logs.push(m.text().slice(0,200));});
 page.on('dialog',d=>d.accept().catch(()=>{}));
 await page.route(u=>/geopf|geo\.api|open-meteo/.test(u.hostname),r=>r.fulfill({status:200,contentType:'application/json',body:'{}'}));

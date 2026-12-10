@@ -8,7 +8,7 @@ import { chromium } from 'playwright';
 const BASE=process.env.BASE||'http://127.0.0.1:8766';const J=x=>JSON.stringify(x);
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:['--ignore-gpu-blocklist','--enable-unsafe-swiftshader']});
 const C={};const logs=[];
-async function ouvrir(mobile,monde){const ctx=await browser.newContext(mobile?{viewport:{width:390,height:844},isMobile:true,hasTouch:true}:{viewport:{width:1366,height:900}});const page=await ctx.newPage();
+async function ouvrir(mobile,monde){const ctx=await browser.newContext(mobile?{viewport:{width:390,height:844},isMobile:true,hasTouch:true}:{viewport:{width:1366,height:900}});const page=await ctx.newPage();await page.addInitScript(()=>{try{localStorage.setItem('trace:modAll','1');localStorage.setItem('trace:rhAll','1');}catch(e){}}); /* 09/12 soir : Flotte, Magasin et RH (contraventions, mutuelle, accidents) sont masqués par défaut — ce test vérifie le code gardé */
   page.on('pageerror',e=>logs.push('PAGEERROR: '+e.message.slice(0,300)));page.on('console',m=>{if(m.type()==='error'&&!/supabase|Failed to fetch|net::ERR|404|WebSocket|fonts.googleapis/i.test(m.text()))logs.push(m.text().slice(0,200));});
   page.on('dialog',d=>d.accept().catch(()=>{}));
   if(monde)await page.clock.install({time:new Date(2026,10,6,9,0,0)});

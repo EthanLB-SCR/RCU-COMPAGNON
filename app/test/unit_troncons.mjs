@@ -1,7 +1,7 @@
 // unit_troncons.mjs — 09/12/2026 (lot D) : quantités par tronçon (qtrace.traceQtyRanges), plages / lasso / jours de soudure / planning (trcalc.js), DXF (dxfexport.js).
 // Données 100 % FICTIVES. node test/unit_troncons.mjs → « TOUT VERT » ou la liste des écarts.
 import {traceQtyRanges,traceQtyOf} from '../src/qtrace.js';
-import {ivMerge,ivSub,ivSnap,trAssign,trRemove,trToBy,trFromBy,lassoLine,ivPath,posAt,trJours,demiJ,endAfter,workDays} from '../src/trcalc.js';
+import {ivMerge,ivSub,ivSnap,trAssign,trRemove,trToBy,trFromBy,lassoLine,ivPath,posAt,trJours,demiJ,endAfter,workDays,spanTap,spanBy,spanAddWhole,spanAnc,trCadMerge,trCoef,trEquipes} from '../src/trcalc.js';
 import {dxfOf} from '../src/dxfexport.js';
 import {parseDXF} from '../src/dxfimport.js';
 const KO=[];const ok=(c,m)=>{if(!c)KO.push(m);};const near=(a,b,t)=>Math.abs(a-b)<=(t===undefined?0.051:t);
@@ -59,12 +59,40 @@ ok(JSON.stringify(ivSnap([[0.8,11.2]],[12,24],37.3,1.5))==='[[0,12]]','iv3 calag
 // ── planning (semaine de 4 jours, 11/11 férié)
 { const H=new Set(['2026-11-11']);const isW=k=>{const d=new Date(k+'T00:00');const wd=(d.getDay()+6)%7;return wd<4&&!H.has(k);};
   ok(endAfter('2026-11-09',3,isW)==='2026-11-12','pl1 3 jours ouvrés depuis le lundi 09/11 (11/11 férié) → jeudi 12 ('+endAfter('2026-11-09',3,isW)+')');ok(workDays('2026-11-09','2026-11-20',isW)===7,'pl2 7 jours ouvrés ('+workDays('2026-11-09','2026-11-20',isW)+')');}
+// ── 09/12 soir (retours Ethan L9 / L12) : DÉBUT → FIN comme la pose d'objectif ; cadences du chantier ; coefficient
+{ const net=[{id:'R',LL:100},{id:'A1',parent:'R',parentM:40,LL:30},{id:'A2',parent:'A1',parentM:12,LL:20},{id:'X',LL:50}];
+  let P={a:null,b:null,ant:[]};let r=spanTap(net,P,'R',10);ok(r.kind==='a'&&P.a.line==='R'&&P.a.m===10,'sp1 début posé');
+  r=spanTap(net,P,'R',39.5);ok(r.kind==='b'&&r.ask==='A1','sp2 fin sur la même rue, près du té : antenne A1 proposée');
+  r=spanTap(net,P,'R',60);ok(r.kind==='b'&&P.b.m===60&&!r.ask,'sp3 re-toucher la rue déplace la fin');
+  r=spanTap(net,P,'A2',15);ok(r.kind==='ant'&&P.ant.some(x=>x.line==='A2'&&x.m1===15)&&P.ant.some(x=>x.line==='A1'&&x.m1===12),'sp4 antenne d\'antenne : A1 prise jusqu\'au départ de A2 '+JSON.stringify(P.ant));
+  r=spanTap(net,P,'X',5);ok(r.kind==='notAnt','sp5 une autre rue : refusée');
+  let by=spanBy(net,P);ok(JSON.stringify(by)===JSON.stringify({R:[[10,60]],A2:[[0,15]],A1:[[0,12]]}),'sp6 plages '+JSON.stringify(by));
+  r=spanTap(net,P,'A2',0.1);ok(r.kind==='antOff'&&!P.ant.some(x=>x.line==='A2'),'sp7 toucher le départ de l\'antenne la retire');
+  const Q2={a:null,b:null,ant:[]};spanTap(net,Q2,'R',10);spanTap(net,Q2,'A1',25);by=spanBy(net,Q2);ok(JSON.stringify(by)===JSON.stringify({R:[[10,40]],A1:[[0,25]]}),'sp8 sans fin : la rue jusqu\'au départ de l\'antenne '+JSON.stringify(by));
+  spanAddWhole(net,Q2,'A1');ok(Q2.ant.find(x=>x.line==='A1').m1===30,'sp9 antenne en entier');ok(spanAnc(net,'A2').map(x=>x.id).join()==='A1,R','sp10 ascendance');
+  /* le tracé de test : L2 part de L1 au PK 12 */ const n2=[{id:'L1',LL:37.3},{id:'L2',parent:'L1',parentM:12,LL:18.3}];const P3={a:null,b:null,ant:[]};spanTap(n2,P3,'L1',0);spanTap(n2,P3,'L1',24);spanTap(n2,P3,'L2',18.3);
+  const R3=Q([{id:'S',tr:trFromBy(spanBy(n2,P3))}]);ok(R3.groups[0]&&R3.groups[0].tot.soud>0&&R3.groups[0].lines.length===2,'sp11 quantités d\'une pose début → fin + antenne');}
+{ const ref={v:1,H:10,dn:[{dn:80,s:[10,14,16]},{dn:150,s:[6,8,9]}],pan:{sst:{t:'SST',u:2,dn:{80:[8,4],150:[12,6]}}}};
+  const q={rows:[{dn:150,soud:16},{dn:80,soud:7}],ext:{sousstation:{150:1}}};
+  const M=trCadMerge(ref,{dn:{150:4},pan:{sst:{150:20}}});ok(M!==ref&&M.dn.find(r=>r.dn===150).s[1]===4&&ref.dn.find(r=>r.dn===150).s[1]===8,'ca1 cadence modifiée (copie, la base intacte)');
+  const J0=trJours(q,ref,1),J1=trJours(q,M,1);ok(near(J1.j1,16/4+7/14+20/10,0.001)&&near(J0.j1,16/8+7/14+12/10,0.001),'ca2 jours avec les cadences du chantier '+(J1&&J1.j1));
+  ok(trCadMerge(ref,{dn:{},pan:{}})===ref&&trCadMerge(ref,null)===ref,'ca3 sans modification : la base');
+  const M2=trCadMerge(ref,{dn:{200:5}});ok(M2.dn.some(r=>r.dn===200&&r.s[1]===5),'ca4 DN absent de la base : ajouté');
+  ok(near(trCoef(6,4),1.5,1e-9)&&trEquipes(1.5)===2&&trEquipes(1)===1&&trEquipes(1.003)===1&&trEquipes(0.4)===1&&trCoef(5,0)===null,'co1 coefficient jours de soudure ÷ jours ouvrés ; équipes');}
 // ── DXF : nos calques, coordonnées d'origine
 { const sl=LINES.map(L=>({id:L.id,name:L.name,dn:L.dn,cond:{A:{els:L.cond.A.els.map(e=>Object.assign({},e,{axis:[e.axis[0].map(p=>({x:p[0],y:p[1]+0.175}))]})),joints:L.cond.A.welds.map(w=>({idx:w.idx,weldId:w.weldId,sst:w.sst}))},R:{els:L.cond.R.els.map(e=>Object.assign({},e,{axis:[e.axis[0].map(p=>({x:p[0],y:p[1]-0.175}))]})),joints:L.cond.R.welds.map(w=>({idx:w.idx,weldId:w.weldId+'r',sst:w.sst}))}},pts:L.axis.map(p=>({x:p[0],y:p[1]}))}));
-  const txt=dxfOf({lines:sl,name:'Essai été',origin:{x0:1350000,y1:7200000},troncons:[{id:'T1',name:'Tronçon 1',color:'#2a78d6',tr:[{line:'L1',m0:0,m1:18}]}],opts:{soudures:true,textes:true,troncons:true}});
+  const txt=dxfOf({lines:sl,name:'Essai été',origin:{x0:1350000,y1:7200000},troncons:[{id:'T1',name:'Tronçon 1',color:'#2a78d6',tr:[{line:'L1',m0:0,m1:18}]}],opts:{soudures:true,textes:true,troncons:true}});const LT=dxfOf.last;
   ok(/AC1009/.test(txt)&&/\nEOF\s*$/.test(txt),'dx1 DXF R12 complet');const D=parseDXF(txt);const lay=new Set(D.ents.map(e=>e.layer));
   ['SCR_ALLER','SCR_RETOUR','SCR_SOUDURES','SCR_TEXTES','SCR_TRONCONS'].forEach(k=>ok(lay.has(k),'dx2 calque '+k+' ('+[...lay].join(',')+')'));
   const pl=D.ents.find(e=>e.layer==='SCR_ALLER'&&e.pts&&e.pts.length);ok(pl&&near(pl.pts[0][0],1350000,0.01)&&near(pl.pts[0][1],7200000-0.175,0.01),'dx3 coordonnées d\'origine (x0 + x, y1 − y) '+JSON.stringify(pl&&pl.pts[0]));
   ok(D.ents.some(e=>e.type==='TEXT'&&/L1-1/.test(e.text||'')),'dx4 n° de soudure');ok(D.ents.some(e=>e.type==='TEXT'&&/Tron\\U\+00E7on 1|Tronçon 1/.test(e.text||'')),'dx5 nom du tronçon (accent échappé) '+(D.ents.filter(e=>e.type==='TEXT').map(e=>e.text).slice(-3).join(' | ')));
-  const mm=dxfOf({lines:sl,origin:{x0:10,y1:20},opts:{mm:true}});const D2=parseDXF(mm);const p2=D2.ents.find(e=>e.layer==='SCR_ALLER'&&e.pts&&e.pts.length);ok(p2&&near(p2.pts[0][0],10000,0.5),'dx6 en millimètres');}
+  const mm=dxfOf({lines:sl,origin:{x0:10,y1:20},opts:{mm:true}});const D2=parseDXF(mm);const p2=D2.ents.find(e=>e.layer==='SCR_ALLER'&&e.pts&&e.pts.length);ok(p2&&near(p2.pts[0][0],10000,0.5),'dx6 en millimètres');
+  /* 09/12 (retour Ethan « un DXF sans dessin ») : la VUE D'OUVERTURE (VPORT *ACTIVE) est centrée sur le dessin, aux coordonnées réelles, et le montre en entier */
+  const vpI=txt.indexOf('*ACTIVE');const vp=txt.slice(vpI,vpI+600).split(/\r\n/);const g=c=>{for(let i=1;i<vp.length-1;i+=2)if(vp[i].trim()===String(c))return +vp[i+1];return NaN;};
+  const L0=LT;ok(vpI>0&&/\r\nVPORT\r\n/.test(txt),'dx7 table VPORT *ACTIVE présente');
+  ok(L0&&near(g(12),(L0.ext[0]+L0.ext[2])/2,0.01)&&near(g(22),(L0.ext[1]+L0.ext[3])/2,0.01)&&g(40)>=L0.ext[3]-L0.ext[1]&&g(40)*g(41)>=L0.ext[2]-L0.ext[0]&&g(12)>1349000,'dx8 vue centrée sur le dessin ('+g(12)+', '+g(22)+', h '+g(40)+')');
+  ok(!/\$INSUNITS|\$MEASUREMENT/.test(txt)&&/\$VIEWCTR/.test(txt)&&/\$ACADVER\r\n\s*1\r\nAC1009/.test(txt),'dx9 en-tête R12 strict (pas de variables R2000)');
+  /* un vrai réseau : 40 lignes de 2 000 sommets (≈ 1,6 million de valeurs) — plus de « Maximum call stack size exceeded » */
+  const big=[];for(let n=0;n<40;n++){const pts=[];for(let i=0;i<2000;i++)pts.push({x:i*0.5,y:n*10+Math.sin(i/50)});big.push({id:'B'+n,name:'B'+n,dn:100,cond:{A:{els:[{kind:'pipe',dn:100,m0:0,m1:999.5,axis:[pts]}],joints:[]},R:{els:[{kind:'pipe',dn:100,m0:0,m1:999.5,axis:[pts.map(p=>({x:p.x,y:p.y+0.35}))]}],joints:[]}}});}
+  let bt=null,be=null;try{bt=dxfOf({lines:big,name:'gros',origin:{x0:1350000,y1:7200000}});}catch(e){be=String(e&&e.message||e);}ok(!!bt&&!be&&bt.length>1e6&&dxfOf.last.lines===40,'dx10 gros réseau exporté sans erreur ('+(be||(bt&&bt.length))+')');}
 console.log(KO.length?'ÉCARTS ('+KO.length+') :\n - '+KO.join('\n - '):'TOUT VERT');process.exit(KO.length?1:0);

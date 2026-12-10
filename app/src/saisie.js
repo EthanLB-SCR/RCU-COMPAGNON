@@ -9,6 +9,11 @@
 // mêmes contrôles (photos obligatoires, stock, test de pression…), mêmes données (proc, visuel, decl, meas, iso, masse, cont, type, cause, press), même historique,
 // même file d'attente hors réseau. Rien ne change pour le DOE, les exports, la production ni les contrôles.
 // Les photos passent par le champ photo de l'étape dans la fiche (même compression, même envoi, même détection de doublon).
+// 09/12 soir (Ethan : « lors de la saisie de l'étape des fils, ça doit demander aussi la rotation des tubes, de relier les fils entre eux, en gros plan, facile à
+// comprendre, avec schéma amont et aval ») : l'étape 2 commence par l'écran « Les fils » — le schéma des deux bouts de tube en grand (AMONT à gauche, AVAL à droite)
+// et la vue amont / aval sur le réseau ; tourner chaque bout (⟲ / ⟳ 15° ou 90°, ⇄ retourné) jusqu'à ce que le dessin ressemble au terrain ; le raccordement
+// (étamé → étamé, cuivré → cuivré, ou inversés). Les boutons agissent sur la fiche complète (mêmes règles : tube figé par un manchon déjà fait, té) ;
+// boucler un côté ou un fil non raccordé : fiche complète.
 let A=null;let CSS=false;
 const W={open:false,n:0,k:0,ans:{},wid:'',done:false,msg:'',busy:false,ph0:0,bt:null};
 const LAB={1:'Soudure',2:'Fils raccordés',3:'Manchon',4:'Moussage + bouchons'};
@@ -49,7 +54,7 @@ export function saisieRefresh(){if(!W.open)return;const S=selJ();if(!S||!S.j||S.
 export const saisieState=()=>({open:W.open,n:W.n,k:W.k,screen:W.open?screens(W.n)[W.k]:null,done:W.done,ans:Object.assign({},W.ans),msg:W.msg}); /* tests */
 function screens(n){const L=[];
   if(n===1){L.push('proc');if(A.can('weld.step1.for'))L.push('who');L.push('vis','photo','recap');}
-  else if(n===2)L.push('mesure','masse','cont','photo','recap');
+  else if(n===2)L.push('fils','mesure','masse','cont','photo','recap'); /* 09/12 soir : d'abord les fils (rotation + raccordement) */
   else if(n===3){L.push('type');if(W.ans.type==='extrude')L.push('cause');L.push('press','photo','recap');}
   else L.push('photo','recap');
   return L;}
@@ -71,6 +76,16 @@ function body(sc,S){const j=S.j,n=W.n,a=W.ans;
     return `<h2 class="stw-q">Ce que dit le testeur</h2>${E.length?`<div class="stw-att">Attendu ici : ${E.map(x=>`<b>${A.fmt2(x.R)} Ω</b> <small>(${esc(x.dir)})</small>`).join(' · ')}</div>`:'<p class="stw-h">Pas de valeur attendue ici (pas de boucle fermée) : note quand même ta mesure si tu l\'as.</p>'}
       <label class="stw-l" for="stw-meas">Boucle mesurée (Ω)</label><input id="stw-meas" class="stw-in" type="number" step="0.01" inputmode="decimal" value="${esc(a.meas)}">
       <label class="stw-l" for="stw-iso">Isolement (MΩ)</label><input id="stw-iso" class="stw-in" type="number" step="0.01" inputmode="decimal" value="${esc(a.iso)}"><div id="stw-chk">${chk}</div>`;}
+  if(sc==='fils'){const F=A.filsView?A.filsView(S):null;if(!F)return `<h2 class="stw-q">Les fils</h2><p class="stw-h">Schéma indisponible ici : règle la rotation et le raccordement dans la fiche complète.</p>`;
+    const side=(k,X,lab)=>{const info=X.tee?`<div class="stw-info">${esc(X.id)} : un té — pas de rotation libre (fiche complète pour le retourner).</div>`:X.lock?`<div class="stw-info">🔒 ${esc(X.id)} : position figée — déjà manchonné en ${esc((X.lock||[]).join(' et '))}.</div>`:
+      `<div class="stw-rot">${[['-90','⟲ 90°'],['-15','⟲ 15°'],['15','15° ⟳'],['90','90° ⟳']].map(([d,t])=>`<button type="button" class="btn" data-stwa="rot|${k}|${d}" aria-label="tourner le bout ${lab} de ${d.replace('-','')}° ${d[0]==='-'?'vers la gauche':'vers la droite'}">${t}</button>`).join('')}<button type="button" class="btn${X.flip?' on':''}" data-stwa="flip|${k}" aria-label="bout ${lab} retourné">⇄</button></div>`;
+      return `<div class="stw-side"><div class="stw-sh"><b>${lab}</b> <span>${esc(X.id)}${X.rot?' · tourné de '+X.rot+'°':''}${X.flip?' · retourné':''}</span></div>${info}</div>`;};
+    const straight=F.conn.E==='E'&&F.conn.N==='N',inv=F.conn.E==='N'&&F.conn.N==='E';
+    return `<h2 class="stw-q">Les fils : comme sur le terrain ?</h2><p class="stw-h">Tourne chaque bout de tube jusqu'à ce que le dessin ressemble à ce que tu vois (fil étamé gris, fil cuivré orange, à leur heure), puis dis comment tu les as reliés.</p>
+      <div class="stw-wire"><div class="stw-aa"><span>◀ AMONT · ${esc(F.a.id)}</span><span>${esc(F.b.id)} · AVAL ▶</span></div>${String(F.svg).replace(/viewBox="0 0 640 260"/,'viewBox="128 54 384 158"').replace('max-width:560px','max-width:none')}</div>
+      ${side('a',F.a,'AMONT')}${side('b',F.b,'AVAL')}
+      ${F.loop||F.teeJ?`<div class="stw-info">${F.loop?'Fils bouclés entre eux d\'un côté : réglé dans la fiche complète.':'Sortie de té : les deux brins du fil du té rejoignent les deux fils de l\'antenne.'}</div>`:`<h3 class="stw-q2">Comment as-tu relié les fils ?</h3>${tile('data-stwa="conn|droit"','✓ Étamé → étamé · cuivré → cuivré','le raccordement normal',straight,'ok')}${tile('data-stwa="conn|inv"','⇄ Inversés : étamé → cuivré','à éviter : à signaler, la DH le verra',inv,'ko')}${!straight&&!inv?`<div class="stw-info">Raccordement particulier en cours (fil non raccordé ou bouclé) : voir la fiche complète.</div>`:''}`}
+      <div class="stw-desc">${esc(F.descr)}</div><details class="stw-map"><summary>🗺 Où sont l'amont et l'aval sur le réseau ?</summary>${F.map||''}</details>`;}
   if(sc==='masse')return `<h2 class="stw-q">Masse OK ?</h2>${tile('data-stwa="masse|1"','✓ Oui','',a.masse===true,'ok')}${tile('data-stwa="masse|0"','✕ Non','',a.masse===false,'ko')}`;
   if(sc==='cont')return `<h2 class="stw-q">Continuité OK ?</h2>${tile('data-stwa="cont|1"','✓ Oui','',a.cont===true,'ok')}${tile('data-stwa="cont|0"','✕ Non','',a.cont===false,'ko')}`;
   if(sc==='type')return `<h2 class="stw-q">Quel manchon ?</h2>${tile('data-stwa="type|retracte"','Rétracté','',a.type==='retracte')}${tile('data-stwa="type|electro"','Électrosoudé','',a.type==='electro')}${tile('data-stwa="type|extrude"','Extrusion','manchon extrudé à la place',a.type==='extrude','sec')}`;
@@ -82,12 +97,12 @@ function body(sc,S){const j=S.j,n=W.n,a=W.ans;
     return `<h2 class="stw-q">${need>1?'Les photos ('+k+'/'+need+')':'La photo'}</h2><ul class="stw-ph">${list}</ul>${btn}${ph.length?`<div class="stw-th">${ph.map(p=>`<img src="${p}" alt="">`).join('')}</div>`:''}<button type="button" class="lnk stw-ex" data-stwa="ex">👁 Voir un exemple</button>`;}
   if(sc==='recap'){const R=[];
     if(n===1){R.push(['Procédé',(A.PROCEDES.find(p=>p[0]===a.proc)||[])[1]||'—']);if(A.can('weld.step1.for'))R.push(['Soudé par',moi()?'Moi — '+A.meName():whoName()]);R.push(['Autocontrôle',a.vis?'Oui':'Non']);}
-    if(n===2){R.push(['Boucle mesurée',a.meas!==''?a.meas+' Ω':'—']);R.push(['Isolement',a.iso!==''?a.iso+' MΩ':'—']);R.push(['Masse',a.masse?'OK':'pas OK']);R.push(['Continuité',a.cont?'OK':'pas OK']);}
+    if(n===2){const F=A.filsView?A.filsView(S):null;if(F){R.push(['Raccordement',F.conn.E==='E'&&F.conn.N==='N'?'étamé → étamé, cuivré → cuivré':F.conn.E==='N'&&F.conn.N==='E'?'inversés (étamé → cuivré)':'particulier (fiche complète)']);R.push(['Rotation',(F.a.rot?'amont '+F.a.rot+'°':'amont 0°')+(F.a.flip?' retourné':'')+' · '+(F.b.rot?'aval '+F.b.rot+'°':'aval 0°')+(F.b.flip?' retourné':'')]);}R.push(['Boucle mesurée',a.meas!==''?a.meas+' Ω':'—']);R.push(['Isolement',a.iso!==''?a.iso+' MΩ':'—']);R.push(['Masse',a.masse?'OK':'pas OK']);R.push(['Continuité',a.cont?'OK':'pas OK']);}
     if(n===3){R.push(['Manchon',a.type==='extrude'?'Extrusion — '+((A.TS_CAUSE[a.cause]||'')):a.type==='electro'?'Électrosoudé':'Rétracté']);R.push(['Test de pression',a.press?'OK':'pas OK']);}
     R.push(['Photos',nPh(j,n)+' / '+NEED[n]]);
     const stk=A.stockInfo(S,n);if(stk)R.push(['Stock',stk]);
     const ph=(j.steps&&j.steps[n]&&j.steps[n].photos)||[];
-    return `<h2 class="stw-q">Tout est bon ?</h2><div class="stw-rec">${R.map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>${n===2?'<p class="stw-h">Fils raccordés tout droit (étamé → étamé, cuivré → cuivré). Croisés ou bouclés : fiche complète.</p>':''}${ph.length?`<div class="stw-th">${ph.map(p=>`<img src="${p}" alt="">`).join('')}</div>`:''}
+    return `<h2 class="stw-q">Tout est bon ?</h2><div class="stw-rec">${R.map(([k,v])=>`<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>${ph.length?`<div class="stw-th">${ph.map(p=>`<img src="${p}" alt="">`).join('')}</div>`:''}
       ${W.msg?`<div class="stw-ko">${esc(W.msg)}</div>`:''}<button type="button" class="btn primary stw-val" data-stwa="ok">✓ Valider l'étape ${n}${n===1&&!moi()?' — soudée par '+esc(whoName()):''}</button>`;}
   return '';}
 function doneBody(S){const j=S.j,n=W.n;const nx=n<4&&!(j.steps&&j.steps[n+1]&&j.steps[n+1].done)&&A.canStepN(n+1)?n+1:0;
@@ -95,7 +110,7 @@ function doneBody(S){const j=S.j,n=W.n;const nx=n<4&&!(j.steps&&j.steps[n+1]&&j.
     ${nx?`<button type="button" class="btn primary stw-val" data-stwa="next">▶ Enchaîner l'étape ${nx} · ${LAB[nx]}</button>`:''}<button type="button" class="btn stw-fin" data-stwa="close">Fermer</button>`;}
 function canNext(sc,S){const a=W.ans;
   if(sc==='proc')return !!a.proc;if(sc==='who')return !!a.who&&(a.who.v!=='__x'||String(a.who.x||'').trim().length>=2);if(sc==='vis')return a.vis!==null&&a.vis!==undefined;
-  if(sc==='mesure')return true;if(sc==='masse')return a.masse!==null&&a.masse!==undefined;if(sc==='cont')return a.cont!==null&&a.cont!==undefined;
+  if(sc==='fils'||sc==='mesure')return true;if(sc==='masse')return a.masse!==null&&a.masse!==undefined;if(sc==='cont')return a.cont!==null&&a.cont!==undefined;
   if(sc==='type')return !!a.type;if(sc==='cause')return !!a.cause;if(sc==='press')return a.press===true;
   if(sc==='photo')return nPh(S.j,W.n)>=NEED[W.n]&&!W.busy;return false;}
 function paint(){if(!W.open)return;const S=selJ();if(!S||!S.j){saisieClose();return;}const app=document.getElementById('app')||document.body;
@@ -122,6 +137,9 @@ function bind(el){el.addEventListener('click',e=>{const b=e.target.closest('[dat
   if(k==='press'){a.press=v==='1';if(a.press)go(1);else paint();return;}
   if(k==='type'){a.type=v;if(v!=='extrude')a.cause='';else if(!a.cause)a.cause='';go(1);return;}
   if(k==='cause'){a.cause=v;go(1);return;}
+  if(k==='rot'||k==='flip'){const parts=String(b.dataset.stwa).split('|');const sd=parts[1],dg=parts[2]; /* rot|a|-90 · flip|b */
+    const sel=k==='rot'?`[data-rot${sd}="${dg}"]`:`[data-flip${sd}]`;const t=A.sheetEl.querySelector(sel);if(!t){A.toast('Rotation impossible ici : ouvre la fiche complète');return;}t.click();setTimeout(paint,0);return;}
+  if(k==='conn'){const want=v==='inv'?{E:'N',N:'E'}:{E:'E',N:'N'};['E','N'].forEach(w=>{const s0=A.sheetEl.querySelector(`select[data-conn="${w}"]`);if(s0&&s0.value!==want[w]){s0.value=want[w];s0.dispatchEvent(new Event('change',{bubbles:true}));}});setTimeout(paint,0);return;}
   if(k==='pb'){saisieClose();const p=A.sheetEl.querySelector('[data-act="form-probleme"]');if(p)p.click();return;}
   if(k==='ex'){A.openExemple(EXK[W.n]);return;}
   if(k==='cam'){const inp=A.sheetEl.querySelector(`input[data-stepph="${W.n}"]`);if(!inp){A.toast('Photo impossible ici : ouvre la fiche complète');return;}W.ph0=nPh(S.j,W.n);try{inp.click();}catch(e2){}return;}
@@ -171,4 +189,10 @@ details.stFull{margin:6px 0 0}details.stFull>summary{list-style:none;cursor:poin
 #stw .stw-ex{display:block;margin:10px 0 0;font-size:15px;font-weight:700;color:#1c3d6b;min-height:44px}
 #stw .stw-rec{border:1px solid #e7e3df;border-radius:14px;overflow:hidden;margin:0 0 10px}#stw .stw-rec>div{display:flex;justify-content:space-between;gap:10px;padding:12px 14px;border-top:1px solid #eeeae6;font-size:16px}#stw .stw-rec>div:first-child{border-top:0}#stw .stw-rec span{color:#766f6f}#stw .stw-rec b{text-align:right}
 #stw .stw-f{display:flex;justify-content:space-between;gap:10px;padding:10px 14px 14px;border-top:1px solid #eee}#stw .stw-f .btn{min-height:56px;min-width:120px;font-size:17px;font-weight:700;border-radius:14px}#stw .stw-n.primary{background:#221f1f;border-color:#221f1f}
+#stw .stw-wire{border:1px solid #e7e3df;border-radius:14px;padding:6px 4px 2px;margin:0 0 10px;background:#fbfaf8}#stw .stw-wire svg{width:100%;height:auto;max-height:38vh;display:block}
+#stw .stw-aa{display:flex;justify-content:space-between;gap:8px;font-size:15px;font-weight:800;color:#1c3d6b;padding:2px 6px 0}
+#stw .stw-side{margin:0 0 10px}#stw .stw-sh{font-size:15px;margin:0 0 6px}#stw .stw-sh b{color:#1c3d6b}#stw .stw-sh span{color:#5b5a55}
+#stw .stw-rot{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}#stw .stw-rot .btn{min-height:56px;font-size:16px;font-weight:800;border-radius:12px;padding:0 4px}#stw .stw-rot .btn.on{background:#221f1f;color:#fff;border-color:#221f1f}
+#stw .stw-info{padding:10px 12px;border-radius:12px;background:#f4f3ef;color:#3b3a36;font-size:14.5px;margin:0 0 8px}#stw .stw-q2{font-size:19px;margin:14px 0 8px;color:#221f1f;text-transform:none;letter-spacing:0}
+#stw .stw-desc{padding:10px 12px;border-radius:12px;background:#f2f4f7;color:#344054;font-size:15px;margin:4px 0 8px}#stw .stw-map summary{min-height:48px;display:flex;align-items:center;font-weight:700;color:#1c3d6b;cursor:pointer}#stw .stw-map svg{width:100%;height:auto}
 #stw .stw-done{text-align:center;padding:20px 0 10px}#stw .stw-big{width:96px;height:96px;margin:0 auto 10px;border-radius:50%;background:#1d7a3a;color:#fff;font-size:56px;line-height:96px;font-weight:800}#stw .stw-done h2{font-size:26px;margin:0}#stw .stw-done p{color:#766f6f;font-size:15px}`;document.head.appendChild(s);}

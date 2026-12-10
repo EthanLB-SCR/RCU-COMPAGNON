@@ -18,7 +18,7 @@ const C=(a,...ks)=>!a||!a.can||ks.some(k=>a.can(k));    // au moins un de ces dr
 const ENC=a=>C(a,'pointage.validate','planning.edit');  // encadrement (Bureau : « Ce qui coince », checklist — espace.js → espaceBureau)
 // onglet → [option du palier, droits] : copie de TAB_FEAT / TAB_RIGHT (app.js) — l'étape d'un onglet n'apparaît que si l'onglet existe pour la personne
 const TAB={conv:['conv',['conv.post']],admin:['dossier',['qse.sign','dossier.edit']],qse:['qse',['qse.sign','qse.manage']],export:['export',['export.doe']],
-  bouclage:['bouclage',['dh.measure']],hydro:['hydro',['hydro']],stock:['stock',['stock.edit']],fourniture:['fourniture',['stock.edit','phasage.edit']],phasage:['phasage',['phasage.edit']],
+  bouclage:['bouclage',['dh.measure']],hydro:['hydro',['hydro']],stock:['stock',['stock.edit']],fourniture:['fourniture',['stock.edit','phasage.edit']],phasage:['phasage',['phasage.edit']],troncons:['phasage',['phasage.edit']] /* 09/12 soir */,
   ts:['modifs',['ts.qualify']],points:['points',null],catalogue:['stock',['stock.edit']]};
 const tabOk=t=>a=>{const d=TAB[t];return !d||(F(a,d[0])&&(!d[1]||C(a,...d[1])));};
 const VIE='#facets [data-facet="vie"]',TECH='#facets [data-facet="tech"]';
@@ -63,7 +63,7 @@ export default {
   {sel:onTab('hydro',TECH),titre:"🌊 Hydraulique",texte:"Les essais du réseau (épreuve, rinçage) : tronçons d'essai, point d'eau, remplissage, calendrier et procès-verbaux.",si:tabOk('hydro')},
   {sel:onTab('stock',TECH),titre:"🚚 Stockage",texte:"Les livraisons (camions) et les zones de stock du chantier : ce qui est arrivé, où c'est rangé, ce qui en a été pris.",si:tabOk('stock')},
   {sel:onTab('fourniture',TECH),titre:"🧾 Fournitures",texte:"Le besoin en pièces calculé sur le tracé, les commandes fournisseur, ce qui est livré et ce qui reste à livrer.",si:tabOk('fourniture')},
-  {sel:onTab('phasage',TECH),titre:"📅 Phasage",texte:"Le chantier découpé en phases, prises sur le plan et datées : le planning d'exécution, pour suivre l'avance ou le retard.",si:tabOk('phasage')},
+  {sel:onTab('troncons',TECH),titre:"✂️ Tronçons",texte:"Le chantier découpé en tronçons, pris sur le plan (début → fin, antennes comprises) et datés : métré, soudures, jours de soudure et coefficient d'équipes, pour suivre l'avance ou le retard.",si:tabOk('troncons')}, /* 09/12 soir : le Phasage masqué, Tronçons le remplace */
   {sel:onTab('ts',TECH),titre:"✍️ Modifications",texte:"Le marché comparé au réel : par défaut, tout est compris. « ＋ Déclarer une modif » ressort un changement (TS, pour mémoire), pointé sur le plan.",si:tabOk('ts')},
   {sel:onTab('points',TECH),titre:"📍 Points de contrôle",texte:"Vannes, purges, vidanges, sous-stations, raccordements : leur état (ouvert, fermé) et leurs photos, datés.",si:tabOk('points')},
   {sel:PLUS,titre:"📊 Récapitulatif",texte:"Dans « ⋯ Plus » : les totaux par DN et par ligne, la liste des pièces, les manchons à poser et l'export pour Excel."},

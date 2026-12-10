@@ -65,7 +65,7 @@ async function mkCtx(wide){const ctx=await browser.newContext({viewport:wide?{wi
     if(p.startsWith('/rest/v1/rpc/'))return json(null);
     if(p.startsWith('/rest/v1/'))return json(/object/.test(acc)?null:[]);
     return json([]);});
-  const page=await ctx.newPage();page.on('dialog',d=>d.accept().catch(()=>{}));
+  const page=await ctx.newPage();await page.addInitScript(()=>{try{localStorage.setItem('trace:modAll','1');localStorage.setItem('trace:rhAll','1');}catch(e){}}); /* 09/12 soir : Flotte, Magasin et RH (contraventions, mutuelle, accidents) sont masqués par défaut — ce test vérifie le code gardé */page.on('dialog',d=>d.accept().catch(()=>{}));
   page.on('pageerror',e=>logs.push('PAGEERROR: '+e.message.slice(0,300)));page.on('console',m=>{if(m.type()==='error'&&!/realtime|websocket|Failed to fetch|net::ERR|status of 4\d\d|supabase/i.test(m.text()))logs.push(m.text().slice(0,200));});
   return {ctx,page};}
 let ctx,page;const wait=ms=>page.waitForTimeout(ms);

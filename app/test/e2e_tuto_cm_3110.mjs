@@ -24,7 +24,7 @@ const BASE=process.env.BASE||'http://127.0.0.1:8845';const SHOTS=process.env.SHO
 const KEYS=['commerce','commerce:aff','flotte','flotte:x:veh','magasin','magasin:materiel','flotte:vehicules','flotte:fiche','flotte:qui','flotte:calendrier','flotte:mouvements','flotte:journal'] /* 24/11 nuit : + les pages du module Flotte, déroulées par e2e_tuto_fl_2411 */;
 const C={};const logs=[];const J=x=>JSON.stringify(x);const DOM=[];
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined});
-const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true});await ctx.addInitScript(()=>{try{localStorage.setItem('trace:flotteAncien','1');}catch(e){}}); /* 11/11 : parcours joué sur l'ancien écran Flotte (toujours là) */const page=await ctx.newPage();
+const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true});await ctx.addInitScript(()=>{try{localStorage.setItem('trace:flotteAncien','1');}catch(e){}}); /* 11/11 : parcours joué sur l'ancien écran Flotte (toujours là) */const page=await ctx.newPage();await page.addInitScript(()=>{try{localStorage.setItem('trace:modAll','1');localStorage.setItem('trace:rhAll','1');}catch(e){}}); /* 09/12 soir : Flotte, Magasin et RH (contraventions, mutuelle, accidents) sont masqués par défaut — ce test vérifie le code gardé */
 let DLG='AB-123-CD'; /* immatriculation FICTIVE demandée par « ➕ Véhicule » */
 page.on('pageerror',e=>logs.push('PAGEERROR: '+e.message.slice(0,300)));page.on('console',m=>{if(m.type()==='error'&&!/supabase|Failed to fetch|net::ERR|404|geopf|WebSocket/i.test(m.text()))logs.push(m.text().slice(0,200));});
 page.on('dialog',d=>d.accept(DLG).catch(()=>{}));
@@ -83,7 +83,7 @@ for(const k of KEYS){const L=TUT[k];if(!L){lint.push(k+' : absente');continue;}c
     const nP=(s.texte.match(/[.!](\s|$)/g)||[]).length;if(nP>2||(!k.includes(':')&&i>0&&nP>1))lint.push(k+' · trop de phrases ('+nP+') : '+s.titre); /* vue d'ensemble : une phrase par option */if(/\bgars\b/i.test(s.titre+' '+s.texte))lint.push(k+' · vocabulaire : '+s.titre);
     [...s.texte.matchAll(/«\s*([^»]+?)\s*»/g)].forEach(m=>LABELS.push([k,m[1]]));if(/^[^\p{L}\d]/u.test(s.titre))LABELS.push([k,s.titre]);});
   if(new Set(L.map(s=>s.titre)).size!==L.length)lint.push(k+' : deux étapes ont le même titre');}
-['Le responsable et moi','Je suis seul','Continuer ›','5 · Offre','3 · Quantités','4 · Tronçons','Tracé & chantiers','Facturation','Fiche'] /* 09/12 (lot D) : 5 · Offre, + 3 · Quantités, 4 · Tronçons */.forEach(l=>LABELS.push(['titres',l])); /* titres qui sont des libellés de l'écran */
+['Le responsable et moi','Je suis seul','Continuer ›','4 · Offre','2 · Quantités','3 · Tronçons','1 · Dossier','Tracé & chantiers','Facturation','Fiche'] /* 09/12 soir : Lecture dans le Dossier → 1 · Dossier, 2 · Quantités, 3 · Tronçons, 4 · Offre */ /* 09/12 (lot D) : 5 · Offre, + 3 · Quantités, 4 · Tronçons */.forEach(l=>LABELS.push(['titres',l])); /* titres qui sont des libellés de l'écran */
 if(Object.keys(TUT).sort().join()!==KEYS.slice().sort().join())lint.push('clés en trop / en moins : '+Object.keys(TUT).join());
 if(Object.keys(NOMS).sort().join()!==KEYS.filter(k=>k.includes(':')).sort().join())lint.push('NOMS : '+Object.keys(NOMS).join());
 /* ── préparation (sans tutos automatiques : robot) : données fictives par l'interface ── */
