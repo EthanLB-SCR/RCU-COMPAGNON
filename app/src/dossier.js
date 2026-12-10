@@ -8,13 +8,17 @@
 //   compteur. Une pièce à échéance dépassée ou signalée « à mettre à jour » n'est plus comptée ; à 15 jours de l'échéance elle compte encore mais passe en ⚠.
 // · Données : la partie « admin » du chantier, comme le Dossier depuis le 09/10 (site_set_part 'admin' : chef / bureau / administrateur — rien de nouveau côté serveur) :
 //   docs[] inchangé (+ until = « valable jusqu'au » AAAA-MM-JJ, facultatif), drive {url,by,at}, na [pièces sans objet], upd {pièce:{by,at}} (signalée « à mettre à jour »).
+import {espaceHabsChantier,espaceHabFile} from './espace.js'; /* 10/12 : habilitations des personnes pointées sur le chantier */
+import {zipSync,strToU8} from 'fflate';
 let A=null;
 export function initDossier(api){A=api;try{dxCss();}catch(e){}}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* 11/11 nuit (Ethan) : le dossier OBLIGATOIRE = DT / DICT, PPSPS, autorisation de voirie, habilitations et procédures, plans d'exécution (5 pièces, le compteur).
    PGC, qualifications, planning d'exé : plus obligatoires — gardés juste dessous en « pièces utiles » (même dépôt, mêmes versions), hors compteur. */
-export const OBLIG=[['dt','DT / DICT','📍'],['ppsps','PPSPS','🦺'],['voirie','Autorisations de voirie / arrêtés','🚧'],['habil','Habilitations / procédures','🪪'],['exe','Plans d’exécution','📐']];
-export const UTILES=[['pgc','PGC','📘'],['qualif','Qualifications soudeurs / manchonneurs','🎖'],['planning','Planning d’exécution','📅']];
+/* 10/12 (Ethan, Word du 09/12 soir, L21 : « enlève autorisation de voirie / arrêtés des documents obligatoires ; habilitations / procédures : rajoute entre parenthèses
+   QMOS, DMOS… ») : 4 pièces obligatoires ; la voirie passe en pièce utile (rien de perdu : même catégorie, mêmes dépôts) */
+export const OBLIG=[['dt','DT / DICT','📍'],['ppsps','PPSPS','🦺'],['habil','Habilitations / procédures (QMOS, DMOS…)','🪪'],['exe','Plans d’exécution','📐']];
+export const UTILES=[['pgc','PGC','📘'],['qualif','Qualifications soudeurs / manchonneurs','🎖'],['voirie','Autorisations de voirie / arrêtés','🚧'],['planning','Planning d’exécution','📅']];
 export const OBLIG_KEYS=OBLIG.concat(UTILES).map(o=>o[0]); /* les catégories rangées en tête du Dossier (pas dans « Autres documents ») */
 const VALID_CATS=['dt','qualif','habil','voirie']; // pièces qui ont d'habitude une date de fin de validité : on la propose juste après le dépôt
 export const SOON_DAYS=15;
@@ -82,7 +86,43 @@ export function dosTopHTML(o){dxCss();const net=o.net;const ed=!!o.canEd;const p
     <div class="dx-list">${c.P.map(p=>rowHTML(p,ed,pxOn)).join('')}</div>
     <div class="ac-h" style="margin-top:12px"><b>Pièces utiles</b><span>facultatives · hors compteur</span></div>
     <div class="dx-list dx-utiles">${UTILES.map(o=>{const p=pieceOf(net,o);p.fac=true;return rowHTML(p,ed,pxOn);}).join('')}</div>
+    ${habsSecHTML(net)}
 </div>`;}
+/* 10/12 (Ethan, L21) : « 🎖 Qualifications soudeurs / manchonneurs » — les habilitations de toute personne pointée sur le chantier s'y rangent d'office (et y restent),
+   à jour de sa fiche RH ; « ⤓ Dossier des habilitations » : un zip (tableau récapitulatif + justificatifs), en cochant / décochant les personnes */
+const HB={sel:null};
+const habCls=e=>e==='expiree'?'bad':e==='echeance'?'warn':'ok';
+function habsSecHTML(net){let L=[];try{L=espaceHabsChantier(net&&net.id)||[];}catch(e){L=[];}
+  const nJ=L.reduce((s,x)=>s+x.habs.filter(h=>h.hasFile).length,0);
+  return `<div class="ac-h" style="margin-top:12px"><b>🎖 Qualifications soudeurs / manchonneurs · habilitations des personnes pointées</b><span>${L.length} personne${L.length>1?'s':''}</span></div>
+    <div class="card dx-habs">${L.length?`<div class="dx-hl">${L.map(x=>`<div class="dx-hp"><div class="dx-hn"><b>${esc(x.nom)}</b><small>${esc(x.poste)} · ${x.jours} jour${x.jours>1?'s':''} pointé${x.jours>1?'s':''} (${dShort(x.first)}${x.last!==x.first?' → '+dShort(x.last):''})</small></div><div class="dx-hc">${x.habs.length?x.habs.map(h=>`<span class="dx-hab ${habCls(h.etat)}" title="${esc(h.label+(h.fin?' · valable jusqu\'au '+dIso(h.fin):'')+(h.ref?' · '+h.ref:''))}">${esc(h.label)}${h.fin?' · '+dShort(h.fin):''}${h.hasFile?' 📎':''}</span>`).join(''):'<span class="dim">aucune habilitation dans sa fiche</span>'}</div></div>`).join('')}</div>
+      <div class="eq-acts" style="margin-top:8px"><button type="button" class="btn primary" id="dx-habs-dl">⤓ Dossier des habilitations (DOE)</button></div><div class="hint">Toute personne pointée un jour sur ce chantier est ici, avec les habilitations de sa fiche (RH, passeport de prévention) : ${nJ} justificatif${nJ>1?'s':''} déposé${nJ>1?'s':''}. Le téléchargement te laisse cocher / décocher les personnes.</div>`
+      :'<div class="eq-s">Personne n\'a encore été pointé sur ce chantier : ses habilitations s\'ajouteront ici d\'office dès le premier pointage.</div>'}</div>`;}
+function habsModal(){const net=A.net();let L=[];try{L=espaceHabsChantier(net&&net.id)||[];}catch(e){L=[];}if(!L.length){A.toast('Personne de pointé sur ce chantier');return;}
+  HB.sel=new Set(L.map(x=>x.id));
+  const draw=()=>{const b=document.getElementById('dxh-list');if(!b)return;b.innerHTML=L.map(x=>`<label class="dx-hk"><input type="checkbox" data-dxh="${esc(x.id)}" ${HB.sel.has(x.id)?'checked':''}><span><b>${esc(x.nom)}</b><small>${esc(x.poste)} · ${x.habs.length} habilitation${x.habs.length>1?'s':''}${x.habs.some(h=>h.hasFile)?' · '+x.habs.filter(h=>h.hasFile).length+' 📎':''}</small></span></label>`).join('');
+    b.querySelectorAll('[data-dxh]').forEach(c=>c.onchange=()=>{if(c.checked)HB.sel.add(c.dataset.dxh);else HB.sel.delete(c.dataset.dxh);cnt();});cnt();};
+  const cnt=()=>{const g=document.getElementById('dxh-go');if(g){g.textContent='⤓ Télécharger ('+HB.sel.size+' personne'+(HB.sel.size>1?'s':'')+')';g.disabled=!HB.sel.size;}};
+  A.openModal(`<h3 style="margin-top:0">⤓ Dossier des habilitations</h3><div class="hint" style="margin-bottom:6px">${esc(net.name||'')} — les personnes pointées sur le chantier. Décoche celles dont tu ne veux pas exporter les habilitations.</div>
+    <div class="eq-acts" style="margin:4px 0 6px"><button type="button" class="btn sm" id="dxh-all">Tout cocher</button><button type="button" class="btn sm" id="dxh-none">Tout décocher</button></div>
+    <div id="dxh-list" class="dx-hks"></div>
+    <div class="actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn primary" id="dxh-go">⤓ Télécharger</button></div>`);
+  draw();const g=id=>document.getElementById(id);
+  g('dxh-all').onclick=()=>{L.forEach(x=>HB.sel.add(x.id));draw();};g('dxh-none').onclick=()=>{HB.sel.clear();draw();};
+  g('dxh-go').onclick=()=>{const r=habsZip(net,L.filter(x=>HB.sel.has(x.id)));if(r){A.closeModal();A.toast('Dossier des habilitations téléchargé ('+r.fn+') : '+r.n+' personne'+(r.n>1?'s':'')+', '+r.f+' justificatif'+(r.f>1?'s':''));}};}
+const slugF=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w.-]+/g,'_').replace(/_+/g,'_').replace(/^_|_$/g,'').slice(0,60)||'x';
+const extOf=(name,data)=>{const m=/\.([a-z0-9]{2,5})$/i.exec(String(name||''));if(m)return m[1].toLowerCase();const t=/^data:([^;,]+)/.exec(String(data||''));const mt=t?t[1]:'';return mt==='application/pdf'?'pdf':mt==='image/png'?'png':mt.startsWith('image/')?'jpg':'bin';};
+const b64u8=d=>{const s=String(d||'');const i=s.indexOf(',');const b=atob(i>=0?s.slice(i+1):s);const u=new Uint8Array(b.length);for(let k=0;k<b.length;k++)u[k]=b.charCodeAt(k);return u;};
+/* le zip : Habilitations_<chantier>.html (tableau : personne, poste, jours pointés, habilitation, obtenue le, valable jusqu'au, référence, justificatif) + un dossier par personne */
+export function habsZip(net,L){try{const files={};let nf=0;const rows=[];
+  L.forEach(x=>{const dir=slugF(x.nom);(x.habs.length?x.habs:[{label:'—'}]).forEach(h=>{let fn='';if(h.hasFile){const f=espaceHabFile(x.id,h.type);if(f){fn=dir+'/'+slugF(h.label)+'.'+extOf(f.fileName,f.fileData);files[fn]=b64u8(f.fileData);nf++;}}
+      rows.push(`<tr><td>${esc(x.nom)}</td><td>${esc(x.poste)}</td><td style="text-align:right">${x.jours}</td><td>${esc(h.label||'')}</td><td>${h.date?dIso(h.date):''}</td><td>${h.fin?dIso(h.fin):'—'}</td><td>${esc(h.ref||'')}</td><td>${fn?esc(fn):''}</td></tr>`);});});
+  const html=`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Habilitations — ${esc(net.name||'')}</title><style>body{font:13px system-ui,sans-serif;margin:24px;color:#221f1f}h1{font-size:18px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d9d4cf;padding:5px 7px;text-align:left}th{background:#f4f2ee}</style></head><body><h1>Habilitations des personnes pointées — ${esc(net.name||'')}</h1><p>Édité le ${new Date().toLocaleDateString('fr-FR')} · ${L.length} personne${L.length>1?'s':''} · ${nf} justificatif${nf>1?'s':''}</p><table><tr><th>Personne</th><th>Poste</th><th>Jours pointés</th><th>Habilitation</th><th>Obtenue le</th><th>Valable jusqu'au</th><th>Référence</th><th>Justificatif</th></tr>${rows.join('')}</table></body></html>`;
+  const base='Habilitations_'+slugF(net.name||net.id);files[base+'.html']=strToU8(html);
+  const zip=zipSync(files,{level:6});const fn=base+'.zip';HB.last={fn,files:Object.keys(files),n:L.length,f:nf};
+  const u=URL.createObjectURL(new Blob([zip],{type:'application/zip'}));const a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);return {fn,n:L.length,f:nf};}
+  catch(e){console.warn(e);A.toast('Téléchargement impossible : '+(e&&e.message||e));return null;}}
+export const dosHabsLast=()=>HB.last||null; /* tests */
 /* 09/12 soir (Ethan, L34 : « la personne n'a pas accès au SharePoint ») : le lien ne donne aucun droit → les textes le disent ; le terrain lit les pièces déposées dans Tracé.
    07/12 soir (Ethan, Word v2 L33 : « je ne crois pas au lien Drive : les droits SharePoint… ») : le lien du dossier partagé descend tout en bas de l'onglet (après « Autres
    documents »), en bouton discret — rien d'autre ne change (enregistrement, contrôle https) */
@@ -94,7 +134,8 @@ export function dosBind(el){if(!el||!A)return;
   el.querySelectorAll('[data-dxman]').forEach(b=>b.onclick=()=>pieceOpen(b.dataset.dxman));
   const dOk=el.querySelector('#dx-drive-ok');if(dOk)dOk.onclick=()=>driveSave(el.querySelector('#dx-drive-in').value);
   const dIn=el.querySelector('#dx-drive-in');if(dIn)dIn.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();driveSave(dIn.value);}};
-  const dEd=el.querySelector('#dx-drive-edit');if(dEd)dEd.onclick=()=>driveEdit();}
+  const dEd=el.querySelector('#dx-drive-edit');if(dEd)dEd.onclick=()=>driveEdit();
+  const hDl=el.querySelector('#dx-habs-dl');if(hDl)hDl.onclick=()=>habsModal(); /* 10/12 */}
 function admW(){const net=A.net();if(!net||net.id==='__vide')return null;if(!net.admin)net.admin={docs:[]};if(!Array.isArray(net.admin.docs))net.admin.docs=[];return net.admin;}
 const canEd=()=>A.can?A.can('dossier.edit'):false;
 function driveSave(v,after){if(!canEd()){A.toast('Réservé au chef / bureau (droit « Dossier »)');return false;}const ad=admW();if(!ad)return false;const u=driveOk(v);
@@ -129,7 +170,8 @@ function pieceOpen(k,o){o=o||{};const net=A.net();const def=OBLIG.concat(UTILES)
   md.querySelectorAll('[data-dxdel]').forEach(b=>b.onclick=()=>{const id=b.dataset.dxdel;if((ad.pl||[]).some(pl=>pl&&!pl.deleted&&(pl.ind||[]).some(x=>x.doc===id))){A.toast('Ce fichier porte des planches de plans d’exé : retire d’abord les planches (Plans d’exé → ⋯)');return;}
     if(!confirm('Retirer ce document du dossier ? (le fichier reste au serveur)'))return;ad.docs=ad.docs.filter(d=>d.id!==id);A.saveNet('admin');A.rerender();pieceOpen(k);});}
 /* ── styles du lot (une seule fois) ── */
-export function dxCss(){if(typeof document==='undefined'||document.getElementById('css-lot-dx'))return;const st=document.createElement('style');st.id='css-lot-dx';st.textContent=`
+export function dxCss(){if(typeof document==='undefined'||document.getElementById('css-lot-dx'))return;const st=document.createElement('style');st.id='css-lot-dx';st.textContent=`.dx-hl{display:flex;flex-direction:column;gap:6px}.dx-hp{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;border-bottom:1px solid #f0ede8;padding-bottom:6px}.dx-hn{flex:0 0 220px;display:flex;flex-direction:column;min-width:0}.dx-hn small{color:#766f6f;font-size:11.5px}.dx-hc{flex:1;display:flex;gap:5px;flex-wrap:wrap;min-width:0}.dx-hab{font-size:11.5px;border-radius:7px;padding:3px 7px;background:#eef7f1;color:#14532d}.dx-hab.warn{background:#fff4e5;color:#8a3b00}.dx-hab.bad{background:#fdecea;color:#9b2c22}.dx-hks{display:flex;flex-direction:column;gap:4px;max-height:50vh;overflow:auto}.dx-hk{display:flex;gap:10px;align-items:center;min-height:48px;padding:4px 8px;border:1px solid #e7e3df;border-radius:10px;cursor:pointer}.dx-hk input{width:22px;height:22px}.dx-hk span{display:flex;flex-direction:column}.dx-hk small{color:#766f6f;font-size:11.5px}@media (max-width:599px){.dx-hn{flex-basis:100%}}
+
 .dx .card.dx-top{border-radius:16px;padding:12px}
 .dx-sum{display:flex;align-items:center;gap:12px}
 .dx .dx-n{flex:none;min-width:68px;height:58px;border-radius:14px;display:grid;place-items:center;font-weight:700;font-size:15px;background:#fdeae7;color:#8a1f1f}

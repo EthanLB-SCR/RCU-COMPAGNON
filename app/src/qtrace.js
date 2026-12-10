@@ -22,6 +22,7 @@ const num=v=>v===null||v===undefined||v===''?0:(isFinite(+v)?+v:0);
 export const isEndEl=e=>!!e&&(e.kind==='endpoint'||e.kind==='endcap'||e.kind==='bypass'||e.kind==='bypassEnd');
 export const isEndWeld=(w,els,idx)=>!!(w&&(w.sst||w.bypass))||isEndEl(els&&els[idx])||isEndEl(els&&els[idx+1]);
 const r1=x=>Math.round(x*10)/10;
+const BAR_NU=6; /* 10/12 (L22) : longueur des barres d'acier nu (rules.barreNu du traceur) */
 /* clé de tranche d'une ligne (C2) : 'ferme' (défaut) | 'option n' */
 export const trancheOf=m=>m&&m.tranche==='option'?'option '+Math.max(1,Math.round(num(m.option))||1):'ferme';
 export const trancheLabel=k=>k==='ferme'?'Tranche ferme':String(k).replace(/^option (\d+)$/,'Option $1');
@@ -31,10 +32,10 @@ function norm(l,sess,m){let els=Array.isArray(l.els)?l.els:[];let cond=null,jc=f
   if(sess){if(l.cond){cond=l.cond;jc=true;}}
   else if(l.traceur&&l.cond&&typeof l.cond==='object'&&!els.length){ /* remise du traceur jamais ouverte sur l'appareil : comme setupTraceurLine (app.js) — conduite A (sinon R), soudures de chaque conduite */
     const c0=l.cond.A||l.cond.R;els=c0&&Array.isArray(c0.els)?c0.els:[];cond={};
-    ['A','R'].forEach(c=>{const cd=l.cond[c];if(!cd)return;const E=Array.isArray(cd.els)?cd.els:[];cond[c]={els:E,joints:(cd.welds||[]).map((w,k)=>{const idx=w.idx!==undefined?w.idx:k;return {idx,dn:w.dn,sst:isEndWeld(w,E,idx)?true:undefined};}).filter(j=>j.idx>=0&&j.idx<E.length)};});jc=true;}
+    ['A','R'].forEach(c=>{const cd=l.cond[c];if(!cd)return;const E=Array.isArray(cd.els)?cd.els:[];cond[c]={els:E,joints:(cd.welds||[]).map((w,k)=>{const idx=w.idx!==undefined?w.idx:k;return {idx,dn:w.dn,sst:isEndWeld(w,E,idx)?true:undefined,nu:w.nu?true:undefined};}).filter(j=>j.idx>=0&&j.idx<E.length)};});jc=true;}
   const meta=m||l;return {id:l.id,l,els,cond,jc,nC:l.single?1:2,meta,tr:trancheOf(meta)};}
 /* les quantités d'un ensemble de lignes (ids = toutes les lignes du chantier : un piquage compte si l'antenne part d'une ligne du chantier) */
-function qtyLines(L,ids){let nPen=0;const by={};const g=dn=>by[dn]||(by[dn]={dn,soud:0,mlTr:0,mlTube:0,mlPipe:0,coudes:0,tes:0,piq:0,red:0,vannes:0,kits:0,purges:0,vidanges:0,runs:[]});const ext={};
+function qtyLines(L,ids){let nPen=0;const by={};const g=dn=>by[dn]||(by[dn]={dn,soud:0,mlTr:0,mlTube:0,mlPipe:0,coudes:0,tes:0,piq:0,red:0,vannes:0,kits:0,purges:0,vidanges:0,runs:[],mlNu:0,coudesNu:0,soudNu:0,pcNu:0,runsNu:[]});const ext={};
   /* 27/10 soir (lot 2710i, Ethan : « toutes les pièces en face d'un quantitatif fournisseur ») : LES PIÈCES variante par variante — coude / courbe acier (angle), té (DN de la branche,
      purge / vidange), réduction (DN 2), vanne, by-pass, kit fin de ligne (fin provisoire signalée) — × 2 conduites (1 si simple) ; coude nu / vanne nue d'une remontée SST : pas une pièce pré-isolée */
   const pc={};const addPc=(o,n)=>{const key=[o.kind,o.dn,o.dn2||'',o.angle||'',o.pv||'',o.sub||''].join(':');(pc[key]=pc[key]||Object.assign({n:0},o)).n+=n;};
@@ -48,23 +49,32 @@ function qtyLines(L,ids){let nPen=0;const by={};const g=dn=>by[dn]||(by[dn]={dn,
     let tot=0;Object.keys(B).forEach(k=>{const b=B[k];b.rems.sort((x,y)=>y-x);const bins=[];b.rems.forEach(r=>{let i=-1;for(let j=0;j<bins.length;j++)if(bins[j]+r<=+k+1e-9){i=j;break;}if(i<0)bins.push(r);else bins[i]+=r;});tot+=b.full+bins.length;});return tot;};
   const addExt=(t,dn)=>{t=endType(t);if(!t||t==='libre'||!dn)return;const o=ext[t]||(ext[t]={});o[dn]=(o[dn]||0)+1;};
   L.forEach(x=>{const l=x.l;const els=x.els;const nC=x.nC;const dnOf=i=>{for(let k=0;k<els.length;k++){const a=els[i-k],b=els[i+k];if(a&&+a.dn)return +a.dn;if(b&&+b.dn)return +b.dn;}return +l.dn||0;};
-    els.forEach((e,i)=>{if(!e)return;const dn=dnOf(i);if(!dn)return;const r=g(dn);const len=+e.len||0;if(!e.riser)r.mlTr+=len;r.mlTube+=len*nC;{const o=pcOf(e,dn);if(o)addPc(o,nC);} /* 27/10 : coude de remontée SST = pièce pré-isolée (tube) mais pas de tranchée */if(e.kind==='pipe')r.mlPipe+=len*nC;else if(e.kind==='bend'||e.kind==='steelbend')r.coudes+=nC;else if(e.kind==='tee')r.tes+=nC;else if(e.kind==='reducer')r.red+=nC;else if(e.kind==='valve')r.vannes+=nC;else if(e.kind==='endcap')r.kits+=nC;
+    els.forEach((e,i)=>{if(!e)return;const dn=dnOf(i);if(!dn)return;const r=g(dn);const len=+e.len||0;
+      /* 10/12 (Ethan, recette L22) : ACIER NU derrière une pénétration (dans le bâtiment) — ni tranchée, ni tube / pièce pré-isolés : à part (« acier nu à calorifuger ») */
+      if(e.nu){if(e.kind==='pipe')r.mlNu+=len*nC;else if(e.kind==='bend'||e.kind==='steelbend')r.coudesNu+=nC;else if(e.kind==='tee'||e.kind==='valve'||e.kind==='reducer')r.pcNu+=nC;return;}
+      if(!e.riser)r.mlTr+=len;r.mlTube+=len*nC;{const o=pcOf(e,dn);if(o)addPc(o,nC);} /* 27/10 : coude de remontée SST = pièce pré-isolée (tube) mais pas de tranchée */if(e.kind==='pipe')r.mlPipe+=len*nC;else if(e.kind==='bend'||e.kind==='steelbend')r.coudes+=nC;else if(e.kind==='tee')r.tes+=nC;else if(e.kind==='reducer')r.red+=nC;else if(e.kind==='valve')r.vannes+=nC;else if(e.kind==='endcap')r.kits+=nC;
       if(e.kind==='tee'&&e.vert){const pv=e.pvKind||(e.vert==='down'?'vidange':'purge');g(+e.dnb||dn)[pv==='vidange'?'vidanges':'purges']++;}}); /* C8 : té vertical = purge / vidange (nature : pvKind, sinon vert), au DN de sa branche */
     {let run=null;const endRun=()=>{if(run){addRun(run.dn,run.len,l.bar,nC);run=null;}};
       els.forEach((e,i)=>{if(!e)return;const dn=dnOf(i);const len=+e.len||0;
-        if(e.kind==='pipe'&&dn){if(run&&run.dn===dn)run.len+=len;else{endRun();run={dn,len};}}else endRun();});endRun();} /* tronçons continus de tube (barres entamées) */
+        if(e.kind==='pipe'&&dn&&!e.nu){if(run&&run.dn===dn)run.len+=len;else{endRun();run={dn,len};}}else endRun();});endRun();} /* tronçons continus de tube (barres entamées) */
+    {let run=null;const endRun=()=>{if(run){if(run.len>0.01)g(run.dn).runsNu.push({len:run.len,bar:BAR_NU,n:nC});run=null;}}; /* 10/12 : acier nu — barres de 6 m entamées, même règle */
+      els.forEach((e,i)=>{if(!e)return;const dn=dnOf(i);const len=+e.len||0;
+        if(e.kind==='pipe'&&dn&&e.nu){if(run&&run.dn===dn)run.len+=len;else{endRun();run={dn,len};}}else endRun();});endRun();}
     if(!els.length&&+l.dn&&+l.length){const r=g(+l.dn);r.mlTr+=+l.length;r.mlTube+=(+l.length)*nC;r.mlPipe+=(+l.length)*nC;addRun(+l.dn,+l.length,l.bar,nC);}
     if(l.parent&&ids.has(l.parent)){const d0=dnOf(0);if(d0)g(d0).piq+=nC;}
-    if(x.jc){['A','R'].forEach(c=>{const C=x.cond[c];if(!C||!Array.isArray(C.joints))return;C.joints.forEach(j=>{if(j.sst)return; /* 27/10 soir : point SST, pas une soudure */const e=Array.isArray(C.els)?C.els[j.idx]:null;const dn=+(j.dn||(e&&e.dn)||dnOf(j.idx||0))||0;if(dn)g(dn).soud++;});});}
+    if(x.jc){['A','R'].forEach(c=>{const C=x.cond[c];if(!C||!Array.isArray(C.joints))return;C.joints.forEach(j=>{if(j.sst)return; /* 27/10 soir : point SST, pas une soudure */const e=Array.isArray(C.els)?C.els[j.idx]:null;const dn=+(j.dn||(e&&e.dn)||dnOf(j.idx||0))||0;if(dn){g(dn).soud++;if(j.nu)g(dn).soudNu++;}});});}
     else if(Array.isArray(l.joints))l.joints.forEach(j=>{const dn=dnOf(+j.idx||0);if(dn)g(dn).soud+=nC;});
     /* C1 : extrémités — ends {start:{type,dn}|null, end:{type,dn}} ; ancien tracé : startType / endType + DN du premier / dernier élément (une antenne n'a pas de départ) */
     const m=x.meta||{};const last=Math.max(0,els.length-1);if(Array.isArray(m.pens))nPen+=m.pens.length; /* 08/12 (lot C) : pénétrations dessinées */
     if(m.ends&&typeof m.ends==='object'){const s=m.ends.start,e=m.ends.end;if(s&&s.type)addExt(s.type,+s.dn||dnOf(0));if(e&&e.type)addExt(e.type,+e.dn||dnOf(last));}
     else{if(m.startType&&!m.parent)addExt(m.startType,dnOf(0));if(m.endType)addExt(m.endType,dnOf(last));}});
-  const rows=Object.values(by).filter(r=>r.soud||r.mlTr||r.purges||r.vidanges).sort((x,y)=>y.dn-x.dn).map(r=>({dn:r.dn,barres:r.runs.length?barresOf(r.runs):Math.ceil(r.mlPipe/12-1e-9),mlTube:r1(r.mlTube),mlTr:r1(r.mlTr),soud:r.soud,coudes:r.coudes,tes:r.tes,piq:r.piq,red:r.red,vannes:r.vannes,kits:r.kits,purges:r.purges,vidanges:r.vidanges,src:'tracé'}));
+  const rows=Object.values(by).filter(r=>r.soud||r.mlTr||r.purges||r.vidanges||r.mlNu).sort((x,y)=>y.dn-x.dn).map(r=>Object.assign({dn:r.dn,barres:r.runs.length?barresOf(r.runs):Math.ceil(r.mlPipe/12-1e-9),mlTube:r1(r.mlTube),mlTr:r1(r.mlTr),soud:r.soud,coudes:r.coudes,tes:r.tes,piq:r.piq,red:r.red,vannes:r.vannes,kits:r.kits,purges:r.purges,vidanges:r.vidanges,src:'tracé'},
+    r.mlNu>0.01||r.soudNu||r.coudesNu?{mlNu:r1(r.mlNu),barresNu:r.runsNu.length?barresOf(r.runsNu):Math.ceil(r.mlNu/BAR_NU-1e-9),coudesNu:r.coudesNu,soudNu:r.soudNu,pcNu:r.pcNu}:{})); /* 10/12 (L22) : acier nu à calorifuger, à part */
   const T=k=>rows.reduce((s,r)=>s+(r[k]||0),0);const KO={bend:1,steelbend:2,tee:3,reducer:4,valve:5,kit:6,bypass:7};
   const pcs=Object.values(pc).sort((a,b)=>(b.dn-a.dn)||((KO[a.kind]||9)-(KO[b.kind]||9))||((a.dn2||a.angle||0)-(b.dn2||b.angle||0))||String(a.pv||'').localeCompare(String(b.pv||'')));
-  return {pen:nPen,rows,tot:{barres:T('barres'),mlTube:T('mlTube'),mlTr:r1(T('mlTr')),soud:T('soud'),coudes:T('coudes'),tes:T('tes'),piq:T('piq'),red:T('red'),vannes:T('vannes'),kits:T('kits'),purges:T('purges'),vidanges:T('vidanges')},ext,pcs};}
+  const tot={barres:T('barres'),mlTube:T('mlTube'),mlTr:r1(T('mlTr')),soud:T('soud'),coudes:T('coudes'),tes:T('tes'),piq:T('piq'),red:T('red'),vannes:T('vannes'),kits:T('kits'),purges:T('purges'),vidanges:T('vidanges')};
+  if(rows.some(r=>r.mlNu||r.soudNu||r.coudesNu))Object.assign(tot,{mlNu:r1(T('mlNu')),barresNu:T('barresNu'),coudesNu:T('coudesNu'),soudNu:T('soudNu'),pcNu:T('pcNu')}); /* 10/12 (L22) */
+  return {pen:nPen,rows,tot,ext,pcs};}
 export function traceQtyOf(o){o=o||{};const src=o.lines||[];if(!src.length)return null;const M={};(o.meta||[]).forEach(m=>{if(m&&m.id!==undefined&&!M[m.id])M[m.id]=m;});
   const L=src.filter(l=>l&&!l.ghost).map(l=>norm(l,!!o.sess,M[l.id]));const ids=new Set(L.map(x=>x.id)); /* 16/10 soir (lot TB, K3) : ce qui a été supprimé entre deux versions n'est jamais compté — tronçons (traceur.lines[].del) et lignes fantômes (traceur.ghosts, ghost:true) ne sont pas dans site.lines ; une ligne « ghost » passée par erreur est écartée ici */
   const all=qtyLines(L,ids);const out={rows:all.rows,tot:all.tot,ext:all.ext,pcs:all.pcs,pen:all.pen}; /* 27/10 soir : pcs = les pièces variante par variante (comparatif fournisseur) */

@@ -10,6 +10,9 @@
 // Manchonnées + fils : 13 soudures, S-0001 (PK 0) et S-0003 (déjà soudée) intactes, événement reprise, pas d'événement « soudée », fils raccordés · c4 fiche : mention +
 // annuler → tout revient (état, fils) · c5 annulation partielle : une soudure contrôlée depuis reste · c6 « Toute la ligne » (Soudées, sans fils) · c7 tronçon déjà
 // saisi en entier → rien à déclarer · c8 téléphone 390 px · c9 console.
+// 10/12 (Ethan : « deux choix : soudure finie ou manchon fini, par défaut soudure finie ; les fils vont avec le manchon » ; « S0057 dit déjà finie mais visuellement non ») :
+// la fenêtre propose « Soudure finie » (défaut) / « Manchon fini (fils compris) », le nombre suit le choix ; une soudure déjà soudée peut passer manchon fini ;
+// c13 une soudure ENTAMÉE (étape cochée, photo, mais « à souder ») se déclare, et l'annulation la remet comme avant (ce qui était saisi reste).
 import { chromium } from 'playwright';
 const BASE=process.env.BASE||'http://localhost:8765';const SHOTS=process.env.SHOTS||null;
 const browser=await chromium.launch({headless:true, executablePath: process.env.CHROMIUM_PATH||undefined});
@@ -36,35 +39,45 @@ await page.evaluate(()=>{const L=window.TRACE.state.lines.L1;const j=L.cond.A.jo
 const S0=await st(page);await tapAt(page,5);bar=await page.evaluate(()=>(document.getElementById('slideBar')||{}).textContent||'');
 await page.click('#slideBar [data-rp="end"]');await page.waitForTimeout(300);const modal=await page.evaluate(()=>{const m=document.getElementById('modal');return m?m.textContent.replace(/[\s  ]+/g,' '):'';});await shot(page,'2_fenetre');
 console.log('c2) fenêtre :',JSON.stringify({bar:bar.slice(0,120),modal:modal.slice(0,400)}));
-C.c2=/début Rue Fictive · PK 5 m — touche la FIN/.test(bar)&&/PK 5 → 65[,\d]* m/.test(modal)&&/13 soudures à souder passent posées sans traçabilité/.test(modal)&&/1 déjà saisie : ne bouge pas/.test(modal)&&/Déclarer 13 soudures posées/.test(modal);
+const ch2=await page.evaluate(()=>[...document.querySelectorAll('#rpSt .rp-c')].map(b=>({v:b.dataset.v,on:b.getAttribute('aria-checked'),h:Math.round(b.getBoundingClientRect().height),t:b.textContent.trim()})));
+console.log('c2) choix :',JSON.stringify(ch2));
+C.c2=/début Rue Fictive · PK 5 m — touche la FIN/.test(bar)&&/PK 5 → 65[,\d]* m/.test(modal)&&/13 soudures passent en soudure finie, sans traçabilité/.test(modal)&&/1 déjà soudée \(ou à reprendre\) : ne bouge pas/.test(modal)&&/Déclarer 13 soudures/.test(modal)
+  &&ch2.length===2&&ch2[0].v==='soudee'&&ch2[0].on==='true'&&ch2[1].v==='manchonnee'&&/Manchon fini \(fils compris\)/.test(ch2[1].t)&&ch2.every(x=>x.h>=48)&&!/Contrôlée/.test(modal);
 // ── c3) « Manchonnées » + fils + note → déclarées
-await page.click('#rpSt .chip[data-v="manchonnee"]');await page.check('#rpFils');await page.fill('#rpNote','posé par l\'entreprise précédente');await page.click('#rpGo');await page.waitForTimeout(400);
+await page.click('#rpSt .rp-c[data-v="manchonnee"]');await page.waitForTimeout(100);const m3=await page.evaluate(()=>({p:document.getElementById('rpTxt').textContent.replace(/\s+/g,' '),g:document.getElementById('rpGo').textContent}));
+await page.fill('#rpNote','posé par l\'entreprise précédente');await page.click('#rpGo');await page.waitForTimeout(400);
 const S1=await st(page);const toast1=await page.evaluate(()=>(document.getElementById('toast')||{}).textContent||'');
 const decl=await page.evaluate(()=>{const L=window.TRACE.state.lines.L1;const j=L.cond.A.joints.find(x=>x.weldId==='S-0004');const ev=j.events.find(e=>e.type==='reprise');return ev?{data:ev.data,photos:ev.photos.length,label:ev.label}:null;});
-console.log('c3) déclarées :',JSON.stringify({S1,toast1,decl}));
+console.log('c3) déclarées :',JSON.stringify({m3,S1,toast1,decl}));
 const ids=Object.keys(S1);const changed=ids.filter(k=>S1[k].s!==S0[k].s);
-C.c3=changed.length===13&&S1['S-0001'].s==='a_souder'&&S1['S-0003'].s==='soudee'&&S1['S-0003'].ev==='soudee'&&changed.every(k=>S1[k].s==='manchonnee'&&S1[k].ev==='reprise'&&S1[k].w==='raccorde')
-  &&!!decl&&decl.data.status==='manchonnee'&&decl.data.from==='a_souder'&&decl.data.fils===true&&/entreprise précédente/.test(decl.data.note)&&decl.photos===0&&/sans traçabilité/.test(decl.label)&&/13 soudures déclarées Manchonnées/.test(toast1);
+C.c3=/14 soudures passent en manchon fini/.test(m3.p)&&/Déclarer 14 soudures/.test(m3.g)&&changed.length===14&&S1['S-0001'].s==='a_souder'&&S1['S-0003'].s==='manchonnee'&&S1['S-0003'].ev==='soudee+reprise'&&changed.every(k=>S1[k].s==='manchonnee'&&/reprise$/.test(S1[k].ev)&&S1[k].w==='raccorde')
+  &&!!decl&&decl.data.status==='manchonnee'&&decl.data.from==='a_souder'&&decl.data.fils===true&&/entreprise précédente/.test(decl.data.note)&&decl.photos===0&&/sans traçabilité/.test(decl.label)&&/14 soudures déclarées · manchon fini \(fils compris\) · sans traçabilité/.test(toast1);
 // ── c4) fiche de S-0004 : mention + annuler → les 13 reviennent « à souder », fils « à raccorder »
 await page.evaluate(()=>{const T=window.TRACE;const L=T.state.lines.L1;const k=L.cond.A.joints.findIndex(j=>j.weldId==='S-0004');T.openJoint('L1','A',k);});await page.waitForTimeout(400);
 const fiche=await page.evaluate(()=>{const s=document.getElementById('sheet');return {txt:s.textContent.replace(/[\s  ]+/g,' '),btn:!!s.querySelector('[data-act="rep-cancel"]'),next:(s.querySelector('[data-gostep]')||{dataset:{}}).dataset.gostep||''};});await shot(page,'4_fiche'); /* manchonnée en reprise : prochaine étape = moussage (4), pas la soudure */
 const ops=await page.evaluate(()=>{const T=window.TRACE;const L=T.state.lines.L1;const j=L.cond.A.joints.find(x=>x.weldId==='S-0004');return {ops:T.act.ops(j,L).length,rep:Object.values(j.steps||{}).filter(x=>x&&x.rep).length,by:(j.steps&&j.steps[1]||{}).by};}); /* étapes cochées d'office à l'ouverture : jamais de la production */
 if(fiche.btn){await page.click('#sheet [data-act="rep-cancel"]');await page.waitForTimeout(400);}const S2=await st(page);
 console.log('c4) fiche + annuler :',JSON.stringify({ops,next:fiche.next,fiche:fiche.txt.match(/✅ Déclarée[^↶]*/)?.[0]||fiche.txt.slice(0,200),btn:fiche.btn,back:Object.keys(S2).filter(k=>S2[k].s!==S0[k].s)}));
-C.c4=fiche.next===''&&ops.ops===0&&ops.rep===4&&/reprise, sans traçabilité/.test(ops.by)&&/✅ Déclarée posée avant l'appli \(reprise du .* par Ethan L\.\) — sans traçabilité · 13 soudures dans cette déclaration/.test(fiche.txt)&&/Déclarée Manchonnée avant l'appli/.test(fiche.txt)&&fiche.btn
+C.c4=fiche.next===''&&ops.ops===0&&ops.rep===4&&/reprise, sans traçabilité/.test(ops.by)&&/✅ Déclarée posée avant l'appli \(reprise du .* par Ethan L\.\) — sans traçabilité · 14 soudures dans cette déclaration/.test(fiche.txt)&&/Posée avant l'appli : manchon fini \(fils compris\)/.test(fiche.txt)&&/reviennent comme avant/.test(fiche.txt)&&fiche.btn
   &&ids.every(k=>S2[k].s===S0[k].s&&S2[k].w===S0[k].w&&S2[k].ev===S0[k].ev);
 // ── c5) annulation partielle : déclarée à nouveau (hooks), S-0006 contrôlée depuis → annuler : S-0006 gardée, les autres reviennent
-let o=await page.evaluate(()=>{const T=window.TRACE;const L=T.state.lines.L1;const n=T.rep.apply('L1',5,1e9,'controlee',false,'');const j=L.cond.A.joints.find(x=>x.weldId==='S-0006');j.events.push({type:'controle',by:'ethan',at:new Date(),data:{result:'OK',mode:'Visuel'},photos:[]});
+let o=await page.evaluate(()=>{const T=window.TRACE;const L=T.state.lines.L1;const n=T.rep.apply('L1',5,1e9,'soudee','');const j=L.cond.A.joints.find(x=>x.weldId==='S-0006');j.events.push({type:'controle',by:'ethan',at:new Date(),data:{result:'OK',mode:'Visuel'},photos:[]});
   const id=j.events.find(e=>e.type==='reprise').data.decl;const R=T.rep.cancel(id);return {n,R,s6:j.status,s7:L.cond.A.joints.find(x=>x.weldId==='S-0007').status};});
-console.log('c5) annulation partielle :',JSON.stringify(o));C.c5=o.n===13&&o.R.n===12&&o.R.kept===1&&o.s6==='controlee'&&o.s7==='a_souder';
+console.log('c5) annulation partielle :',JSON.stringify(o));C.c5=o.n===13&&o.R.n===12&&o.R.kept===1&&o.s6==='soudee'&&o.s7==='a_souder';
 // ── c6) « Toute la ligne » (Soudées, sans fils) : tout ce qui est encore à souder sur la ligne ; S-0003 / S-0006 déjà saisies
 await page.evaluate(()=>window.TRACE.rep.start());await page.waitForTimeout(150);await tapAt(page,20);await page.click('#slideBar [data-rp="all"]');await page.waitForTimeout(300);
-const modal6=await page.evaluate(()=>(document.getElementById('modal')||{}).textContent.replace(/[\s  ]+/g,' '));await page.click('#rpSt .chip[data-v="soudee"]');await page.click('#rpGo');await page.waitForTimeout(400);const S6=await st(page);
-console.log('c6) toute la ligne :',JSON.stringify({m:modal6.slice(0,200),n:Object.values(S6).filter(x=>x.ev.endsWith('reprise')).length}));
-C.c6=/Toute la ligne/.test(modal6)&&/14 soudures à souder/.test(modal6)&&/2 déjà saisies/.test(modal6)&&Object.keys(S6).filter(k=>S6[k].s==='soudee'&&S6[k].ev==='reprise'&&S6[k].w==='a_raccorder').length===14;
+const modal6=await page.evaluate(()=>(document.getElementById('modal')||{}).textContent.replace(/[\s  ]+/g,' '));
+await page.click('#rpSt .rp-c[data-v="manchonnee"]');const g6m=await page.evaluate(()=>document.getElementById('rpGo').textContent);await page.click('#rpSt .rp-c[data-v="soudee"]');const g6s=await page.evaluate(()=>document.getElementById('rpGo').textContent);
+await page.click('#rpGo');await page.waitForTimeout(400);const S6=await st(page);
+console.log('c6) toute la ligne :',JSON.stringify({m:modal6.slice(0,260),g6m,g6s,n:Object.values(S6).filter(x=>x.ev.endsWith('reprise')).length}));
+C.c6=/Toute la ligne/.test(modal6)&&/14 soudures passent en soudure finie/.test(modal6)&&/2 déjà soudées \(ou à reprendre\) : ne bougent pas/.test(modal6)&&/Déclarer 16 soudures/.test(g6m)&&/Déclarer 14 soudures/.test(g6s)&&Object.keys(S6).filter(k=>S6[k].s==='soudee'&&S6[k].ev==='reprise'&&S6[k].w==='a_raccorder').length===14;
 // ── c7) tout est déjà saisi → « Rien à déclarer »
 await page.evaluate(()=>window.TRACE.rep.start());await page.waitForTimeout(150);await tapAt(page,20);await page.click('#slideBar [data-rp="all"]');await page.waitForTimeout(300);
-const t7=await page.evaluate(()=>({toast:(document.getElementById('toast')||{}).textContent||'',modal:!!document.querySelector('#modal #rpGo')}));console.log('c7) rien à déclarer :',JSON.stringify(t7));C.c7=/Rien à déclarer : les 16 soudures du tronçon sont déjà saisies/.test(t7.toast)&&!t7.modal;
+const m7=await page.evaluate(()=>{const g=document.getElementById('rpGo');return {p:(document.getElementById('rpTxt')||{}).textContent||'',dis:g?g.disabled:null};});
+await page.click('#rpSt .rp-c[data-v="manchonnee"]');const g7=await page.evaluate(()=>{const g=document.getElementById('rpGo');return {t:g.textContent,dis:g.disabled};});await page.click('#rpGo');await page.waitForTimeout(400);
+await page.evaluate(()=>window.TRACE.rep.start());await page.waitForTimeout(150);await tapAt(page,20);await page.click('#slideBar [data-rp="all"]');await page.waitForTimeout(300);
+const t7=await page.evaluate(()=>({toast:(document.getElementById('toast')||{}).textContent||'',modal:!!document.querySelector('#modal #rpGo')}));console.log('c7) rien à déclarer :',JSON.stringify({m7,g7,t7}));
+C.c7=/Rien à déclarer en soudure finie : les 16 soudures sont déjà à ce stade/.test(m7.p)&&m7.dis===true&&/Déclarer 16 soudures/.test(g7.t)&&g7.dis===false&&/Rien à déclarer : les 16 soudures du tronçon sont déjà manchonnées \(ou à reprendre\)/.test(t7.toast)&&!t7.modal;
 // ── c10) calage : toucher à PK 23,2 (la soudure est au PK 24) → début calé sur elle ; « Jusqu'au bout » : elle est comprise
 await page.evaluate(()=>{const T=window.TRACE;const L=T.state.lines.L1;['A','R'].forEach(c=>L.cond[c].joints.forEach(j=>{j.status='a_souder';j.events=[];j.wire='a_raccorder';delete j.steps;}));L._jm=null;T.renderAll();});
 const wpk=await page.evaluate(()=>{const T=window.TRACE;const L=T.state.lines.L1;return L.cond.A.joints.map((j,i)=>({id:j.weldId,m:j.m}));});
@@ -72,7 +85,7 @@ const w24=wpk.find(x=>Math.abs(x.m-24)<0.6)||wpk[2];
 await page.evaluate(()=>window.TRACE.rep.start());await page.waitForTimeout(150);await tapAt(page,(w24.m||24)-0.8);const bar10=await page.evaluate(()=>(document.getElementById('slideBar')||{}).textContent||'');const pose10=await page.evaluate(()=>JSON.parse(JSON.stringify(window.TRACE.rep.pose()||{})));
 await page.click('#slideBar [data-rp="end"]');await page.waitForTimeout(300);await page.click('#rpGo');await page.waitForTimeout(400);const S10=await st(page);
 console.log('c10) calage :',JSON.stringify({w24,pose10,bar:bar10.slice(0,90),s:S10[w24.id]}));
-C.c10=!!pose10.a&&Math.abs(pose10.a.m-w24.m)<0.15&&pose10.a.weldId===w24.id&&S10[w24.id].s==='manchonnee';
+C.c10=!!pose10.a&&Math.abs(pose10.a.m-w24.m)<0.15&&pose10.a.weldId===w24.id&&S10[w24.id].s==='soudee';
 // ── c11) soudures choisies une à une : deux de l'aller, une du retour → déclarées ; la liste dit « choisies une à une » ; ↶ annuler
 await page.evaluate(()=>{const T=window.TRACE;const L=T.state.lines.L1;['A','R'].forEach(c=>L.cond[c].joints.forEach(j=>{j.status='a_souder';j.events=[];j.wire='a_raccorder';delete j.steps;}));T.renderAll();});
 await page.evaluate(()=>window.TRACE.rep.start());await page.waitForTimeout(150);
@@ -83,10 +96,17 @@ await page.click('#rpGo');await page.waitForTimeout(400);const S11=await st(page
 await page.evaluate(()=>window.TRACE.rep.start());await page.waitForTimeout(150);await page.click('#slideBar [data-rp="list"]');await page.waitForTimeout(300);const list11=await page.evaluate(()=>(document.getElementById('modal')||{}).textContent.replace(/[\s  ]+/g,' '));
 await page.evaluate(()=>{const b=document.querySelector('#modal [data-rpx]');if(b)b.click();});await page.waitForTimeout(400);const S11b=await st(page);await page.evaluate(()=>{try{window.TRACE.closeSheet&&0;}catch(e){}const x=document.querySelector('#slideBar [data-rp="cancel"]');if(x)x.click();});
 console.log('c11) une à une :',JSON.stringify({bar:bar11.slice(0,140),ring,modal:modal11.slice(0,160),ids11,s:ids11.map(k=>S11[k].s),list:list11.slice(0,200),back:ids11.map(k=>S11b[k].s)}));
-C.c11=/3 soudures choisies/.test(bar11)&&ring>=3&&/3 soudures choisies/.test(modal11)&&ids11.slice(0,3).every(k=>S11[k].s==='manchonnee')&&S11[ids11[3]].s==='a_souder'&&/choisies une à une · 3 soudures/.test(list11)&&ids11.every(k=>S11b[k].s==='a_souder');
+C.c11=/3 soudures choisies/.test(bar11)&&ring>=3&&/3 soudures choisies/.test(modal11)&&ids11.slice(0,3).every(k=>S11[k].s==='soudee')&&S11[ids11[3]].s==='a_souder'&&/choisies une à une · 3 soudures en soudure finie/.test(list11)&&ids11.every(k=>S11b[k].s==='a_souder');
 // ── c12) un « m » faux sur une soudure (soudure ajoutée / coulissée) : le PK vient de sa position sur le plan → elle est comprise
 const o12=await page.evaluate(()=>{const T=window.TRACE;const L=T.state.lines.L1;const j=L.cond.A.joints[3];const m0=j.m;j.m=undefined;L._jm=null;const R=T.rep.range('L1',m0-0.5,m0+0.5);j.m=m0;return {id:j.weldId,todo:R.todo};});
 console.log('c12) PK projeté :',JSON.stringify(o12));C.c12=o12.todo.includes(o12.id);
+// ── c13) cas S0057 : une soudure ENTAMÉE (étape 1 cochée + photo, encore « à souder ») se déclare ; ↶ annuler la remet comme avant, ce qui était saisi reste
+const o13=await page.evaluate(()=>{const T=window.TRACE;const L=T.state.lines.L1;['A','R'].forEach(c=>L.cond[c].joints.forEach(j=>{j.status='a_souder';j.events=[];j.wire='a_raccorder';delete j.steps;j.photos=[];}));
+  const j=L.cond.A.joints[2];j.steps={1:{done:true,by:'karim',at:new Date().toISOString()}};j.photos=[{id:'ph1',at:new Date().toISOString()}];j.events.push({type:'photo',by:'karim',at:new Date(),data:{},photos:[]});
+  const R0=T.rep.range('L1',0,1e9,'soudee');const n=T.rep.apply('L1',0,1e9,'soudee','');const s1=j.status;const id=j.events.find(e=>e.type==='reprise').data.decl;const R=T.rep.cancel(id);
+  return {id:j.weldId,inTodo:R0.todo.includes(j.weldId),R0n:R0.todo.length,n,s1,R,s2:j.status,steps:!!(j.steps&&j.steps[1]&&j.steps[1].done),ph:(j.photos||[]).length,ev:j.events.map(e=>e.type).join('+')};});
+console.log('c13) soudure entamée :',JSON.stringify(o13));
+C.c13=o13.inTodo&&o13.R0n===16&&o13.n===16&&o13.s1==='soudee'&&o13.R.n===16&&o13.R.kept===0&&o13.s2==='a_souder'&&o13.steps&&o13.ph===1&&o13.ev==='photo';
 await ctx.close();
 // ── c8) téléphone 390 : la barre et la fenêtre tiennent
 ({ctx,page}=await mk({width:390,height:844},'ethan'));await page.evaluate(()=>window.TRACE.rep.start());await page.waitForTimeout(150);await tapAt(page,5);

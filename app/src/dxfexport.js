@@ -5,7 +5,8 @@
 //   (Lambert 93…), sinon les coordonnées du plan (repère local, signalé).
 // Format DXF R12 (AC1009, texte) : lu par AutoCAD, BricsCAD, DraftSight, LibreCAD, QGIS… ; unités : mètres (défaut) ou millimètres.
 // Calques : SCR_ALLER (rouge) · SCR_RETOUR (bleu) · SCR_SOUDURES (n° + cercle) · SCR_EXTREMITES (SST, raccordements, fins de ligne) · SCR_PIECES (coudes, tés,
-// réductions, vannes, kits) · SCR_TEXTES (nom et DN des lignes) · SCR_TRONCONS (bande + nom de chaque tronçon).
+// réductions, vannes, kits) · SCR_TEXTES (nom et DN des lignes) · SCR_TRONCONS (bande + nom de chaque tronçon) — 10/12 (Ethan : « les phases par-dessus le
+// réseau, on s'en fiche ») : SCR_TRONCONS seulement si on le demande (case décochée d'office), le calque n'est même pas déclaré sinon.
 // LOGIQUE PURE (testée dans Node : test/unit_troncons.mjs). Entrée : {lines (lignes de session : cond.A / cond.R → els [{kind, dn, m0, m1, axis:[[{x,y}…]]}], joints
 // [{idx, weldId, sst, endType}]), name, origin {x0, y1} | null, geo {aff:{a,b,c,d,e,f}} | null, troncons [{id, name, color, tr}], opts {soudures, pieces, textes,
 // troncons, extremites, mm}} → le texte du fichier.
@@ -22,7 +23,7 @@ export function dxfTransform(o){o=o||{};const k=o.opts&&o.opts.mm?1000:1;const O
   if(O&&isFinite(+O.x0)&&isFinite(+O.y1))return {kind:'origine',f:(x,y)=>[(+O.x0+x)*k,(+O.y1-y)*k]};
   const A=o.geo&&o.geo.aff;if(A&&['a','b','c','d','e','f'].every(c=>isFinite(+A[c])))return {kind:'geo',f:(x,y)=>[(A.a*x+A.b*y+A.e)*k,(A.c*x+A.d*y+A.f)*k]};
   return {kind:'local',f:(x,y)=>[x*k,-y*k]};}
-export function dxfOf(o){o=o||{};const opts=Object.assign({soudures:true,pieces:true,textes:true,troncons:true,extremites:true,mm:false},o.opts||{});const TF=dxfTransform(Object.assign({},o,{opts}));const k=opts.mm?1000:1;
+export function dxfOf(o){o=o||{};const opts=Object.assign({soudures:true,pieces:true,textes:true,troncons:false,extremites:true,mm:false},o.opts||{});const TF=dxfTransform(Object.assign({},o,{opts}));const k=opts.mm?1000:1;
   const dec=opts.mm?1:3;const F=v=>(Math.round(v*Math.pow(10,dec))/Math.pow(10,dec)).toFixed(dec);
   const out=[];const P=(c,v)=>{out.push(String(c));out.push(String(v));};let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;const ext=(X,Y)=>{if(X<x0)x0=X;if(Y<y0)y0=Y;if(X>x1)x1=X;if(Y>y1)y1=Y;};
   const ents=[];const E=(c,v)=>{ents.push(String(c));ents.push(String(v));};
@@ -66,7 +67,8 @@ export function dxfOf(o){o=o||{};const opts=Object.assign({soudures:true,pieces:
     P(14,'1.0');P(24,'1.0');P(15,'1.0');P(25,'1.0');P(16,'0.0');P(26,'0.0');P(36,'1.0');P(17,'0.0');P(27,'0.0');P(37,'0.0');P(40,F(vh));P(41,AR.toFixed(2));P(42,'50.0');P(43,'0.0');P(44,'0.0');P(50,'0.0');P(51,'0.0');
     P(71,0);P(72,1000);P(73,1);P(74,3);P(75,0);P(76,0);P(77,0);P(78,0);P(0,'ENDTAB');
   P(0,'TABLE');P(2,'LTYPE');P(70,1);P(0,'LTYPE');P(2,'CONTINUOUS');P(70,0);P(3,'Solid line');P(72,65);P(73,0);P(40,'0.0');P(0,'ENDTAB');
-  P(0,'TABLE');P(2,'LAYER');P(70,DXF_LAYERS.length+1);P(0,'LAYER');P(2,'0');P(70,0);P(62,7);P(6,'CONTINUOUS');DXF_LAYERS.forEach(([n,c])=>{P(0,'LAYER');P(2,n);P(70,0);P(62,c);P(6,'CONTINUOUS');});P(0,'ENDTAB');
+  const LAYS=DXF_LAYERS.filter(([n])=>n!=='SCR_TRONCONS'||opts.troncons);
+  P(0,'TABLE');P(2,'LAYER');P(70,LAYS.length+1);P(0,'LAYER');P(2,'0');P(70,0);P(62,7);P(6,'CONTINUOUS');LAYS.forEach(([n,c])=>{P(0,'LAYER');P(2,n);P(70,0);P(62,c);P(6,'CONTINUOUS');});P(0,'ENDTAB');
   P(0,'TABLE');P(2,'STYLE');P(70,1);P(0,'STYLE');P(2,'STANDARD');P(70,0);P(40,'0.0');P(41,'1.0');P(50,'0.0');P(71,0);P(42,'2.5');P(3,'txt');P(4,'');P(0,'ENDTAB');
   P(0,'TABLE');P(2,'APPID');P(70,1);P(0,'APPID');P(2,'ACAD');P(70,0);P(0,'ENDTAB');
   P(0,'ENDSEC');P(0,'SECTION');P(2,'BLOCKS');P(0,'ENDSEC');

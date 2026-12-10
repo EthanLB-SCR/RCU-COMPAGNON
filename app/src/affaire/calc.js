@@ -222,6 +222,79 @@
     return { prov: prov, reel: reel, horsChantier: horsCh, moisGL: moisGL, manque: manque, encadrement: encadrement };
   };
 
+  /* ---------- 10/12 (Ethan : « par chantier via le reporting, mais clair et facile à comprendre : état des chantiers, à démarrer, en cours, en cours de
+     finalisation, finalisé ; quand on rentre dans un chantier, les comptes du chantier, le facturé réel, le facturé produit, les heures et dépenses, des comptes
+     par mois, les BDC ») — les 4 états se calculent tout seuls :
+     · finalisé = Terminé (facturé à 100 %, RG comprise, bascule validée) ;
+     · en finalisation = « travaux finis » posé (réception) : reste la RG, les réserves, la dernière facture ;
+     · à démarrer = gagnée, rien de pointé, rien de facturé (une commande passée avant le démarrage ne compte pas : c'est la préparation) ;
+     · en cours = le reste. */
+  C.ETATS4 = [
+    { id: 'a_demarrer', nom: 'À démarrer', un: 'À démarrer', pt: 'info' },
+    { id: 'en_cours', nom: 'En cours', un: 'En cours', pt: 'en-cours' },
+    { id: 'finalisation', nom: 'En finalisation', un: 'En finalisation', pt: 'a-valider' },
+    { id: 'finalise', nom: 'Finalisés', un: 'Finalisé', pt: 'ok' }
+  ];
+  C.activite = function (a) {
+    var code = a.code;
+    return D().heures.some(function (e) { return e.a === code && e.h > 0; }) || D().factures.some(function (x) { return x.a === code; }) || !!D().soldesOuverture[code];
+  };
+  C.etat4 = function (a) {
+    if (a.statut === 'termine') { return 'finalise'; }
+    if (a.travauxFinis) { return 'finalisation'; }
+    return C.activite(a) ? 'en_cours' : 'a_demarrer';
+  };
+  C.etat4Nom = function (id) { var e = C.ETATS4.find(function (x) { return x.id === id; }); return e ? e.un : id; };
+  /* Production à l'avancement de Tracé (indicatif) et reste à facturer estimé = ce qui est produit sur le terrain et pas encore passé en facture. */
+  C.prodAvancement = function (a) { var av = C.avancement(a); return av == null ? null : C.marche(a) * av; };
+  C.aFacturer = function (a) { var p = C.prodAvancement(a); return p == null ? null : p - C.cumul(a.code, null).prod; };
+  /* Les comptes du chantier MOIS PAR MOIS : heures, main-d'œuvre, équipements, achats, débours, facturé, produit, résultat (produit − débours), cumul. */
+  C.parMois = function (code) {
+    var auj = D().aujourdhui, ms = {};
+    D().heures.forEach(function (e) { if (e.a === code) { ms[e.m] = 1; } });
+    D().depenses.forEach(function (d) { if (d.a === code && d.date) { ms[C.mois(d.date)] = 1; } });
+    D().factures.forEach(function (f) { if (f.a === code && f.date) { ms[C.mois(f.date)] = 1; } });
+    D().equipements.forEach(function (eq) { var pl = D().planning[eq.id] || {}; Object.keys(pl).forEach(function (j) { if (pl[j] === code && j <= auj) { ms[C.mois(j)] = 1; } }); });
+    var cum = 0;
+    return Object.keys(ms).filter(function (m) { return /^\d{4}-\d{2}$/.test(m); }).sort().map(function (m) {
+      var per = C.periode(m, m), d = C.debours(code, per), c = C.cumul(code, per);
+      var x = { m: m, h: d.mo.h, nv: d.mo.nv, mo: d.mo.montant, equip: d.equip.montant, achats: d.achats, deb: d.total, fact: c.fact, prod: c.prod, nFact: c.n };
+      x.res = x.prod - x.deb; cum += x.res; x.cumRes = cum; return x;
+    });
+  };
+  /* Dépenses de l'agence hors débours des chantiers : frais généraux saisis dans l'appli (natures « toujours FG », dépenses ou notes de frais imputées aux FG,
+     notes de frais hors chantier). Les FG chantier sont aussi provisionnés par chaque heure (dans le coût complet) : on compare les deux. */
+  C.agenceDe = function (d) { if (d.ag) { return d.ag; } var a = d.a ? C.aff(d.a) : null; return a ? a.agence : ''; };
+  C.fgAgence = function (ag, per) {
+    var out = { lignes: [], total: 0, parNature: {} };
+    D().depenses.forEach(function (d) {
+      if (C.agenceDe(d) !== ag || !d.date || !C.dansPeriode(per, C.mois(d.date))) { return; }
+      if (d.a && C.aff(d.a) && !C.versFG(d)) { return; }
+      out.lignes.push(d); out.total += d.ht;
+      var x = out.parNature[d.nature] || (out.parNature[d.nature] = { nature: C.nature(d.nature) || { id: d.nature, nom: d.nature }, lignes: [], total: 0 });
+      x.lignes.push(d); x.total += d.ht;
+    });
+    return out;
+  };
+  /* Toutes les dépenses et le CA d'une agence sur la période : chantiers (main-d'œuvre au coût complet, équipements, achats) + frais généraux saisis. */
+  C.toutAgence = function (ag, per) {
+    var t = { fact: 0, prod: 0, mo: 0, h: 0, equip: 0, achats: 0, provFgch: 0, provFgst: 0, provSin: 0, hHors: 0, sinistre: 0, nCh: 0 };
+    D().affaires.forEach(function (a) {
+      if (a.agence !== ag) { return; }
+      var d = C.debours(a.code, per), c = C.cumul(a.code, per.ouverture ? C.periode(null, per.a) : per);
+      if (a.type === 'depot') { t.hHors += d.mo.h; return; }
+      if (a.type === 'sinistre') { t.sinistre += d.total; return; }
+      if (!c.n && !d.total) { return; }
+      t.nCh++; t.fact += c.fact; t.prod += c.prod; t.mo += d.mo.montant; t.h += d.mo.h; t.equip += d.equip.montant; t.achats += d.achats + (d.ouverture ? d.ouverture.debours : 0);
+      t.provFgch += d.mo.prov.fgch; t.provFgst += d.mo.prov.fgst; t.provSin += d.mo.prov.sin;
+    });
+    var fg = C.fgAgence(ag, per);
+    t.fg = fg.total; t.fgDetail = fg; t.debChantiers = t.mo + t.equip + t.achats; t.resChantiers = t.prod - t.debChantiers; t.ecartFg = t.provFgch - t.fg;
+    return t;
+  };
+  /* Bons de commande d'un chantier (adaptateur : D.bdc) */
+  C.bdcDe = function (code) { return (D().bdc || []).filter(function (b) { return b.a === code; }).sort(function (x, y) { return String(y.date).localeCompare(String(x.date)); }); };
+
   /* ---------- Formats ---------- */
   var f0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }), f2 = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   C.eur = function (n, dec) { if (n == null || isNaN(n)) { return '—'; } return (dec || (Math.abs(n) < 100 && n % 1) ? f2.format(n) : f0.format(Math.round(n))) + ' €'; };

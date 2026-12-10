@@ -87,6 +87,18 @@ export const PERMS=[
  ['rh.nav','RH : contrôler les navettes (semaines lissées, réglage à la main, choix « reporter ou prime » en fin de mois) — d\'office : responsables d\'exploitation, RH, assistante RH','🧑‍💼 Ressources humaines'], // 10/11 nuit (Ethan : « la RH ou le responsable d'exploitation »)
  ['affaires.view','Affaires : voir les affaires, chiffrages, situations et facturation','💼 Affaire et commerce'], // nuit 09→10/10 : volet commerce (chargés d'affaires, direction, exploitation)
  ['affaires.edit','Affaires : créer et modifier (affaire, DCE, chiffrage, situations, facturation)','💼 Affaire et commerce'],
+ ['achats.bdc','Bons de commande : en faire (au-delà du plafond du poste, réglé dans Affaire → Réglages, le bon part en validation chez le N+1) — d\'office : chefs de chantier, conducteurs, responsables d\'exploitation, de secteur, des opérations, directeur technique, gérant, référent magasin','💼 Affaire et commerce'], // 10/12 (Ethan, Word 09/12 soir L25)
+ ['achats.bdcTous','Bons de commande : voir tous les bons de toutes les agences — d\'office : responsable des opérations','💼 Affaire et commerce'],
+ /* 10/12 (Ethan, Word du 09/12 soir, L15 : « Chantier est détaillé avec 23 sous-catégories mais que 2 dans Pilotage, alors qu'il y a bien plus d'onglets ») : une fonction
+    par rubrique de Pilotage. Sans réglage, chacune suit les droits d'aujourd'hui (DERIV) : rien ne change tant que l'administrateur ne la règle pas */
+ ['pil.objectifs','Pilotage : objectifs des équipes (missions par chantier, équipe, jour)','🧭 Pilotage'],
+ ['pil.agenda','Pilotage : « Ma semaine » (visites, réunions, rendez-vous, Outlook)','🧭 Pilotage'],
+ ['pil.prod','Pilotage : production par équipe (heures, production, objectifs)','🧭 Pilotage'],
+ ['pil.paie','Pilotage : variables de paie, rapport RH','🧭 Pilotage'],
+ ['pil.gd','Pilotage : grands déplacements','🧭 Pilotage'],
+ ['pil.frais','Pilotage : notes de frais à valider et classer','🧭 Pilotage'],
+ ['pil.dem','Pilotage : demandes de matériel des équipes (commander, recevoir, remettre)','🧭 Pilotage'],
+ ['pil.secu','Pilotage : sécurité (quart d\'heure, contrôles chantier, habilitations de l\'équipe)','🧭 Pilotage'], // 10/12 (Ethan : « une vue spéciale pour voir tous les BDC, tous les secteurs »)
  ['prix.edit','Base de prix SCR : modifier (taux, cadences, fournitures, paramètres, paniers) — d\'office : le gérant ; les autres au cas par cas','💼 Affaire et commerce'], // 13/10 (Ethan) : « consultable et modifiable par moi, [le responsable commercial] et le gérant »
  ['flotte.manage','Flotte : parc véhicules, contrôles, affectations, alertes','🚐 Flotte'], // nuit 09→10/10 : responsable flotte, direction, exploitation
  ['mag.manage','Magasin : préparer et remettre les demandes, stock, réceptions, inventaire, catalogue et prix — d\'office : le référent magasin','📦 Magasin'], // 14/10 nuit : module magasin (Parc → Magasin)
@@ -96,8 +108,13 @@ export const STEP_PERMS=['weld.step1','weld.step2','weld.step3','weld.step4'];
 export const PENDING=new Set([]); // 09/10 : tous les droits déclarés sont appliqués (plan.view à l'ouverture, dh.measure sur les états DH, pointage.*, qse.sign / manage, team.view sur la liste des personnes)
 const GROUPS=[...new Set(PERMS.map(p=>p[2]))]; /* 24/11 (Ethan, L35 : « réorganiser tout ce qui est droit admin, par module / fonctionnalité des modules ») : un groupe = un module */
 const G_ANNUL='↶ Chantier · annulations';
-const ALL=Object.fromEntries(PERMS.map(([k])=>[k,true]));
-const pick=(...ks)=>Object.fromEntries(PERMS.map(([k])=>[k,ks.includes(k)]));
+/* 10/12 : droits « dérivés » — tant qu'un poste (ou une personne) ne les règle pas, ils valent ce que donnaient les droits d'avant (l'un des droits de la liste) ;
+   absents des défauts des postes (ALL, pick) */
+const PIL_ANY=['planning.edit','pointage.validate','qse.manage']; /* 10/12 (régression) : ceux qui ouvrent Pilotage (app.js okX) — objectifs, agenda, production et sécurité s'y affichaient pour tous */
+export const DERIV={'pil.objectifs':PIL_ANY,'pil.agenda':PIL_ANY,'pil.prod':PIL_ANY,'pil.paie':['planning.edit','rh.voir','rh.edit'],'pil.gd':['planning.edit','rh.voir','rh.edit'],'pil.frais':['planning.edit','affaires.edit'],'pil.dem':['planning.edit','affaires.edit','mag.manage'],'pil.secu':PIL_ANY};
+const DERIVK=new Set(Object.keys(DERIV));
+const ALL=Object.fromEntries(PERMS.filter(([k])=>!DERIVK.has(k)).map(([k])=>[k,true]));
+const pick=(...ks)=>Object.fromEntries(PERMS.filter(([k])=>!DERIVK.has(k)||ks.includes(k)).map(([k])=>[k,ks.includes(k)]));
 const SOCLE=['plan.view','conv.post','qse.sign','team.view']; // ce que tout salarié a — le pointage n'en fait plus partie (Ethan 09/10 soir : « seuls certains chefs de chantier et tous les opérateurs pointent des heures, tous les autres non »)
 const PT=['pointage.self']; // opérateurs : soudeur, tuyauteur, manchonneur, activités spécifiques, chauffeur d'engin, aide ; chef de chantier : compte par compte (ajustement personnel dans Administrateur)
 const NOPT={'pointage.self':false};
@@ -129,6 +146,7 @@ const RH_VOIR=['gerant','dir_adjointe','dir_technique','resp_rh','assist_rh','ch
 Object.keys(DEFAULT_RIGHTS).forEach(k=>{DEFAULT_RIGHTS[k]={...DEFAULT_RIGHTS[k],'rh.voir':RH_VOIR.includes(k),'rh.edit':RH_EDIT.includes(k)};});
 const RH_ABS=['resp_secteur','resp_exploitation','resp_rh','assist_rh','charge_dev_rh'];Object.keys(DEFAULT_RIGHTS).forEach(k=>{DEFAULT_RIGHTS[k]={...DEFAULT_RIGHTS[k],'rh.abs':RH_ABS.includes(k),'rh.nav':RH_ABS.includes(k)};}); /* 10/11 nuit : rh.nav = même liste (sql/navettes_1011.sql, can_rh()) */ /* 10/11 (Ethan) : absences et congés saisis par le responsable d'exploitation, la RH et l'assistante RH — même liste côté serveur : sql/rh_1011.sql, can_rh() */ // contrats, compteurs, cas forcés : gérant + direction voient, RH modifient ; l'administrateur (Ethan) a tout
 Object.keys(DEFAULT_RIGHTS).forEach(k=>{DEFAULT_RIGHTS[k]={...DEFAULT_RIGHTS[k],'mag.manage':k==='referent_magasin'};});
+const BDC_FAIT=['gerant','dir_technique','resp_secteur','resp_exploitation','resp_operations','conducteur','chef','referent_magasin'];Object.keys(DEFAULT_RIGHTS).forEach(k=>{DEFAULT_RIGHTS[k]={...DEFAULT_RIGHTS[k],'achats.bdc':BDC_FAIT.includes(k),'achats.bdcTous':k==='resp_operations'};}); /* 10/12 (Ethan, L25) : qui fait des bons de commande ; la vue de tous les bons : le responsable des opérations (les autres au cas par cas) */
 const COM_PUB=['gerant','resp_secteur','resp_exploitation'];Object.keys(DEFAULT_RIGHTS).forEach(k=>{DEFAULT_RIGHTS[k]={...DEFAULT_RIGHTS[k],'com.publier':COM_PUB.includes(k)};}); // 07/12 : publier dans Communication interne — d'office le gérant et les responsables d'exploitation ; les noms (communication, bureau) : ajustement personnel dans Réglages → Accès (aucun nom dans le code) // 14/10 nuit : magasin = le référent magasin d'office ; l'administrateur a tout ; les autres par ajustement (Administrateur)
 // plafond par type de compte : un intérimaire garde le pur opérationnel, un visiteur regarde
 export const TYPE_CAP={
@@ -142,7 +160,9 @@ export const ADMIN_SEED=['elebihan@scr-soudure.fr']; // Ethan : administrateur d
 const PRKEY='trace:posteRights';let PR={};let prVer=0;
 function loadLocalPR(){try{PR=JSON.parse(localStorage.getItem(PRKEY)||'{}')||{};}catch(e){PR={};}if(typeof PR!=='object'||Array.isArray(PR))PR={};prVer++;}
 export async function loadPosteRights(){if(!A||!A.sync||!A.sync.getSetting||!A.state.cloudUser)return false;try{const v=await A.sync.getSetting('poste_rights');if(v&&typeof v==='object'&&!Array.isArray(v)){PR=v;try{localStorage.setItem(PRKEY,JSON.stringify(PR));}catch(e){}prVer++;cache.key='';return true;}}catch(e){console.warn(e);}return false;}
-export function posteRights(poste){const b=DEFAULT_RIGHTS[poste]||DEFAULT_RIGHTS.autre;const o=PR[poste]||{};const out={};PERMS.forEach(([k])=>out[k]=o[k]!==undefined?!!o[k]:!!b[k]);return out;}
+const posteExplicit=(poste,k)=>(PR[poste]||{})[k]!==undefined||(DEFAULT_RIGHTS[poste]||DEFAULT_RIGHTS.autre)[k]!==undefined;
+export function posteRights(poste){const b=DEFAULT_RIGHTS[poste]||DEFAULT_RIGHTS.autre;const o=PR[poste]||{};const out={};PERMS.forEach(([k])=>out[k]=o[k]!==undefined?!!o[k]:!!b[k]);
+  Object.keys(DERIV).forEach(k=>{if(!posteExplicit(poste,k))out[k]=DERIV[k].some(x=>out[x]);});return out;}
 export const posteDiff=poste=>Object.keys(PR[poste]||{}).filter(k=>k==='undo.credits'||PERMS.some(p=>p[0]===k)); // droits du poste qui s'écartent des défauts SCR
 export const defaultCredits=poste=>DEFAULT_CREDITS[poste]!==undefined?DEFAULT_CREDITS[poste]:0;
 export function posteCredits(poste){const o=PR[poste]||{};const v=o['undo.credits'];return typeof v==='number'&&isFinite(v)?Math.max(0,Math.round(v)):defaultCredits(poste);}
@@ -167,6 +187,7 @@ export function effectiveRights(acc){const out={};if(!acc||acc.active===false){P
   if(acc.admin){PERMS.forEach(([k])=>out[k]=true);return out;}
   const base=posteRights(acc.poste);const cap=TYPE_CAP[acc.type]||null;
   PERMS.forEach(([k])=>{let v=!!base[k];if(cap&&cap[k]===false)v=false;if(acc.rights&&acc.rights[k]!==undefined)v=!!acc.rights[k];out[k]=v;}); // un ajustement personnel passe au-dessus du plafond : c'est l'administrateur qui décide
+  Object.keys(DERIV).forEach(k=>{if(!(acc.rights&&acc.rights[k]!==undefined)&&!posteExplicit(acc.poste,k))out[k]=DERIV[k].some(x=>out[x]);}); /* 10/12 : dérivé des droits EFFECTIFS (plafond et ajustements compris) */
   return out;}
 // d'où vient un droit : admin · perso+ · perso- · plafond · poste · poste-
 export function rightOrigin(acc,k){if(!acc||acc.active===false)return 'inactif';if(acc.admin)return 'admin';if(acc.rights&&acc.rights[k]!==undefined)return acc.rights[k]?'perso+':'perso-';if(!posteRights(acc.poste)[k])return 'poste-';const cap=TYPE_CAP[acc.type];if(cap&&cap[k]===false)return 'plafond';return 'poste';}
@@ -403,15 +424,25 @@ const FN=[
  {id:'nav',t:'Navettes de paie : contrôler',r:null,w:'rh.nav',L:{lecture:'Non',ecriture:'Oui'}},
  {id:'affaires',t:'Affaires : chiffrages, situations, facturation',r:'affaires.view',w:'affaires.edit'},
  {id:'prix',t:'Base de prix SCR',r:null,w:'prix.edit',L:{lecture:'Non',ecriture:'Modifie'}},
+ {id:'bdc',t:'Bons de commande : en faire',r:null,w:'achats.bdc',L:{lecture:'Non',ecriture:'Oui'},d:'Au-delà du plafond du poste (Affaire → Réglages → Plafonds), le bon part en validation chez le N+1 (Organisation).'},
+ {id:'bdcTous',t:'Bons de commande : voir ceux de toutes les agences',r:null,w:'achats.bdcTous',L:{lecture:'Non',ecriture:'Oui'},d:'Sans ce droit : ses bons, ceux de ses chantiers, de son secteur (responsables) et ceux à valider.'},
  {id:'flotte',t:'Flotte : véhicules, contrôles, affectations',r:null,w:'flotte.manage',L:{lecture:'Non',ecriture:'Gère'}},
  {id:'mag',t:'Magasin : demandes, stock, réceptions',r:null,w:'mag.manage',L:{lecture:'Non',ecriture:'Gère'}},
+ {id:'objectifs',t:'Objectifs des équipes',r:null,w:'pil.objectifs',L:{lecture:'Non',ecriture:'Oui'},d:'Missions par chantier → équipe → jour. Sans réglage : comme « Planning » (écriture).'},
+ {id:'agenda',t:'Ma semaine (agenda, Outlook)',r:null,w:'pil.agenda',L:{lecture:'Non',ecriture:'Oui'}},
+ {id:'prod',t:'Production par équipe',r:null,w:'pil.prod',L:{lecture:'Non',ecriture:'Oui'},d:'Heures de chacun, production de l\'équipe face aux objectifs.'},
+ {id:'paie',t:'Variables de paie · rapport RH',r:null,w:'pil.paie',L:{lecture:'Non',ecriture:'Oui'}},
+ {id:'gd',t:'Grands déplacements',r:null,w:'pil.gd',L:{lecture:'Non',ecriture:'Oui'}},
+ {id:'frais',t:'Notes de frais à valider et classer',r:null,w:'pil.frais',L:{lecture:'Non',ecriture:'Oui'},d:'Valider, classer en dépense du chantier ou hors chantier.'},
+ {id:'dem',t:'Demandes de matériel des équipes',r:null,w:'pil.dem',L:{lecture:'Non',ecriture:'Oui'},d:'Commander, recevoir au magasin, remettre (sans stock).'},
+ {id:'secu',t:'Sécurité : quart d\'heure, contrôles chantier, habilitations',r:null,w:'pil.secu',L:{lecture:'Non',ecriture:'Oui'}},
  {id:'com',t:'Communication interne : publier',r:null,w:'com.publier',L:{lecture:'Lit',ecriture:'Publie'},d:'Tout le monde lit. « Publie » : publie une info (actualités, résultats, événements).'},
 ];
 FN.forEach(f=>{f.g=((PERMS.find(p=>p[0]===(f.w||f.r))||[])[2])||'Autres';});
 /* 09/12 soir (Ethan, L20 : « le principe est vraiment bien mais il faut que ce soit classé par module, un peu mieux rangé ») : les fonctions RANGÉES PAR MODULE
    (l'ordre du menu des modules), et dans Tracé Chantier par thème ; les modules masqués ou non pris n'apparaissent pas. */
 const FN_MOD=[['chantier',[['Plan, dossier, conversation',['chantier','dossier','conv','taches']],['Soudures',['s1','s1for','s2','s3','s4','extra','transfer','corr','undo','undoval']],['Technique',['dh','hydro','stock','phasage','modifs']],['DOE et sécurité',['doe','qse']],['Administration du chantier',['versions','delete']]]],
-  ['concepteur',[['',['tracer']]]],['pilotage',[['',['equipe','valider']]]],['compagnon',[['',['pointer']]]],['rh',[['',['rh','abs','nav']]]],['commerce',[['',['affaires','prix']]]],['equipe',[['',['com']]]],['flotte',[['',['flotte']]]],['magasin',[['',['mag']]]]];
+  ['concepteur',[['',['tracer']]]],['pilotage',[['Planning & objectifs',['equipe','objectifs','agenda']],['Heures & production',['valider','prod','paie','gd','frais']],['Matériel & sécurité',['dem','secu']]]],['compagnon',[['',['pointer']]]],['rh',[['',['rh','abs','nav']]]],['commerce',[['',['affaires','prix']]]],['affaire',[['',['bdc','bdcTous']]]],['equipe',[['',['com']]]],['flotte',[['',['flotte']]]],['magasin',[['',['mag']]]]];
 const fnModOf=id=>{for(const [m,G] of FN_MOD)for(const [,ids] of G)if(ids.includes(id))return m;return 'autres';};
 const FN_LAB={rien:'Rien',lecture:'Lecture',ecriture:'Écriture'};
 const fnShared=f=>f.r==='plan.view'&&f.id!=='chantier'; /* la lecture vient de « Voir les chantiers » */

@@ -26,7 +26,8 @@ const m1 = await page.evaluate(() => ({ tabs: [...document.querySelectorAll('#ho
 await asUser('karim'); await page.evaluate(() => document.getElementById('htEspace').click()); await W(700);
 const m1b = await page.evaluate(() => [...document.querySelectorAll('#eq-app .eq-subs .chip')].map(c => c.dataset.v + ':' + c.textContent.trim()));
 console.log('m1) modules :', J({ m1, m1b }));
-C.m1 = !m1.tabs.includes('htParc') && !m1.tabs.includes('htMag') && m1.tabs.includes('htRh') && !m1.mods.includes('flotte') && !m1.mods.includes('magasin') && m1b.some(x => /^dem:Mes demandes/.test(x)) && !m1b.some(x => /^(mag|vlaisse|vx):/.test(x));
+/* 10/12 (Ethan, L12 : « le magasin doit quand même exister pour la réception des commandes, les déclarer prêtes, les reliquats — pas de stock ») : l'onglet Magasin revient SANS stock */
+C.m1 = !m1.tabs.includes('htParc') && m1.tabs.includes('htMag') && m1.tabs.includes('htRh') && !m1.mods.includes('flotte') && m1.mods.includes('magasin') && m1b.some(x => /^dem:Mes demandes/.test(x)) && !m1b.some(x => /^(mag|vlaisse|vx):/.test(x));
 // ── m2 : RH
 await asUser('ethan'); await page.evaluate(() => document.getElementById('htRh').click()); await W(900);
 const m2 = await page.evaluate(() => ({ tabs: [...document.querySelectorAll('.rh-tabs .btn')].map(b => b.textContent.trim()), txt: (document.getElementById('eq-app') || document.body).innerText }));

@@ -19,6 +19,11 @@
 //  t5  coefficient : jours de soudure (1 équipe) ÷ jours ouvrés ; « Caler la fin » → coef ≤ 1 ; 1 seul jour → coef = jours de soudure, plusieurs équipes
 //  t5b ⚙ Cadences : la base SCR ; DN 150 modifié pour CE chantier → jours recalculés ; ↺ retour à la base
 //  t8  le Phasage masqué (onglet caché, données gardées : la Fourniture / Tronçons les voient)
+// 10/12 (retours de recette d'Ethan, L3 · L4 · L5 · L6 · L7 · L8) :
+//  t1  onglets : 1 · Dossier (la fiche dedans), 2 · Lecture (visionneuse), 3 · Quantités, 4 · Tronçons, 5 · Offre
+//  t4c plus de barre de puces ; la liste à droite (une ligne par tronçon, le choisi ouvert) ne dépasse pas la hauteur du plan ; menu « Tronçon » (téléphone)
+//  t5  coefficient seul (plus de « → N équipes ») ; planning : colonnes Du / Au / Soudure / Ouvrés / Coef, ligne « Ensemble »
+//  t5c équipe type : S / S+T / S+T+P (base SCR) pour le chantier, et pour un tronçon ; ↺ tout remettre ; t5d planning ⛶ plein écran + 📄 PDF
 import { chromium } from 'playwright';
 import { unzipSync, strFromU8 } from 'fflate';
 import fs from 'fs';
@@ -71,12 +76,13 @@ await openAff(N1,'fiche');
 const t1=await page.evaluate(()=>{const ch=[...document.querySelectorAll('#eq-app .eq-filtres [data-v^="tab|"]')];const shown=b=>getComputedStyle(b).display!=='none';return {vis:ch.filter(shown).map(b=>b.textContent.trim()),hid:ch.filter(b=>!shown(b)).map(b=>b.dataset.v),more:!!document.querySelector('#eq-app [data-v="allsteps|"]')};});
 await click('allsteps|');const t1b=await page.evaluate(()=>[...document.querySelectorAll('#eq-app .eq-filtres [data-v^="tab|"]')].filter(b=>getComputedStyle(b).display!=='none').length);await click('allsteps|');
 console.log('t1) onglets :',J({t1,t1b}));
-const t1c=await page.evaluate(()=>({lect:!!document.querySelector('#eq-app #af-lect-in .cm-lcard'),pieces:!!document.querySelector('#eq-app .af-lect-in')}));await click('tab|dossier');const t1d=await page.evaluate(()=>({lect:!!document.querySelector('#eq-app #af-lect-in .cm-lcard')}));
-console.log('t1c) Dossier + Lecture :',J({t1c,t1d}));
-C.t1=J(t1.vis)===J(['Fiche','1 · Dossier','2 · Quantités','3 · Tronçons','4 · Offre','Tracé & chantiers'])&&J(t1.hid.sort())===J(['tab|chiffrage','tab|dpgf','tab|memoire'])&&t1.more&&t1b===9&&t1d.lect;
+/* 10/12 (retour Ethan L3) : la Fiche est en haut de 1 · Dossier ; la Lecture (visionneuse) a retrouvé son onglet */
+const t1c=await page.evaluate(()=>({fiche:!!document.querySelector('#eq-app [data-afin="nom"]'),consult:/La consultation/.test(document.getElementById('eq-app').textContent),lect:!!document.querySelector('#eq-app .cm-lcard'),act:(document.querySelector('#eq-app .eq-filtres .chip.active')||{}).textContent||''}));await click('tab|lecture');const t1d=await page.evaluate(()=>({lect:!!document.querySelector('#eq-app .cm-lcard'),fiche:!!document.querySelector('#eq-app [data-afin="nom"]')}));
+console.log('t1c) Dossier (fiche comprise) + Lecture :',J({t1c,t1d}));
+C.t1=J(t1.vis)===J(['1 · Dossier','2 · Lecture','3 · Quantités','4 · Tronçons','5 · Offre','Tracé & chantiers'])&&J(t1.hid.sort())===J(['tab|chiffrage','tab|dpgf','tab|memoire'])&&t1.more&&t1b===9&&t1c.fiche&&t1c.consult&&!t1c.lect&&/1 · Dossier/.test(t1c.act)&&t1d.lect&&!t1d.fiche;
 // ══ t2 · l'outil, premier tronçon
 await click('tab|troncons');await wait(500);
-const t2a=await page.evaluate(sid=>{const h=document.querySelector('#afTrc .trc');if(!h)return {html:(document.querySelector('#afTrc')||{}).textContent};return {site:h.dataset.trcSite,svg:document.querySelectorAll('.trc .trc-l').length,ks:[...h.querySelectorAll('.trc-head~.trc-ks .trc-k')].map(k=>k.textContent.trim()),hors:!!h.querySelector('.trc-card.hors'),dxf:!!h.querySelector('[data-trc="dxf"]')};},SID);
+const t2a=await page.evaluate(sid=>{const h=document.querySelector('#afTrc .trc');if(!h)return {html:(document.querySelector('#afTrc')||{}).textContent};return {site:h.dataset.trcSite,svg:document.querySelectorAll('.trc .trc-l').length,ks:[...h.querySelectorAll('.trc-head~.trc-ks .trc-k')].map(k=>k.textContent.trim()),hors:!!h.querySelector('.trc-card.hors, .trc-row.hors'),dxf:!!h.querySelector('[data-trc="dxf"]')};},SID);
 await trc('new');const t2b=await page.evaluate(()=>({cards:[...document.querySelectorAll('.trc .trc-card:not(.hors) .trc-name')].map(x=>x.value||x.textContent),mode:(document.querySelector('.trc-m.on')||{}).textContent||''}));
 console.log('t2) outil :',J({t2a,t2b}));
 C.t2=t2a.site===SID&&t2a.svg===4&&t2a.hors&&t2a.dxf&&t2a.ks.some(k=>/^0\s*tronçon/.test(k))&&J(t2b.cards)===J(['Tronçon 1'])&&/Début → fin/.test(t2b.mode);
@@ -106,12 +112,14 @@ C.t4b=!!b1.st&&b1.st.pose&&b1.st.pose.a.line==='L1'&&Math.abs(b1.st.pose.a.m-24.
   &&b2.st.pose.b&&b2.st.pose.b.m===40&&b2.st.pose.ant.some(x=>x.line==='L2'&&Math.abs(x.m1-20.4)<0.05)&&/Feeder · PK 24,9 → 40/.test(b2.bar)&&/Antenne école \(entière\)/.test(b2.bar)&&/soudure/.test(b2.bar)&&b2.ok&&b2.pvp>=2
   &&!!by4b.L1&&by4b.L1.some(([a,b])=>Math.abs(a-24.9)<0.05&&b===40)&&!!by4b.L2&&by4b.L2[0][0]===0&&Math.abs(by4b.L2[0][1]-20.4)<0.05&&!Q1.tr.some(t=>t.line==='L2')&&!st4b.pose;
 // ══ t4c · le plan : puces des tronçons, DN, photo IGN (le tracé de test est calé par l'origine de son DXF), 🔎 cadrer
-const c4=await page.evaluate(()=>{const h=document.querySelector('.trc');return {chips:[...h.querySelectorAll('.trc-chip')].map(b=>b.textContent.replace(/\s+/g,' ').trim()).slice(0,6),on:(h.querySelector('.trc-chip.on')||{}).textContent||'',dnl:[...h.querySelectorAll('.trc-lb.dn text')].map(t=>t.textContent),names:[...h.querySelectorAll('.trc-lb:not(.dn) text')].map(t=>t.textContent),w:[...h.querySelectorAll('.trc-l')].map(p=>p.style.strokeWidth),photo:!!h.querySelector('[data-trc="photo"]'),dim:h.querySelectorAll('.trc-s.dim').length};});
-await trc('pick',P1.id);const on2=await page.evaluate(()=>(document.querySelector('.trc .trc-chip.on')||{}).textContent||'');
+const c4=await page.evaluate(()=>{const h=document.querySelector('.trc');const nm=e=>{if(!e)return '';const i=e.querySelector('input.trc-name');return i?i.value:((e.querySelector('.trc-rn b, .trc-name')||{}).textContent||'');};const pb=h.querySelector('.trc-planbox').getBoundingClientRect(),sd=h.querySelector('.trc-side').getBoundingClientRect();
+  return {chips:h.querySelectorAll('.trc-chip').length,rows:[...h.querySelectorAll('.trc-side .trc-row, .trc-side .trc-card')].map(nm),on:nm(h.querySelector('.trc-side .trc-card.on')),sel:h.querySelectorAll('.trc-actsel option').length,hp:Math.round(pb.height),hs:Math.round(sd.height),
+  dnl:[...h.querySelectorAll('.trc-lb.dn text')].map(t=>t.textContent),names:[...h.querySelectorAll('.trc-lb:not(.dn) text')].map(t=>t.textContent),w:[...h.querySelectorAll('.trc-l')].map(p=>p.style.strokeWidth),photo:!!h.querySelector('[data-trc="photo"]'),dim:h.querySelectorAll('.trc-s.dim').length};});
+await trc('pick',P1.id);const on2=await page.evaluate(()=>{const c=document.querySelector('.trc .trc-side .trc-card.on');const i=c&&c.querySelector('input.trc-name');return i?i.value:'';});
 const v0=await vbox();await trc('zoomact');await wait(300);const v1=await vbox();
 await trc('photo');await wait(600);const ph4=await page.evaluate(()=>({ph:document.querySelector('.trc .trc-svg').classList.contains('ph'),img:[...document.querySelectorAll('.trc .trc-ortho image')].map(i=>i.getAttribute('href')).slice(0,1),n:document.querySelectorAll('.trc .trc-ortho image').length,cred:!!document.querySelector('.trc .trc-cred')}));await trc('photo');await trc('fit');
 console.log('t4c) plan :',J({c4,on2,v0,v1,ph4}));
-C.t4c=c4.chips.length>=4&&/Tronçon 2/.test(c4.on)&&c4.dnl.includes('DN100')&&c4.names.some(n=>/Feeder · DN150/.test(n))&&c4.w.some(w=>w!==c4.w[0])&&c4.photo&&c4.dim>0&&/Tronçon 1/.test(on2)&&Math.abs(v1.x+v1.w/2-12.45)<0.6&&Math.abs(v1.y+v1.h/2-37.5)<0.6&&ph4.ph&&ph4.n>0&&/data\.geopf\.fr\/wmts/.test(ph4.img[0]||'')&&ph4.cred;
+C.t4c=c4.chips===0&&c4.rows.length>=3&&c4.sel>=3&&c4.hs<=c4.hp+2&&/Tronçon 2/.test(c4.on)&&c4.dnl.includes('DN100')&&c4.names.some(n=>/Feeder · DN150/.test(n))&&c4.w.some(w=>w!==c4.w[0])&&c4.photo&&c4.dim>0&&/Tronçon 1/.test(on2)&&Math.abs(v1.x+v1.w/2-12.45)<0.6&&Math.abs(v1.y+v1.h/2-37.5)<0.6&&ph4.ph&&ph4.n>0&&/data\.geopf\.fr\/wmts/.test(ph4.img[0]||'')&&ph4.cred;
 // ══ t5 · dates, caler la fin, planning, équipes
 await trc('pick',P1.id);
 await page.evaluate(id=>{const i=document.querySelector(`.trc [data-trcin="d0"][data-v="${id}"]`);i.value='2026-12-14';i.dispatchEvent(new Event('change',{bubbles:true}));},P1.id);await wait(350);
@@ -121,11 +129,11 @@ const exp5=await page.evaluate(([d0,j])=>{const isW=k=>window.TRACE.troncons.isW
 const g5=await page.evaluate(()=>({bars:document.querySelectorAll('.trc .trc-gantt .trc-gb').length,txt:(document.querySelector('.trc .trc-gantt .trc-dh')||{}).textContent||''}));
 const j1=K5.J[P1.id].j1;const co5=K5.CO[P1.id];const cd5=await page.evaluate(id=>(document.querySelector(`.trc .trc-card[data-v="${id}"] .trc-coef`)||{}).textContent||'',P1.id);
 await page.evaluate(id=>{const i=document.querySelector(`.trc [data-trcin="d1"][data-v="${id}"]`);i.value='2026-12-14';i.dispatchEvent(new Event('change',{bubbles:true}));},P1.id);await wait(350);const K5b=await calc();const co5b=K5b.CO[P1.id];
-const g5b=await page.evaluate(()=>({gl:(document.querySelector('.trc .trc-gantt .trc-gc2')||{}).textContent||'',hd:(document.querySelector('.trc .trc-gantt .trc-dh')||{}).textContent||'',k:[...document.querySelectorAll('.trc .trc-head~.trc-ks .trc-k')].map(k=>k.textContent.trim())}));
+const g5b=await page.evaluate(()=>({gl:(document.querySelector('.trc .trc-gantt .trc-gr:not(.trc-gh):not(.trc-gtot) .trc-gk.c')||{}).textContent||'',cols:[...document.querySelectorAll('.trc .trc-gantt .trc-gh:not(.trc-gm) .trc-gk')].map(x=>x.textContent.trim()),tot:!!document.querySelector('.trc .trc-gantt .trc-gtot'),hd:(document.querySelector('.trc .trc-gantt .trc-dh')||{}).textContent||'',k:[...document.querySelectorAll('.trc .trc-head~.trc-ks .trc-k')].map(k=>k.textContent.trim())}));
 await trc('cale',P1.id);const K5c=await calc();
 console.log('t5) dates, coefficient :',J({so:p5.dates.so,exp5,g5,j1,co5,cd5,co5b,g5b,so5c:K5c.phs.find(p=>p.id===P1.id).dates.so}));
-C.t5=p5.dates.so[0]==='2026-12-14'&&p5.dates.so[1]===exp5&&g5.bars===1&&/soudure du 14\/12/.test(g5.txt)&&co5&&co5.c<=1.0001&&co5.eq===1&&/coef/.test(cd5)&&/1 équipe/.test(cd5)
-  &&co5b.wd===1&&Math.abs(co5b.c-j1)<0.001&&co5b.eq===Math.ceil(j1-0.005)&&co5b.eq>1&&new RegExp(co5b.eq+' équipes').test(g5b.hd)&&g5b.k.some(k=>/^coef/.test(k))&&K5c.phs.find(p=>p.id===P1.id).dates.so[1]===exp5;
+C.t5=p5.dates.so[0]==='2026-12-14'&&p5.dates.so[1]===exp5&&g5.bars===1&&/du 14\/12 au 17\/12/.test(g5.txt)&&co5&&co5.c<=1.0001&&/coef/.test(cd5)&&!/équipe/.test(cd5)&&/÷ \d+ j ouvrés/.test(cd5)
+  &&co5b.wd===1&&Math.abs(co5b.c-j1)<0.001&&!/→|équipes/.test(g5b.hd)&&/coef 3,67/.test(g5b.hd)&&g5b.gl==='3,67'&&J(g5b.cols)===J(['Tronçon','Du','Au','Soudure','Ouvrés','Coef'])&&g5b.tot&&g5b.k.some(k=>/^coef/.test(k))&&!g5b.k.some(k=>/équipes? en moyenne/.test(k))&&K5c.phs.find(p=>p.id===P1.id).dates.so[1]===exp5;
 // ══ t5b · ⚙ Cadences : la base SCR, DN 150 modifié pour ce chantier, ↺ retour à la base
 const cb=await page.evaluate(()=>{const d=document.querySelector('.trc details.trc-cad');if(!d)return null;d.open=true;return {txt:d.textContent.replace(/\s+/g,' ').slice(0,260),inp:[...d.querySelectorAll('[data-trcin="cadn"]')].map(i=>i.dataset.v+':'+i.placeholder),pan:d.querySelectorAll('[data-trcin="capan"]').length};});
 const jb=K5c.J[P1.id];const r150=jb.lines.find(L=>L.k==='soud'&&L.dn===150);
@@ -134,9 +142,24 @@ const K5d=await calc();const jd=K5d.J[P1.id];const r150d=jd.lines.find(L=>L.k===
 await trc('cadreset');const K5e=await calc();
 console.log('t5b) cadences :',J({cb,r150,r150d,ov:K5d.ov,cd,ov2:K5e.ov,j:[jb.j1,jd.j1,K5e.J[P1.id].j1]}));
 C.t5b=!!cb&&/base de chiffrage SCR/.test(cb.txt)&&cb.inp.includes('150:8')&&!!r150&&r150.cad===8&&!!r150d&&r150d.cad===4&&Math.abs(r150d.j-2*r150.j)<1e-6&&K5d.ov&&K5d.ov.dn&&K5d.ov.dn['150']===4&&cd.open&&/1 modifiée/.test(cd.mod)&&cd.det&&!K5e.ov&&Math.abs(K5e.J[P1.id].j1-jb.j1)<1e-6;
+// ══ t5c · équipe type (variantes de la base SCR) : le chantier en S+T+P (DN 150 : 9 / j), un tronçon en S (5 / j) ; ↺ tout remettre à la base
+const j0c=(await calc()).J[P1.id];const r0c=j0c.lines.find(L=>L.k==='soud'&&L.dn===150);
+await page.evaluate(()=>{const d=document.querySelector('.trc details.trc-cad');if(d)d.open=true;});await trc('cadeq','2');const K5f=await calc();const rf=K5f.J[P1.id].lines.find(L=>L.k==='soud'&&L.dn===150);
+const eqb=await page.evaluate(()=>[...document.querySelectorAll('.trc [data-trc="cadeq"]')].map(b=>b.getAttribute('aria-checked')+':'+b.textContent.trim().slice(0,5)));
+await trc('pick',P1.id);await page.evaluate(id=>{const sl=document.querySelector(`.trc [data-trcin="eqv"][data-v="${id}"]`);sl.value='0';sl.dispatchEvent(new Event('change',{bubbles:true}));},P1.id);await wait(350);
+const K5g=await calc();const rg=K5g.J[P1.id].lines.find(L=>L.k==='soud'&&L.dn===150);const ks5=await page.evaluate(()=>[...document.querySelectorAll('.trc .trc-head~.trc-ks .trc-k')].map(k=>k.textContent.trim()));const det5=await page.evaluate(()=>(document.querySelector('.trc .trc-det')||{}).textContent||'');
+await trc('cadreset');const K5h=await calc();const rh=K5h.J[P1.id].lines.find(L=>L.k==='soud'&&L.dn===150);
+console.log('t5c) équipe type :',J({r0c:r0c&&r0c.cad,rf:rf&&rf.cad,eqb,rg:rg&&rg.cad,ks5,det:/équipe S \(soudeur seul\)/.test(det5),rh:rh&&rh.cad,ov:K5h.ov}));
+C.t5c=!!r0c&&r0c.cad===8&&!!rf&&rf.cad===9&&rf.v===2&&eqb[2]==='true:S+T+P'&&!!rg&&rg.cad===5&&rg.v===0&&ks5.some(k=>/de soudure à 1 équipe \(S\+T\+P\)/.test(k))&&/équipe S \(soudeur seul\)/.test(det5)&&!!rh&&rh.cad===8&&!K5h.ov;
+// ══ t5d · planning en plein écran (imprimable) et en PDF (A4 paysage)
+await trc('gfull');await wait(300);const gf=await page.evaluate(()=>{const o=document.getElementById('trcGFull');if(!o)return null;const r=o.getBoundingClientRect();return {w:Math.round(r.width),h:Math.round(r.height),rows:o.querySelectorAll('.trc-gr:not(.trc-gh):not(.trc-gtot)').length,btn:[...o.querySelectorAll('[data-g]')].map(b=>b.dataset.g)};});
+await page.keyboard.press('Escape');await wait(200);const gfOff=await page.evaluate(()=>!document.getElementById('trcGFull'));
+const [pop]=await Promise.all([page.waitForEvent('popup',{timeout:5000}).catch(()=>null),trc('gpdf')]);let pdf5=null;if(pop){await pop.waitForLoadState().catch(()=>{});pdf5=await pop.evaluate(()=>({t:document.title,land:/landscape/.test([...document.querySelectorAll('style')].map(x=>x.textContent).join('')),rows:document.querySelectorAll('.trc-gr:not(.trc-gh):not(.trc-gtot)').length,btn:document.querySelectorAll('.trc-gacts').length}));await pop.close();}
+console.log('t5d) plein écran, PDF :',J({gf,gfOff,pdf5}));
+C.t5d=!!gf&&gf.w>=1300&&gf.rows>=2&&J(gf.btn)===J(['pdf','print','close'])&&gfOff&&!!pdf5&&/^Planning/.test(pdf5.t)&&pdf5.land&&pdf5.rows>=2&&pdf5.btn===0;
 await SHOT('commerce','#afTrc');
 // ══ t6 · le reste → tronçon 3
-await trc('horsnew');const K6=await calc();
+await trc('pick','_hors');await trc('horsnew');const K6=await calc();
 const all=await page.evaluate(id=>window.TRACE.troncons.ctx(id)&&window.TRACE.quanti.qty(id),SID);
 const tot6=Object.values(K6.q).reduce((s,g)=>s+g.soud,0),rep6=Object.values(K6.q).reduce((s,g)=>s+g.rep,0);
 const ok6=await page.evaluate(()=>[...document.querySelectorAll('.trc .trc-k')].some(k=>/tout est découpé/.test(k.textContent)));
@@ -149,13 +172,14 @@ const d7=await fdl(()=>page.evaluate(()=>document.getElementById('dxfGo').click(
 if(d7){const D=parseDXF(d7.buf.toString('latin1'));const lay=new Set(D.ents.map(e=>e.layer));const pl=D.ents.find(e=>e.layer==='SCR_ALLER'&&e.pts&&e.pts.length);dx={name:d7.name,lay:[...lay].sort(),p0:pl&&pl.pts[0],nT:D.ents.filter(e=>e.layer==='SCR_TRONCONS'&&e.type==='POLYLINE').length,txt:D.ents.filter(e=>e.type==='TEXT').length};}
 console.log('t7) exports :',J({x:x7&&x7.name,sheets,m7:m7.slice(0,160),dx}));
 C.t7=!!x7&&/^Troncons_.*\.xlsx$/.test(x7.name)&&J(sheets)===J(['Synthèse','Par DN','Extrémités','Pièces','Jours de soudure'])&&/coordonnées du DXF d'origine/.test(m7)&&!!d7&&/_trace_SCR\.dxf$/.test(dx.name)
-  &&['SCR_ALLER','SCR_RETOUR','SCR_SOUDURES','SCR_TRONCONS','SCR_EXTREMITES','SCR_PIECES','SCR_TEXTES'].every(k=>dx.lay.includes(k))&&dx.p0&&Math.abs(dx.p0[0]-1355000)<1&&Math.abs(dx.p0[1]-(7210000-15.175))<0.5&&dx.nT>=3;
+  &&['SCR_ALLER','SCR_RETOUR','SCR_SOUDURES','SCR_EXTREMITES','SCR_PIECES','SCR_TEXTES'].every(k=>dx.lay.includes(k))&&dx.p0&&Math.abs(dx.p0[0]-1355000)<1&&Math.abs(dx.p0[1]-(7210000-15.175))<0.5&&dx.nT===0&&!dx.lay.includes('SCR_TRONCONS') /* 10/12 : tronçons décochés d'office */;
 // ══ t8 · gagnée → Tracé Chantier
 const names=K6.phs.map(p=>p.name);
 await page.evaluate(n=>window.TRACE.affaires.set(n,{etat:'a_debuter'}),N1);await wait(300);
 await page.evaluate(async id=>{const T=window.TRACE;T.renderHome();await T.openSiteFromHome(id);},SID);await wait(1800);
 await page.evaluate(()=>{const T=window.TRACE;T.state.tab='troncons';T.renderAll();});await wait(700);R='#troncons';
-const t8=await page.evaluate(sid=>{const T=window.TRACE;const h=document.querySelector('#troncons .trc');return {site:T.state.siteId,screen:T.state.screen,on:!!h,names:[...document.querySelectorAll('#troncons .trc-card:not(.hors) .trc-name')].map(x=>x.value||x.textContent),d0:(document.querySelector('#troncons [data-trcin="d0"]')||{}).value||'',edit:!!document.querySelector('#troncons [data-trc="new"]'),tab:!!document.querySelector('#tabbar [data-tab="troncons"]')};},SID);
+{const K8a=await calc();await trc('pick',K8a.phs[0].id);} /* 10/12 : seul le tronçon choisi est ouvert (ses dates) */
+const t8=await page.evaluate(sid=>{const T=window.TRACE;const h=document.querySelector('#troncons .trc');return {site:T.state.siteId,screen:T.state.screen,on:!!h,names:[...document.querySelectorAll('#troncons .trc-side .trc-row:not(.hors) .trc-rn b, #troncons .trc-side .trc-card:not(.hors) .trc-name')].map(x=>(x.value||x.textContent).replace(/ 🔒$/,'')),d0:(document.querySelector('#troncons [data-trcin="d0"]')||{}).value||'',edit:!!document.querySelector('#troncons [data-trc="new"]'),tab:!!document.querySelector('#tabbar [data-tab="troncons"]')};},SID);
 await page.evaluate(()=>{const i=document.querySelector('#troncons [data-trcin="name"]');i.value='Tranche place';i.dispatchEvent(new Event('change',{bubbles:true}));});await wait(400);
 const phHid=await page.evaluate(()=>{const b=document.querySelector('#tabbar [data-tab="phasage"]');return !!b&&getComputedStyle(b).display==='none';});
 const ph8=await page.evaluate(()=>{const T=window.TRACE;T.state.tab='phasage';T.renderAll();return [...document.querySelectorAll('#phasage')].map(x=>x.textContent).join(' ');});

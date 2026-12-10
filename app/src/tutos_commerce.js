@@ -17,7 +17,7 @@ const C=(a,k)=>!a||!a.can||a.can(k);      /* a le droit (vrai sans API : catalog
 const F=(a,k)=>!a||!a.feat||a.feat(k);    /* option ouverte */
 const NC=(a,k)=>!!a&&!!a.can&&!a.can(k);  /* n'a PAS le droit */
 const SEGS='#homeBody .mc-nav, #homeBody .af-segs'; /* 04/12 : le menu à gauche (cadre commun), ou l'ancienne barre */                                                                      /* Commerce : 📊 Reporting · 📝 Devis… · ⚙ Base de prix SCR */
-const ONGLETS='#homeBody .eq-filtres:has([data-v="tab|fiche"]), #homeBody .af-head + .eq-filtres';  /* une affaire : Fiche · 1 · Dossier … Tracé & chantiers */
+const ONGLETS='#homeBody .eq-filtres:has([data-v="tab|dossier"]), #homeBody .af-head + .eq-filtres';  /* une affaire : 1 · Dossier (fiche comprise) · 2 · Lecture … Tracé & chantiers (10/12) */
 const RUBR='#homeBody .mc-nav:has([data-v="mag|mseg|dem"]), #homeBody .eq-filtres:has([data-v="mag|mseg|dem"])';                                      /* Magasin : 📋 Demandes … ⚙ Catalogue */
 const af=v=>`#homeBody [data-act="af"][data-v="${v}"]`,fl=v=>`#homeBody [data-act="fl"][data-v="${v}"]`,mag=v=>`#homeBody [data-act="x"][data-v="mag|mseg|${v}"]`;
 
@@ -41,12 +41,13 @@ export default {
  /* ── COMMERCE : une affaire ouverte, dans l'ordre du dossier (DCE → offre → facturation, débours) ── */
  'commerce:aff':[
   {sel:'#homeBody .af-head',titre:'L\'affaire en un coup d\'œil',texte:'Numéro, état en couleur, client ; montant du devis, facturé et restant à facturer. Dessous, les onglets suivent le dossier : au téléphone, fais-les glisser.'},
-  {sel:'#homeBody [data-afin="etat"], '+af('tab|fiche'),titre:'Fiche : l\'état de l\'affaire',texte:'Préconsultation → devis → à débuter → en cours → terminé, ou perdu. Chaque champ s\'enregistre quand tu le quittes, même hors connexion (envoyé ensuite).'},
-  {sel:af('tab|dossier')+', '+ONGLETS,titre:'1 · Dossier',texte:'Dates de la consultation, tâches, pièces du DCE, puis la lecture en dessous : surligne un passage, il devient une note pour le chiffrage, le mémoire ou une question.'}, /* 09/12 soir : Lecture fusionnée dans le Dossier */
-  {sel:ONGLETS,titre:'2 · Quantités',texte:'Le quantitatif du tracé lié (linéaire par DN, soudures, SST, pièces) ou une étude fournisseur, comparés, avec leur export Excel.'},
-  {sel:ONGLETS,titre:'3 · Tronçons',texte:'Découpe le tracé en tronçons (début → fin sur le plan) : métré, pièces, jours de soudure, dates et coefficient d\'équipes. Ils suivent le chantier si l\'affaire est gagnée.'}, /* 09/12 (lot D) */
+  {sel:'#homeBody [data-afin="etat"], '+af('tab|dossier'),titre:'1 · Dossier : l\'état de l\'affaire',texte:'En haut du Dossier, la fiche : préconsultation → devis → à débuter → en cours → terminé, ou perdu. Chaque champ s\'enregistre quand tu le quittes, même hors connexion (envoyé ensuite).'}, /* 10/12 : la Fiche est dans 1 · Dossier */
+  {sel:af('tab|dossier')+', '+ONGLETS,titre:'1 · Dossier',texte:'Sous la fiche : les dates de la consultation, les tâches, les pièces du DCE.'},
+  {sel:af('tab|lecture')+', '+ONGLETS,titre:'2 · Lecture',texte:'La visionneuse : ouvre une pièce, surligne un passage, il devient une note pour le chiffrage, le mémoire ou une question.'}, /* 10/12 : la Lecture retrouve son onglet */
+  {sel:ONGLETS,titre:'3 · Quantités',texte:'Le quantitatif du tracé lié (linéaire par DN, soudures, SST, pièces) ou une étude fournisseur, comparés, avec leur export Excel.'},
+  {sel:ONGLETS,titre:'4 · Tronçons',texte:'Découpe le tracé en tronçons (début → fin sur le plan) : métré, pièces, jours de soudure, dates et coefficient. Ils suivent le chantier si l\'affaire est gagnée.'}, /* 09/12 (lot D) */
   {sel:ONGLETS,titre:'Chiffrage, mémoire, DPGF masqués',texte:'Masqués pour l\'instant, rien n\'est perdu : « ⋯ » au bout des onglets les ré-affiche.'},
-  {sel:ONGLETS,titre:'4 · Offre',texte:'Coche les pièces à remettre, « 📦 Dossier de remise (.zip) », puis « 📤 Marquer l\'offre remise ». Aujourd\'hui te rappelle la remise à J-3, J-1 et le jour J.'},
+  {sel:ONGLETS,titre:'5 · Offre',texte:'Coche les pièces à remettre, « 📦 Dossier de remise (.zip) », puis « 📤 Marquer l\'offre remise ». Aujourd\'hui te rappelle la remise à J-3, J-1 et le jour J.'},
   {sel:ONGLETS,titre:'Facturation et 💶 Débours',texte:'Ils apparaissent quand l\'affaire est gagnée : « ➕ Situation / facture » mois par mois, puis heures, achats et frais. Facturé − débours = marge.'},
   {sel:ONGLETS,titre:'Tracé & chantiers',texte:'« ✎ Dessiner le projet (traceur) », puis « Lier » l\'affaire à ses chantiers : leurs heures et leurs achats remontent dans les débours.'}
  ],

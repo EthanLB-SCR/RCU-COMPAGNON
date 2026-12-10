@@ -92,10 +92,10 @@ console.log('8) récap / catégories :',JSON.stringify(out));
 C.c8=!out.th.includes('🏗 Installations')&&out.tots.some(t=>/^Prix d'achat/.test(t))&&out.tots.some(t=>/^Prix de vente HT/.test(t))&&out.ml&&out.cont&&out.cont.every(x=>/\d/.test(x))&&out.sum===out.achat&&out.zones.every(z=>z.vente>z.achat)
   &&out.cat.th[1]==='Ce qu\'il contient'&&out.cat.cont&&/Location/.test(out.cat.cont[1])&&out.cat.cont[3]===''&&out.cat.cont[5]!=='';
 // ── 9) fiche sans doublons
-await page.evaluate(()=>{document.querySelector('#eq-app [data-act=af][data-v="tab|fiche"]').click();});await wait(250);out={moaInput:await page.evaluate(()=>!!document.querySelector('#eq-app [data-afin="moa"]')),dateRep:await page.evaluate(()=>!!document.querySelector('#eq-app [data-afin="dateReponse"]')),txt:(await TXT()).slice(0,900)};
+await page.evaluate(()=>{document.querySelector('#eq-app [data-act=af][data-v="tab|dossier"]').click();});await wait(250);out={moaInput:await page.evaluate(()=>!!document.querySelector('#eq-app [data-afin="moa"]')),dateRep:await page.evaluate(()=>!!document.querySelector('#eq-app [data-afin="dateReponse"]')),txt:(await TXT()).slice(0,900)};
 await page.evaluate(()=>{document.querySelector('#eq-app [data-act=af][data-v="tab|dossier"]').click();});await wait(250);out.dossier=await page.evaluate(()=>({moa:!!document.querySelector('#eq-app [data-afcs="moa"]'),rep:!!document.querySelector('#eq-app [data-afcs="dateReponse"]')}));
 console.log('9) fiche :',JSON.stringify({...out,txt:out.txt.slice(0,160)}));
-C.c9=!out.moaInput&&!out.dateRep&&/renseignent une seule fois/.test(out.txt)&&out.dossier.moa&&out.dossier.rep;
+C.c9=!out.moaInput&&!out.dateRep&&/L'affaire/.test(out.txt)&&out.dossier.moa&&out.dossier.rep; /* 10/12 : la fiche (« L'affaire ») et la consultation dans le même onglet, MOA / remise une seule fois (consultation) */
 C.logs=logs.length===0;
 const bad=Object.entries(C).filter(([k,v])=>!v).map(([k])=>k);console.log(bad.length?'RESULTAT: ECHEC '+bad.join(','):'RESULTAT: TOUT VERT');console.log(logs.length?logs:'[]');
 await browser.close();

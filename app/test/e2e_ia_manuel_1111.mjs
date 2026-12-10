@@ -6,7 +6,7 @@
 //  m2  soudeur : manuel filtré par ses onglets et ses droits (plus court, sans les tutoriels de Pilotage / Commerce…), poste « Soudeur », « Pas à son poste : … Pilotage »,
 //      ses droits (« Ajouter une soudure supplémentaire sur le plan ») et « qui peut quoi » dans l'entreprise
 //  m3  « 🐞 En faire un bug » : le résumé part SANS le manuel (moins cher)
-//  m4  taille : le manuel tient sous la limite de l'appli (150 000 caractères) et de la fonction (160 000) ; console propre
+//  m4  taille : le manuel tient sous la limite de l'appli (158 000 caractères depuis le 09/12) et de la fonction (160 000) ; console propre
 import { chromium } from 'playwright';
 import fs from 'fs';
 const BASE=process.env.BASE||'http://127.0.0.1:8832';const SHOTS=process.env.SHOTS||'';if(SHOTS)fs.mkdirSync(SHOTS,{recursive:true});
@@ -103,6 +103,6 @@ const nAvant=FN.length;await pa.evaluate(()=>{const b=document.querySelector('#i
 const f3=FN.slice(nAvant).map(x=>x.body);const m3={n:f3.length,mode:f3[0]&&f3[0].mode,manuel:f3[0]&&('manuel' in f3[0]),titre:await pa.evaluate(()=>(document.getElementById('ia-titre')||{}).value||'')};
 console.log('m3)',JSON.stringify(m3));C.m3=m3.n===1&&m3.mode==='resume'&&m3.manuel===false&&m3.titre==='Résumé fictif';
 // m4) taille et console
-const m4={admin:m1.len,soudeur:m2.len,logs,REFUS};console.log('m4)',JSON.stringify(m4));C.m4=m1.len<=150000&&m2.len>20000&&logs.length===0&&REFUS.length===0;
+const m4={admin:m1.len,soudeur:m2.len,logs,REFUS};console.log('m4)',JSON.stringify(m4));C.m4=m1.len<=158000 /* 09/12 (lot D) : limite de l'appli portée à 158 000 (la fonction serveur coupe à 160 000) */&&m2.len>20000&&logs.length===0&&REFUS.length===0;
 await browser.close();
 const bad=Object.entries(C).filter(([k,v])=>!v).map(([k])=>k);console.log(bad.length?'RESULTAT: ECHEC '+bad.join(','):'RESULTAT: TOUT VERT');

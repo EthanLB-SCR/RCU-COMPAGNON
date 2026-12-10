@@ -86,7 +86,7 @@ export function factMois(a){const f=a.fact||{};const M={};const S={};(a.situatio
 const cmdTotal=c=>CMD&&CMD.cmdTotal?CMD.cmdTotal(c):(c.lignes||[]).reduce((s,l)=>s+(+l.qte||0)*(+l.pu||0),0);
 export function bonsAffaire(a){const sites=new Set(a.sites||[]);const all=CMD&&CMD.cmdAll?CMD.cmdAll():regAll('commande').filter(c=>c&&c.num);return all.filter(c=>c&&!c.deleted&&(c.affaire===a.num||(!c.affaire&&c.site&&sites.has(c.site))));}
 export const bonMontant=c=>c.etat==='facturee'&&c.facture&&isFinite(+c.facture.montant)&&+c.facture.montant>0?+c.facture.montant:r2(cmdTotal(c));
-export const BC_COMPTE=['envoyee','recue','facturee']; /* un brouillon n'est pas engagé, un bon annulé ne compte pas */
+export const BC_COMPTE=['envoyee','partielle','recue','facturee']; /* un brouillon n'est pas engagé, un bon annulé ne compte pas */
 export function fraisAffaire(a){const sites=new Set(a.sites||[]);const all=CMD&&CMD.dbAll?CMD.dbAll():regAll('debours').filter(d=>d&&d.date);return all.filter(d=>d&&!d.deleted&&d.site&&sites.has(d.site)&&d.etat!=='refuse');}
 /* ── LE MODÈLE : tout ce qui coûte, ligne par ligne, avec son mois — puis filtré par période à l'affichage ── */
 export function dbModel(a,ctx){const H=heuresAffaire(a);const PI=peopleIdx();const parts={};(a.sites||[]).forEach(id=>{parts[id]=partSite(a,id,ctx);});const tva=tvaOf(a);

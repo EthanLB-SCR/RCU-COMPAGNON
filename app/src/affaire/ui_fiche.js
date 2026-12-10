@@ -6,11 +6,12 @@
     var p = AF.etat.fichePer;
     return p === 'cumul' ? C.periode(null, C.mois(D.aujourdhui), true) : C.periode(p, p);
   }
-  function statutPastille(a) {
-    var s = C.statut(a);
-    if (s === 'termine') { return AF.pastille('horsligne', 'Terminé le ' + C.date(a.termineLe)); }
-    if (s === 'travaux_finis') { return AF.pastille('a-valider', 'Travaux finis · attente RG'); }
-    return AF.pastille('ok', 'En cours');
+  function statutPastille(a) { /* 10/12 : les 4 états du reporting */
+    var s = C.etat4(a);
+    if (s === 'finalise') { return AF.pastille('horsligne', 'Finalisé · terminé le ' + C.date(a.termineLe)); }
+    if (s === 'finalisation') { return AF.pastille('a-valider', 'En finalisation · travaux finis le ' + C.date(a.travauxFinis)); }
+    if (s === 'a_demarrer') { return AF.pastille('info', 'À démarrer'); }
+    return AF.pastille('en-cours', 'En cours');
   }
   function nat(titre, montant, total, corps, ouvert, sous) {
     var part = total > 0 ? Math.max(0, Math.min(100, montant / total * 100)) : 0;
@@ -32,6 +33,7 @@
     var h = '<div class="af-page"><div class="af-fil"><button type="button" data-act="aller" data-h="reporting">Reporting</button> › ' + a.code + '</div>';
     h += '<div class="af-titre"><h1>' + AF.esc(a.nom) + '</h1>' + statutPastille(a) + '<span class="af-sous"><span class="af-code">' + a.code + '</span> · ' + AF.esc(a.client) + ' · ' + AF.esc(AF.nomPers(a.ca)) + ' · ' + ((C.pers(a.cond) || {}).genre === 'femme' ? 'conductrice ' : 'conducteur ') + AF.esc(AF.nomPers(a.cond)) + '</span><div class="af-actions">';
     var ouverte = a.statut !== 'termine';
+    if (ouverte && D.app && D.app.bdcPeut && D.app.bdcPeut()) { h += AF.btn('Bon de commande', 'bdcNouveau', { i: 'plus', d: { code: a.code } }); } /* 10/12 : les BDC du chantier, depuis ses comptes */
     if (ouverte && AF.peut('depense')) { h += AF.btn('Ajouter une dépense', 'depense', { i: 'plus', d: { code: a.code } }); }
     if (ouverte && C.facturable(a) && AF.peut('facture')) { h += AF.btn('Saisir une facture', 'facture', { v: 'principal', i: 'plus', d: { code: a.code } }); }
     if (ouverte && C.facturable(a) && !a.travauxFinis && AF.peut('travauxFinis')) { h += AF.btn('Travaux finis', 'travauxFinis', { d: { code: a.code } }); }
@@ -49,14 +51,17 @@
       var txt = { sav: 'Affaire SAV / garantie : coût sans produit, compté dans la somme des chantiers de l\'agence.', depot: 'Dépôt / atelier : les heures pointées ici sont hors chantier. Elles ne sont pas valorisées et ne provisionnent rien.', sinistre: 'Sinistre : traité comme un chantier sans produit. Son débours est le réel de la banque sinistre de l\'agence ; il n\'entre pas dans la somme des chantiers.' }[a.type];
       h += '<div class="tr-alerte tr-alerte--info">' + AF.ico('info', 24) + '<div class="tr-alerte__corps"><span class="tr-alerte__texte">' + txt + '</span></div></div>';
     }
-    h += '<div class="af-kpis">' + (C.facturable(a) ? '<div class="af-kpi"><span>Marché + avenants</span><b>' + C.eur(m) + '</b><small>' + a.lots.length + ' lot(s) · avenants ' + C.eur(a.avenants || 0) + '</small></div>' +
-      '<div class="af-kpi"><span>Facturé cumulé</span><b>' + C.eur(cTot.fact) + '</b><small>' + C.pct(m ? cTot.fact / m : null) + ' du marché</small></div>' +
+    var afact = C.aFacturer(a); /* 10/12 : facturé réel, produit, à facturer (estimé) en tête */
+    h += '<div class="af-kpis">' + (C.facturable(a) ? '<div class="af-kpi"><span>Marché + avenants</span><b>' + C.eur(m) + '</b><small>avancement Tracé ' + C.pct(C.avancement(a)) + (a.avancement ? ' · ' + C.nb(a.avancement.fait) + ' / ' + C.nb(a.avancement.total) + ' soudures' : '') + '</small></div>' +
+      '<div class="af-kpi"><span>Facturé réel</span><b>' + C.eur(cTot.fact) + '</b><small>' + C.pct(m ? cTot.fact / m : null) + ' du marché · ' + cTot.n + ' facture' + (cTot.n > 1 ? 's' : '') + '</small></div>' +
       '<div class="af-kpi"><span>Produit ' + (per.ouverture ? 'cumulé' : 'du mois') + '</span><b>' + C.eur(c.cumul.prod) + '</b><small>' + (per.ouverture ? C.pct(m ? c.cumul.prod / m : null) + ' du marché' : C.moisNom(per.a)) + '</small></div>' +
-      '<div class="af-kpi"><span>Avancement Tracé</span><b>' + C.pct(C.avancement(a)) + '</b><small>' + (a.avancement ? C.nb(a.avancement.fait) + ' / ' + C.nb(a.avancement.total) + ' soudures' : 'régie') + '</small></div>' : '') +
+      '<div class="af-kpi' + (afact != null && afact > 1000 ? ' af-kpi--attention' : '') + '"><span>À facturer (estimé)</span><b>' + (afact == null ? '—' : C.eur(Math.max(0, afact))) + '</b><small>' + (afact == null ? 'sans avancement Tracé' : 'avancement × marché − produit') + '</small></div>' : '') +
       '<div class="af-kpi"><span>Débours</span><b>' + C.eur(d.total) + '</b><small>' + C.nb(d.heures) + ' h</small></div>' +
       (C.facturable(a) ? '<div class="af-kpi ' + (c.resultat >= 0 ? 'af-kpi--ok' : 'af-kpi--bloque') + '"><span>Marge</span><b>' + C.eur(c.resultat) + '</b><small>' + C.pct(c.marge) + ' du produit</small></div>' : '') + '</div>';
-    var nf = C.factures(a.code, null).length;
-    h += '<div class="af-filtres"><div class="af-onglets" role="tablist">' + [['debours', 'Débours'], ['factures', 'Factures (' + nf + ')'], ['parametres', 'Paramètres']].filter(function (o) { return C.facturable(a) || o[0] === 'debours'; }).map(function (o) {
+    var nf = C.factures(a.code, null).length, nb = C.bdcDe(a.code).length;
+    var ONG = [['synthese', 'Synthèse'], ['mois', 'Par mois'], ['debours', 'Débours'], ['bdc', 'Bons de commande (' + nb + ')'], ['factures', 'Factures (' + nf + ')'], ['parametres', 'Paramètres']].filter(function (o) { return C.facturable(a) || ['synthese', 'mois', 'debours', 'bdc'].indexOf(o[0]) >= 0; });
+    if (!ONG.some(function (o) { return o[0] === e.ficheOnglet; })) { e.ficheOnglet = 'synthese'; }
+    h += '<div class="af-filtres"><div class="af-onglets" role="tablist">' + ONG.map(function (o) {
       return '<button type="button" role="tab" data-act="onglet" data-k="ficheOnglet" data-v="' + o[0] + '" aria-selected="' + (e.ficheOnglet === o[0]) + '">' + o[1] + '</button>';
     }).join('') + '</div>';
     if (e.ficheOnglet === 'debours') {
@@ -66,9 +71,100 @@
     h += '</div>';
     if (e.ficheOnglet === 'factures' && C.facturable(a)) { h += ongletFactures(a); }
     else if (e.ficheOnglet === 'parametres' && C.facturable(a)) { h += ongletParametres(a); }
+    else if (e.ficheOnglet === 'synthese') { h += ongletSynthese(a); }
+    else if (e.ficheOnglet === 'mois') { h += ongletMois(a); }
+    else if (e.ficheOnglet === 'bdc') { h += ongletBdc(a); }
     else { h += ongletDebours(a, d); }
     return h + '</div>';
   };
+
+  /* 10/12 (Ethan : « quand on rentre dans un chantier : les comptes du chantier, le facturé réel, le facturé produit, les heures et dépenses pointées, des comptes
+     par mois, les BDC ») — Synthèse : le compte en une page (produit − débours = marge), facturé réel contre produit, les heures, les bons de commande. */
+  function ligneCompte(lib, montant, opts) {
+    opts = opts || {};
+    return '<tr' + (opts.total ? ' class="af-cpt-total"' : '') + '><td>' + (opts.signe || '') + ' ' + lib + (opts.sous ? ' <span class="af-sec">· ' + opts.sous + '</span>' : '') + '</td><td class="n ' + (opts.total ? AF.montantCl(montant) : '') + '">' + (opts.total ? '<b>' + C.eur(montant) + '</b>' : C.eur(montant)) + '</td></tr>';
+  }
+  function ongletSynthese(a) {
+    var per = C.periode(null, C.mois(D.aujourdhui), true), c = C.compte(a.code, per), d = c.debours, m = C.marche(a), cT = C.cumul(a.code, null), fac = C.facturable(a);
+    var h = '<div class="af-2col af-synthese"><div>';
+    /* le compte */
+    var achatsNat = D.natures.filter(function (n) { return !n.fg && d.parNature[n.id]; }).map(function (n) { return [n.nom, d.parNature[n.id].total, d.parNature[n.id].lignes.length]; });
+    h += '<div class="af-carte"><h2>Le compte du chantier <span class="af-sec">· à date</span></h2><table class="af-table af-cpt"><tbody>' +
+      (fac ? ligneCompte('Produit (équivalent produit des factures)', c.cumul.prod, { sous: C.pct(m ? c.cumul.prod / m : null) + ' du marché' }) : '') +
+      ligneCompte('Main-d\'œuvre', d.mo.montant, { signe: '−', sous: C.nb(d.mo.h) + ' h au coût complet du poste' }) +
+      (d.equip.montant ? ligneCompte('Équipements partagés', d.equip.montant, { signe: '−', sous: d.equip.jours + ' j au planning' }) : '') +
+      achatsNat.map(function (x) { return ligneCompte(AF.esc(x[0]), x[1], { signe: '−', sous: x[2] + ' ligne' + (x[2] > 1 ? 's' : '') }); }).join('') +
+      (d.ouverture ? ligneCompte('Repris avant l\'appli', d.ouverture.debours, { signe: '−', sous: C.nb(d.ouverture.heures) + ' h' }) : '') +
+      ligneCompte(fac ? 'Marge' : 'Débours', fac ? c.resultat : d.total, { signe: '=', total: true, sous: fac ? C.pct(c.marge) + ' du produit' : 'coût sans produit' }) +
+      '</tbody></table>' + (d.dep.fg.length ? '<p class="af-note">Hors compte : ' + C.eur(d.dep.fg.reduce(function (s, x) { return s + x.ht; }, 0)) + ' renvoyés aux frais généraux de l\'agence (carburant, consommables, notes de frais hors chantier…).</p>' : '') + '</div>';
+    /* facturé réel / produit */
+    if (fac) {
+      var af = C.aFacturer(a), rgR = cT.rg - cT.rgLib;
+      h += '<div class="af-carte"><h2>Facturé réel et produit</h2><table class="af-table af-cpt"><tbody>' +
+        ligneCompte('Facturé réel', cT.fact, { sous: cT.n + ' facture' + (cT.n > 1 ? 's' : '') + (cT.derniere ? ' · dernière le ' + C.date(cT.derniere.date) : '') }) +
+        ligneCompte('Produit', cT.prod, { sous: 'ce que les factures représentent en travaux faits' }) +
+        (cT.acompte ? ligneCompte('dont acomptes facturés', cT.acompte, { sous: 'avance, sans production' }) : '') +
+        (rgR > 0.5 ? ligneCompte('RG retenue, à libérer', rgR, { sous: a.travauxFinis ? 'à facturer un an après la réception' : 'libérée après la réception' }) : '') +
+        ligneCompte('Reste à facturer sur le marché', Math.max(0, m - cT.fact), { sous: 'marché + avenants − facturé' }) +
+        (af != null ? ligneCompte('À facturer (estimé)', Math.max(0, af), { total: true, sous: 'avancement Tracé ' + C.pct(C.avancement(a)) + ' × marché − produit déjà facturé' }) : '') +
+        '</tbody></table></div>';
+    }
+    h += '</div><div>';
+    /* heures */
+    var tot = d.mo.h + d.mo.nonValo.reduce(function (s, x) { return s + x.h; }, 0), postes = {};
+    d.mo.lignes.forEach(function (l) { var k = C.posteNom(l.poste) + (l.appr ? ' · en apprentissage' : ''); postes[k] = (postes[k] || 0) + l.h; });
+    d.mo.nonValo.forEach(function (x) { var k = C.posteNom(x.poste) + ' · non valorisé'; postes[k] = (postes[k] || 0) + x.h; });
+    var maxP = Math.max.apply(null, Object.keys(postes).map(function (k) { return postes[k]; }).concat([1]));
+    h += '<div class="af-carte"><h2>Heures pointées <span class="af-sec">· ' + C.nb(d.mo.h) + ' h</span></h2>' + (d.mo.nv ? '<p class="af-note" style="margin-top:0">dont <b>' + C.nb(d.mo.nv) + ' h pas encore validées</b> (comptées quand même).</p>' : '') +
+      (Object.keys(postes).length ? '<div class="af-barres">' + Object.keys(postes).sort(function (x, y) { return postes[y] - postes[x]; }).map(function (k) {
+        return '<div class="af-barre"><span>' + AF.esc(k) + '</span><span class="af-barre__j"><i style="width:' + Math.round(postes[k] / maxP * 100) + '%"></i></span><b>' + C.nb(postes[k]) + ' h</b></div>';
+      }).join('') + '</div>' : '<div class="af-vide">Aucune heure pointée.</div>') + (tot > d.mo.h ? '' : '') + '</div>';
+    /* bons de commande */
+    var bc = C.bdcDe(a.code).filter(function (b) { return b.etat !== 'annulee'; }), eng = bc.filter(function (b) { return ['envoyee', 'partielle', 'recue', 'facturee'].indexOf(b.etat) >= 0; }), av = bc.filter(function (b) { return b.etat === 'a_valider'; });
+    h += '<div class="af-carte"><h2>Bons de commande <span class="af-sec">· ' + bc.length + '</span></h2>' + (bc.length ? '<table class="af-table af-cpt"><tbody>' +
+      ligneCompte('Engagés (envoyés, reçus, facturés)', eng.reduce(function (s, b) { return s + b.ht; }, 0), { sous: eng.length + ' bon' + (eng.length > 1 ? 's' : '') }) +
+      (av.length ? ligneCompte('À valider', av.reduce(function (s, b) { return s + b.ht; }, 0), { sous: av.length + ' bon' + (av.length > 1 ? 's' : '') + ' en attente du N+1' }) : '') +
+      '</tbody></table><button type="button" class="af-lien" data-act="onglet" data-k="ficheOnglet" data-v="bdc">Voir les bons de commande</button>' : '<div class="af-vide">Aucun bon de commande sur ce chantier.</div>') + '</div>';
+    h += '</div></div>';
+    return h;
+  }
+  /* Par mois : une ligne par mois où il s'est passé quelque chose (heures, dépenses, factures, équipements). */
+  function ongletMois(a) {
+    var L = C.parMois(a.code), ouv = D.soldesOuverture[a.code], fac = C.facturable(a), t = { h: 0, mo: 0, ach: 0, deb: 0, fact: 0, prod: 0, res: 0 };
+    var cum = ouv ? -ouv.debours : 0; /* le débours repris avant l'appli ouvre le cumul : le total retombe sur la marge de la fiche */
+    if (ouv) { t.h += ouv.heures; t.deb += ouv.debours; t.res -= ouv.debours; }
+    L.forEach(function (x) { t.h += x.h; t.mo += x.mo; t.ach += x.equip + x.achats; t.deb += x.deb; t.fact += x.fact; t.prod += x.prod; t.res += x.res; });
+    var h = '<div class="af-tabwrap"><table class="af-table af-mois"><thead><tr><th>Mois</th><th class="n">Heures</th><th class="n">Main-d\'œuvre</th><th class="n">Achats, équipements</th><th class="n">Débours</th>' +
+      (fac ? '<th class="n">Facturé réel</th><th class="n">Produit</th><th class="n">Résultat</th><th class="n">Cumul</th>' : '') + '</tr></thead><tbody>';
+    if (ouv) { h += '<tr class="af-sec"><td>Avant l\'appli <span class="af-sec">(repris le ' + C.date(ouv.date) + ')</span></td><td class="n">' + C.nb(ouv.heures) + ' h</td><td colspan="2"></td><td class="n">' + C.eur(ouv.debours) + '</td>' + (fac ? '<td></td><td></td><td class="n af-neg">' + C.eur(-ouv.debours) + '</td><td class="n af-neg">' + C.eur(cum) + '</td>' : '') + '</tr>'; }
+    h += L.length ? L.map(function (x) {
+      cum += x.res;
+      return '<tr><td><b>' + C.moisNom(x.m) + '</b></td><td class="n">' + C.nb(x.h) + ' h' + (x.nv ? '<br><span class="af-sec">' + C.nb(x.nv) + ' h non val.</span>' : '') + '</td><td class="n">' + C.eur(x.mo) + '</td><td class="n">' + (x.equip + x.achats ? C.eur(x.equip + x.achats) : '—') + '</td><td class="n"><b>' + C.eur(x.deb) + '</b></td>' +
+        (fac ? '<td class="n">' + (x.nFact ? C.eur(x.fact) : '—') + '</td><td class="n">' + (x.nFact ? C.eur(x.prod) : '—') + '</td><td class="n ' + AF.montantCl(x.res) + '">' + C.eur(x.res) + '</td><td class="n ' + AF.montantCl(cum) + '"><b>' + C.eur(cum) + '</b></td>' : '') + '</tr>';
+    }).join('') : '<tr><td colspan="' + (fac ? 9 : 5) + '" class="af-vide">Rien encore sur ce chantier.</td></tr>';
+    h += '</tbody>' + (L.length + (ouv ? 1 : 0) > 1 ? '<tfoot><tr><td>Total</td><td class="n">' + C.nb(t.h) + ' h</td><td class="n">' + C.eur(t.mo) + '</td><td class="n">' + C.eur(t.ach) + '</td><td class="n">' + C.eur(t.deb) + '</td>' +
+      (fac ? '<td class="n">' + C.eur(t.fact) + '</td><td class="n">' + C.eur(t.prod) + '</td><td class="n ' + AF.montantCl(t.res) + '">' + C.eur(t.res) + '</td><td></td>' : '') + '</tr></tfoot>' : '') + '</table></div>';
+    h += '<p class="af-note">Le produit compte le mois de la facture qui le porte (une situation de fin de mois produit le mois de sa date). Un mois sans facture a un résultat négatif : c\'est le cumul qui se lit.' + (ouv ? ' Le débours repris avant l\'appli ouvre le cumul.' : '') + '</p>';
+    return h;
+  }
+  /* Bons de commande du chantier (registre des bons : Affaire → Bons de commande) */
+  var BDC_ET = { brouillon: ['info', 'Brouillon'], a_valider: ['a-valider', 'À valider'], validee: ['ok', 'Validé'], refusee: ['bloque', 'Refusé'], envoyee: ['en-cours', 'Envoyé'], partielle: ['a-valider', 'Reçu en partie'], recue: ['ok', 'Reçu'], facturee: ['ok', 'Facturé'], annulee: ['horsligne', 'Annulé'] };
+  function ongletBdc(a) {
+    var L = C.bdcDe(a.code), peut = D.app && D.app.bdcPeut && D.app.bdcPeut();
+    var h = (peut && a.statut !== 'termine' ? '<div class="af-filtres">' + AF.btn('Nouveau bon de commande', 'bdcNouveau', { v: 'principal', s: true, i: 'plus', d: { code: a.code } }) + '</div>' : '');
+    var tot = L.filter(function (b) { return ['envoyee', 'partielle', 'recue', 'facturee'].indexOf(b.etat) >= 0; }).reduce(function (s, b) { return s + b.ht; }, 0);
+    h += '<div class="af-tabwrap"><table class="af-table"><thead><tr><th>N°</th><th>Date</th><th>Fournisseur · objet</th><th class="n">Montant HT</th><th>État</th><th>Par</th></tr></thead><tbody>' +
+      (L.length ? L.map(function (b) {
+        var et = BDC_ET[b.etat] || ['info', b.etat];
+        return '<tr class="af-clic" data-act="bdc" data-num="' + AF.esc(b.num) + '"><td><span class="af-code">' + AF.esc(b.num) + '</span></td><td>' + C.date(b.date) + '</td><td><b>' + AF.esc(b.fournisseur || '—') + '</b><br><span class="af-sec">' + AF.esc(b.objet || '') + '</span></td><td class="n">' + C.eur(b.ht) + (b.factHt != null ? '<br><span class="af-sec">facturé ' + C.eur(b.factHt) + '</span>' : '') + '</td>' +
+          '<td>' + AF.pastille(et[0], et[1]) + (b.etat === 'a_valider' && b.valNom ? '<br><span class="af-sec">par ' + AF.esc(b.valNom) + '</span>' : '') + (b.etat === 'refusee' && b.motif ? '<br><span class="af-sec">' + AF.esc(b.motif) + '</span>' : '') + '</td><td class="af-sec">' + AF.esc(b.par || '') + '</td></tr>';
+      }).join('') : '<tr><td colspan="6" class="af-vide">Aucun bon de commande sur ce chantier.</td></tr>') + '</tbody>' +
+      (L.length ? '<tfoot><tr><td colspan="3">Engagé (envoyés, reçus, facturés)</td><td class="n">' + C.eur(tot) + '</td><td colspan="2"></td></tr></tfoot>' : '') + '</table></div>' +
+      '<p class="af-note">Un bon envoyé, reçu ou facturé entre au débours du chantier (au montant facturé quand il est saisi). Au-delà du plafond de ton poste, le bon part en validation chez ton N+1.</p>';
+    return h;
+  }
+  AF.actions.bdc = function (el) { if (D.app && D.app.bdcOuvrir) { D.app.bdcOuvrir(el.dataset.num); } };
+  AF.actions.bdcNouveau = function (el) { if (D.app && D.app.bdcNouveau) { D.app.bdcNouveau(el.dataset.code); } };
 
   function ongletDebours(a, d) {
     var h = '', tot = d.total;

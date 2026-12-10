@@ -75,7 +75,7 @@ await as('ethan');const manE=await page.evaluate(()=>window.TRACE.ia&&window.TRA
 const has=(m,t)=>m.indexOf(t)>=0;
 const o5={cat:{pil:pick('Tracé Pilotage',/Publier et envoyer le planning/)&&pick('Tracé Pilotage',/Grille de la semaine/),co:pick('Tracé Compagnon',/Outils/),rh:pick('Tracé Ressources humaines',/Navettes/),fl:pick('Tracé Flotte',/Qui a quoi/)},
   keys:['pilotage:pub','pilotage:grille','compagnon:outils','rh:nav','flotte:qui'].every(k=>keysApp.includes(k)),
-  manE:{pub:has(manE,'Publier et envoyer le planning'),nav:has(manE,'Tracé Ressources humaines · Navettes'),fl:has(manE,'Tracé Flotte · Qui a quoi'),dossier:has(manE,'(ex. 3/5)'),reporter:has(manE,'« ↪ Reporter » ou « 💶 Prime »')},
+  manE:{pub:has(manE,'Publier et envoyer le planning'),nav:has(manE,'Tracé Ressources humaines · Navettes'),fl:!has(manE,'Tracé Flotte · Qui a quoi') /* 09/12 soir : Flotte masquée (MOD_MASK) → ses tutoriels sortent du manuel de l'assistant */,dossier:has(manE,'(ex. 3/5)'),reporter:has(manE,'« ↪ Reporter » ou « 💶 Prime »')},
   manK:{outils:has(manK,'Tracé Compagnon · Outils'),pasNav:!has(manK,'Tracé Ressources humaines · Navettes'),abs:has(manK,'Tracé Ressources humaines · Absences et congés'),trajet:has(manK,'« 🚐 Début de trajet »')}};
 console.log('n5) catalogue, textes, assistant :',J(o5));
 C.n5=Object.values(o5.cat).every(Boolean)&&o5.keys&&Object.values(o5.manE).every(Boolean)&&Object.values(o5.manK).every(Boolean);

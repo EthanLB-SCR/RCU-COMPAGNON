@@ -8,7 +8,7 @@
 //  c2  pastille = avatar (dessin svg) pour un personnage qui a un avatar
 //  c3  « ? » à droite du titre de l'écran (Pilotage) → lance le tutoriel ; dans un chantier, « ? » (#btnTuto) sur la 2e ligne
 //  c4  menu des modules : Commerce et Affaire (plus d'« Affaires »)
-//  c5  hub Affaire : bons de commande, notes de frais à valider, comptes chantier, compte d'un chantier ; Pilotage SANS ces lignes, AVEC Sécurité et Matériel & véhicules
+//  c5  hub Affaire : bons de commande, comptes chantier, compte d'un chantier ; Pilotage SANS ces lignes (10/12 : AVEC « Notes de frais à valider »), AVEC Sécurité et Matériel & véhicules
 //  c6  Magasin : rubriques Magasin / Matériel ; Flotte sans Matériel
 //  c7  modules de l'entreprise (Réglages → 🏢 Entreprise) : Flotte et Magasin décochés → plus de module Flotte / Magasin, plus d'accès au dépôt dans Pilotage, plus de
 //      rubrique Magasin dans Compagnon ; recochés → tout revient
@@ -70,8 +70,9 @@ await as('sophie');await tab('htAff');
 o={aff:{mod:await page.evaluate(()=>document.getElementById('tbHomeModName').textContent),rows:(await rows()).map(r=>r.t).concat(await page.evaluate(()=>[...document.querySelectorAll('#homeBody .af-nav button span')].map(x=>x.textContent.trim())))}};await shot('affaire_390'); /* 10/11 soir : l'onglet Affaire = le module Tracé Affaire, ses entrées sont dans sa nav */
 await tab('htExpl');o.pil={secs:await secs(),rows:(await rows()).map(r=>r.t)};await shot('pilotage_390');
 console.log('c5) Affaire / Pilotage :',J(o));
-const FIN=['Bons de commande','Notes de frais à valider','Reporting des chantiers']; /* 10/11 soir : Comptes chantier → reporting du module ; Compte d'un chantier (ancien calcul) derrière l'option comptechantier */
-C.c5=o.aff.mod==='Affaire'&&FIN.every(t=>o.aff.rows.includes(t))&&!o.pil.rows.some(t=>FIN.includes(t))&&o.pil.secs.some(t=>/Sécurité/.test(t))&&o.pil.secs.some(t=>/Matériel & véhicules/.test(t))&&o.pil.rows.includes('Déclarer un accident');
+const FIN=['Bons de commande','Reporting des chantiers']; /* 10/11 soir : Comptes chantier → reporting du module ; Compte d'un chantier (ancien calcul) derrière l'option comptechantier */
+/* 10/12 (Ethan : « les notes de frais c'est pas trop dans Affaire ») : « Notes de frais à valider » passe dans Pilotage (valider = classer) */
+C.c5=o.aff.mod==='Affaire'&&FIN.every(t=>o.aff.rows.includes(t))&&!o.aff.rows.includes('Notes de frais à valider')&&o.pil.rows.includes('Notes de frais à valider')&&!o.pil.rows.some(t=>FIN.includes(t))&&o.pil.secs.some(t=>/Sécurité/.test(t))&&o.pil.secs.some(t=>/Matériel & véhicules/.test(t))&&o.pil.rows.includes('Déclarer un accident');
 /* ── c6 : Magasin (Magasin / Matériel) ; Flotte sans Matériel */
 await as('ethan');await tab('htMag');
 o={mag:await page.evaluate(()=>[...new Set([...document.querySelectorAll('#homeBody [data-act="parcseg"]')].map(b=>b.dataset.v))].sort())}; /* 04/12 : cadre commun (défaut) — Magasin | Matériel comptés une fois (menu + ancienne rangée gardée cachée) */

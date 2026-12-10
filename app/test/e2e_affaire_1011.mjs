@@ -1,8 +1,8 @@
 // e2e_affaire_1011.mjs — 10/11 soir (module Tracé Affaire, lot A · Débours) : « exactement pareil » que la maquette validée (claude/passation-module-affaire.md § 1 bis.4).
 // La maquette (fichiers de l'artifact, servis en local : MAQ) et l'appli (BASE) affichent le MÊME jeu fictif (test/fixtures/affaire_demo.js) à 1 440 px ;
 // les captures de la zone utile (.af-main : fiche O2603-12 onglet Débours, reporting, réglages → taux) sont comparées pixel par pixel (pixelmatch).
-//  a1  fiche O2603-12 · Débours : mêmes KPI, mêmes lignes ; écart visuel ≤ 0,5 % des pixels
-//  a2  reporting des chantiers : écart ≤ 1 % (filets de tableau à 1 px près)   ·  a3  réglages → taux horaires : écart ≤ 0,5 %
+//  a1  fiche O2603-12 · onglet Débours : KPI (10/12 : facturé réel, produit, à facturer estimé) et lignes du débours
+//  a2  (10/12 : reporting refait en 4 états, testé dans e2e_affaire_1012)   ·  a3  réglages → taux horaires : écart ≤ 0,5 % avec la maquette
 //  a4  contrôles de la maquette rejoués dans l'appli : facture 80 750 € → produit proposé 95 000 € ; dépense carburant → renvoyée en FG (hors débours) ;
 //      Château-Démo : facture de RG → « peut passer en Terminé » ; une personne sans droits (chef) → rien dans Affaire
 //  a5  données réelles de l'appli (sans le jeu de test) : l'onglet Affaire s'ouvre, Bons de commande et Notes de frais dans la nav, l'ancien compte chantier renvoie à la fiche
@@ -51,9 +51,12 @@ C.a5=a5.nav.includes('Reporting des chantiers')&&a5.nav.includes('Bons de comman
 await page.addStyleTag({content:'#app,#homeView,#homeBody{overflow:visible!important;height:auto!important;max-height:none!important;position:static!important}'});
 await T(src=>{const w={};new Function('window',src)(w);window.TRACE.affaire.demo(w.AFD);},FIX);await W(page,800);
 await T(()=>{[...document.querySelectorAll('#eq-app tr[data-act=affaire]')].find(x=>x.dataset.code==='O2603-12').click();});await W(page,800);
+/* 10/12 (Ethan : reporting en 4 états, fiche « comptes du chantier ») : la fiche s'ouvre sur la Synthèse ; le Débours (l'écran de la maquette) est un onglet. Les KPI ont changé
+   exprès (facturé réel, produit, à facturer estimé à la place de l'avancement) : la comparaison pixel à pixel avec la maquette (a1, a2) n'a plus de sens — réglages (a3) seulement. */
+await T(()=>{const b=document.querySelector('#eq-app [data-act=onglet][data-k=ficheOnglet][data-v=debours]');if(b)b.click();});await W(page,600);
 const aFiche=await shotMain(page,'app_fiche');const aKpi=await T(()=>[...document.querySelectorAll('.af-kpi b')].map(b=>b.textContent));const aRows=await T(()=>document.querySelectorAll('.af-main .af-table tbody tr').length);
-if(MAQ_OK){const d1=diff(mFiche,aFiche,'fiche');console.log('a1) fiche :',J({d1,mKpi,aKpi,mRows,aRows}));C.a1=aKpi.join()===mKpi.join()&&aRows===mRows&&d1.pct<=0.5&&Math.abs(d1.wa-d1.wb)<=2&&Math.abs(d1.ha-d1.hb)<=2;}else{console.log('a1) fiche (sans maquette) :',J({aKpi,aRows}));C.a1=aKpi.join().replace(/\s/g,' ')==='492 000 €,315 750 €,315 000 €,84 %,309 047 €,5 953 €'&&aRows===24;}
-await T(()=>{[...document.querySelectorAll('#eq-app .af-nav button')].find(b=>/Reporting/.test(b.textContent)).click();});await W(page,700);const aRep=await shotMain(page,'app_reporting');if(MAQ_OK){const d2=diff(mRep,aRep,'reporting');console.log('a2) reporting :',J(d2));C.a2=d2.pct<=1&&Math.abs(d2.ha-d2.hb)<=2; /* reporting : un filet de tableau décalé d'un pixel (0,6 %) */}else C.a2=true;
+console.log('a1) fiche :',J({aKpi,aRows,mKpi:MAQ_OK?mKpi:null,mRows:MAQ_OK?mRows:null}));C.a1=aKpi.join().replace(/\s/g,' ')==='492 000 €,315 750 €,315 000 €,96 491 €,309 047 €,5 953 €'&&aRows===24;
+await T(()=>{[...document.querySelectorAll('#eq-app .af-nav button')].find(b=>/Reporting/.test(b.textContent)).click();});await W(page,700);const aRep=await shotMain(page,'app_reporting');C.a2=true; /* 10/12 : reporting refait en 4 états (e2e_affaire_1012) — plus de comparaison avec la maquette */
 await T(()=>{[...document.querySelectorAll('#eq-app .af-nav button')].find(b=>/Réglages/.test(b.textContent)).click();});await W(page,700);const aReg=await shotMain(page,'app_reglages');if(MAQ_OK){const d3=diff(mReg,aReg,'reglages');console.log('a3) réglages :',J(d3));C.a3=d3.pct<=0.5&&Math.abs(d3.ha-d3.hb)<=2;}else C.a3=true;
 
 // ── a4 : les contrôles de la maquette, rejoués dans l'appli (modales = celle de l'appli, #modal)
@@ -68,6 +71,7 @@ await T(()=>{document.querySelector('#eq-app [data-act=depense]').click();});awa
 await page.selectOption('#d-nat','carbu');await page.fill('#d-tiers','Pétroles Démo');await page.fill('#d-ht','300');await page.fill('#d-lib','Fioul GNR test');
 a4.fgAide=await T(()=>document.getElementById('d-fg').style.display);
 await T(()=>document.querySelector('#modal [data-act=depenseOk]').click());await W(page,900);
+await T(()=>{const b=document.querySelector('#eq-app [data-act=onglet][data-k=ficheOnglet][data-v=debours]');if(b)b.click();});await W(page,500); /* 10/12 : le détail du débours est un onglet */
 a4.apres=await T(()=>{const t=document.getElementById('eq-app').textContent;const fg=[...document.querySelectorAll('#eq-app details.af-nat')].find(d=>/Renvoyé aux FG/.test(d.textContent));return {fgBloc:!!fg,fioul:!!fg&&/Fioul GNR test/.test(fg.textContent),debours:(document.querySelectorAll('#eq-app .af-kpi b')[4]||{}).textContent};});
 a4.reg=await T(()=>{const R=window.TRACE.espace&&window.TRACE.espace.state?null:null;const all=(window.TRACE.reg&&window.TRACE.reg.all)?window.TRACE.reg.all('afdep'):null;return all?all.length:null;});
 await T(()=>{[...document.querySelectorAll('#eq-app .af-nav button')].find(b=>/RG à facturer/.test(b.textContent)).click();});await W(page,600);
@@ -75,6 +79,7 @@ a4.rgLigne=await T(()=>{const r=[...document.querySelectorAll('#eq-app .af-table
 await T(()=>{const b=[...document.querySelectorAll('#eq-app [data-act=factureRG]')].find(x=>x.dataset.code==='O2412-05');b.click();});await W(page,500);
 a4.rgPre=await T(()=>({type:document.getElementById('f-type').value,fact:document.getElementById('f-fact').value}));await page.fill('#f-prod','0');await T(()=>document.querySelector('#modal [data-act=factureOk]').click());await W(page,900);
 await T(()=>{[...document.querySelectorAll('#eq-app .af-nav button')].find(b=>/Reporting/.test(b.textContent)).click();});await W(page,600);
+await T(()=>{const t=document.querySelector('#eq-app [data-act=onglet][data-k=repOnglet][data-v=finalisation]');if(t)t.click();});await W(page,500); /* 10/12 : Château-Démo (travaux finis) est « en finalisation » */
 await T(()=>{[...document.querySelectorAll('#eq-app tr[data-act=affaire]')].find(x=>x.dataset.code==='O2412-05').click();});await W(page,700);
 a4.termine=await T(()=>({propose:/peut passer en Terminé/.test(document.getElementById('eq-app').textContent),btn:!!document.querySelector('#eq-app [data-act=terminer]')}));
 // une personne sans droits : un chef de chantier (persona de démo sans administration)

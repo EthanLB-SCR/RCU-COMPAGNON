@@ -86,7 +86,7 @@ function manuel() {
   const keep = k => { if (!mods) return true; const m = TUTO_MOD[String(k).split(':')[0]]; return !m || mods.includes(m); }; /* tutoriels des onglets ouverts à la personne (accueil, réglages : toujours) */
   let t = ''; try { t = tutoManuel(keep); } catch (e) { }
   const f = (k) => { try { return String((A[k] && A[k]()) || ''); } catch (e) { return ''; } };
-  try { return manuelTexte({ tutos: t, profil: profil(), ouverts: mods ? mods.map(k => MOD_NOM[k] || k) : [], fermes: mods ? Object.keys(MOD_NOM).filter(k => !mods.includes(k)).map(k => MOD_NOM[k]) : [], droits: f('droits'), quiPeut: f('quiPeut') }).slice(0, 158000); /* 09/12 (lot D) : 158 000 (la fonction serveur coupe à 160 000) */ } catch (e) { return ''; }
+  try { return manuelTexte({ tutos: t, profil: profil(), ouverts: mods ? mods.map(k => MOD_NOM[k] || k) : [], fermes: mods ? Object.keys(MOD_NOM).filter(k => !mods.includes(k)).map(k => MOD_NOM[k]) : [], droits: f('droits'), quiPeut: f('quiPeut'), max: 158000 }).slice(0, 158000); /* 10/12 : max → les nouveautés anciennes cèdent la place aux tutoriels */ /* 09/12 (lot D) : 158 000 (la fonction serveur coupe à 160 000) */ } catch (e) { return ''; }
 }
 function profil() { try { return String((A.profil && A.profil()) || '').slice(0, 200); } catch (e) { return ''; } }
 function draw() { const P = document.getElementById('ia-panel'); if (!P) return; const adm = isAdm();

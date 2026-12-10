@@ -5,6 +5,7 @@
 // c3 « ✓ OK » ferme la barre (la déclaration reste) · c4 mode « Déjà posé » : « ↶ Déclarations faites (1) » → la liste (ligne, toute la ligne / PK, nombre, état,
 // date, auteur, note) → « ↶ Annuler » → revenues · c5 une soudure saisie depuis (contrôlée après coup) : la liste le dit et l'annulation la garde
 // c6 soudeur : ni « Déjà posé » ni liste (droit weld.admin) · c7 téléphone 390 : la barre tient, boutons ≥ 44 px · c8 console.
+// 10/12 : deux choix « Soudure finie » / « Manchon fini (fils compris) » (plus de case fils) ; libellés « · soudure finie · » / « en soudure finie ».
 import { chromium } from 'playwright';
 const BASE=process.env.BASE||'http://localhost:8765';const SHOTS=process.env.SHOTS||null;
 const browser=await chromium.launch({headless:true, executablePath: process.env.CHROMIUM_PATH||undefined});
@@ -21,24 +22,24 @@ const tapAt=async(page,m)=>{await page.evaluate(m=>{const T=window.TRACE;const L
 const bar=page=>page.evaluate(()=>{const b=document.getElementById('slideBar');if(!b||b.style.display==='none')return null;const u=b.querySelector('[data-rp="undo"]'),k=b.querySelector('[data-rp="ok"]'),l=b.querySelector('[data-rp="list"]');
   return {txt:b.textContent.replace(/[\s  ]+/g,' ').trim(),undo:u?Math.round(u.getBoundingClientRect().height):0,ok:k?Math.round(k.getBoundingClientRect().height):0,list:l?l.textContent.trim():''};});
 const declareAll=async(page,stv)=>{await page.evaluate(()=>window.TRACE.rep.start());await page.waitForTimeout(150);await tapAt(page,20);await page.click('#slideBar [data-rp="all"]');await page.waitForTimeout(300);
-  await page.click(`#rpSt .chip[data-v="${stv}"]`);await page.click('#rpGo');await page.waitForTimeout(400);};
+  await page.click(`#rpSt .rp-c[data-v="${stv}"]`);await page.click('#rpGo');await page.waitForTimeout(400);};
 const nState=(S,s)=>Object.values(S).filter(x=>x.s===s).length;
 
 let {ctx,page}=await mk({width:1366,height:860},'ethan');
 const S0=await st(page);
 // ── c1) déclaration de toute la ligne (Manchonnées) → la barre « ↶ Annuler »
 await page.click('#btnMenu');await page.waitForTimeout(200);await page.click('#btnPose');await page.waitForTimeout(250);await page.click('#modal [data-pose-mode="reprise"]');await page.waitForTimeout(250);
-let B0=await bar(page);await tapAt(page,20);await page.click('#slideBar [data-rp="all"]');await page.waitForTimeout(300);await page.click('#rpSt .chip[data-v="manchonnee"]');await page.check('#rpFils');await page.click('#rpGo');await page.waitForTimeout(400);
+let B0=await bar(page);await tapAt(page,20);await page.click('#slideBar [data-rp="all"]');await page.waitForTimeout(300);await page.click('#rpSt .rp-c[data-v="manchonnee"]');await page.click('#rpGo');await page.waitForTimeout(400);
 let B=await bar(page);const S1=await st(page);await shot(page,'1_barre');
 console.log('c1) après déclaration :',JSON.stringify({B0,B,man:nState(S1,'manchonnee')}));
-C.c1=!!B0&&!B0.list&&!!B&&/✅ 16 soudures déclarées Manchonnées \(fini\) · sans traçabilité/.test(B.txt)&&/↶ Annuler cette déclaration/.test(B.txt)&&B.undo>=44&&B.ok>=44&&nState(S1,'manchonnee')===16;
+C.c1=!!B0&&!B0.list&&!!B&&/✅ 16 soudures déclarées · manchon fini \(fils compris\) · sans traçabilité/.test(B.txt)&&/↶ Annuler cette déclaration/.test(B.txt)&&B.undo>=44&&B.ok>=44&&nState(S1,'manchonnee')===16;
 // ── c2) ↶ en un geste
 await page.click('#slideBar [data-rp="undo"]');await page.waitForTimeout(400);
 let S2=await st(page);B=await bar(page);let t2=await page.evaluate(()=>(document.getElementById('toast')||{}).textContent||'');
 console.log('c2) annulé :',JSON.stringify({B,t2,aSouder:nState(S2,'a_souder'),ev:Object.values(S2).filter(x=>x.ev).length,w:Object.values(S2).filter(x=>x.w==='raccorde').length}));
 C.c2=!B&&nState(S2,'a_souder')===16&&Object.values(S2).every(x=>!/reprise/.test(x.ev))&&Object.values(S2).every((x,i)=>x.w===Object.values(S0)[i].w)&&/↶ Déclaration annulée : 16 soudures revenues comme avant/.test(t2);
 // ── c3) « ✓ OK » ferme la barre, la déclaration reste
-await declareAll(page,'soudee');B=await bar(page);const okBefore=!!B&&/16 soudures déclarées Soudées seulement/.test(B.txt);await page.click('#slideBar [data-rp="ok"]');await page.waitForTimeout(250);B=await bar(page);let S3=await st(page);
+await declareAll(page,'soudee');B=await bar(page);const okBefore=!!B&&/16 soudures déclarées · soudure finie · sans traçabilité/.test(B.txt);await page.click('#slideBar [data-rp="ok"]');await page.waitForTimeout(250);B=await bar(page);let S3=await st(page);
 console.log('c3) OK :',JSON.stringify({okBefore,B,soud:nState(S3,'soudee')}));C.c3=okBefore&&!B&&nState(S3,'soudee')===16;
 // ── c5 d'abord) une soudure contrôlée depuis (saisie après coup)
 await page.evaluate(()=>{const L=window.TRACE.state.lines.L1;const j=L.cond.A.joints.find(x=>x.weldId==='S-0004');j.status='controlee';j.events.push({type:'controlee',by:'ethan',at:new Date(),data:{},photos:[]});});
@@ -49,7 +50,7 @@ const L=await page.evaluate(()=>{const m=document.getElementById('modal');const 
 await shot(page,'4_liste');
 await page.click('#modal [data-rpx]');await page.waitForTimeout(400);const S4=await st(page);const t4=await page.evaluate(()=>(document.getElementById('toast')||{}).textContent||'');
 console.log('c4/c5) liste et annulation :',JSON.stringify({B,L,t4,aSouder:nState(S4,'a_souder'),s4:S4['S-0004']}));
-C.c4=!!B&&/↶ Déclarations faites \(1\)/.test(B.list)&&L.n===1&&/Rue Fictive · toute la ligne · 16 soudures soudées seulement/.test(L.t[0])&&/le \d{2}\/\d{2}/.test(L.t[0])&&/par Ethan/.test(L.t[0])&&L.btn[0]>=44&&nState(S4,'a_souder')===15;
+C.c4=!!B&&/↶ Déclarations faites \(1\)/.test(B.list)&&L.n===1&&/Rue Fictive · toute la ligne · 16 soudures en soudure finie/.test(L.t[0])&&/le \d{2}\/\d{2}/.test(L.t[0])&&/par Ethan/.test(L.t[0])&&L.btn[0]>=44&&nState(S4,'a_souder')===15;
 C.c5=/1 saisie depuis : elle reste/.test(L.t[0]||'')&&S4['S-0004'].s==='controlee'&&/15 soudures revenues comme avant · 1 gardée \(saisie depuis\)/.test(t4);
 await ctx.close();
 // ── c6) soudeur : « Déjà posé » grisé, pas de liste

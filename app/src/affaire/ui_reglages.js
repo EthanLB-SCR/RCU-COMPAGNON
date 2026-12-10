@@ -7,11 +7,32 @@
     if (!AF.peut('reglages')) { return '<div class="af-carte af-vide">Réservé à l\'administrateur.</div>'; }
     var o = AF.etat.regOnglet;
     var h = '<div class="af-page"><div class="af-titre"><h1>Réglages du module</h1></div><div class="af-onglets" role="tablist">' +
-      [['taux', 'Taux horaires'], ['natures', 'Natures de dépense'], ['equip', 'Équipements partagés'], ['etapes', 'Étapes de facturation']].map(function (x) {
+      [['taux', 'Taux horaires'], ['natures', 'Natures de dépense'], ['equip', 'Équipements partagés'], ['etapes', 'Étapes de facturation'], ['bdc', 'Plafonds des bons de commande']].map(function (x) {
         return '<button type="button" role="tab" data-act="onglet" data-k="regOnglet" data-v="' + x[0] + '" aria-selected="' + (o === x[0]) + '">' + x[1] + '</button>';
       }).join('') + '</div>';
-    if (o === 'taux') { h += taux(); } else if (o === 'natures') { h += natures(); } else if (o === 'equip') { h += equip(); } else { h += etapes(); }
+    if (o === 'taux') { h += taux(); } else if (o === 'natures') { h += natures(); } else if (o === 'equip') { h += equip(); } else if (o === 'bdc') { h += plafonds(); } else { h += etapes(); }
     return h + '</div>';
+  };
+
+  /* 10/12 (Ethan, Word du 09/12 soir, L25 : « plafond selon le poste de montant de BDC avec demande de validation du N+1 identifié ») — un montant HT par poste ;
+     vide = sans plafond ; au-delà, le bon part en validation. Réglage partagé de l'entreprise (écrit par l'administrateur) ; les autres le lisent. */
+  var POSTES_BDC = ['chef', 'referent_magasin', 'conducteur', 'resp_exploitation', 'resp_secteur', 'resp_operations', 'dir_technique', 'dir_adjointe', 'gerant'];
+  function plafonds() {
+    var app = D.app || {}, P = app.plafonds ? app.plafonds() : {}, info = app.plafInfo ? app.plafInfo() : null, adm = app.admin && app.admin(), noms = {};
+    (app.postes ? app.postes() : []).forEach(function (x) { noms[x.id] = x.nom; });
+    var h = '<div class="af-carte"><h2>Plafonds des bons de commande</h2><p class="af-note" style="margin-top:0">Montant HT qu\'un poste peut engager seul. Au-delà, le bon part en validation chez le N+1 réglé dans Organisation (sinon le poste au-dessus : conducteur du chantier, responsable d\'exploitation, de secteur, des opérations…). Vide = sans plafond. Qui fait des bons : Accès par fonction → « Bons de commande ».</p>' +
+      '<div class="af-tabwrap"><table class="af-table"><thead><tr><th>Poste</th><th class="n">Plafond HT</th></tr></thead><tbody>' +
+      POSTES_BDC.map(function (k) { var v = P[k]; return '<tr><td>' + AF.esc(noms[k] || k) + '</td><td class="n"><input id="bdc-pl-' + k + '" inputmode="decimal" style="width:140px;text-align:right" value="' + (v == null || v === '' ? '' : v) + '" placeholder="sans plafond"' + (adm ? '' : ' disabled') + '></td></tr>'; }).join('') +
+      '</tbody></table></div><p class="af-note">' + (info ? 'Réglés par ' + AF.esc(info.par || '—') + (info.at ? ' le ' + C.date(String(info.at).slice(0, 10)) : '') + '.' : 'Valeurs par défaut de l\'appli : à ajuster.') + (adm ? '' : ' Modifiables par l\'administrateur.') + '</p>' +
+      (adm ? '<div class="af-pied">' + AF.btn('Enregistrer les plafonds', 'plafondsOk', { v: 'principal' }) + '</div>' : '') + '</div>';
+    return h;
+  }
+  AF.actions.plafondsOk = function () {
+    var p = {}, err = '';
+    POSTES_BDC.forEach(function (k) { var v = AF.val('bdc-pl-' + k).replace(/[\s  €]/g, '').replace(',', '.'); if (v === '') { p[k] = null; } else if (isFinite(+v) && +v >= 0) { p[k] = Math.round(+v * 100) / 100; } else { err = err || k; } });
+    if (err) { AF.message('Montant illisible pour un poste : écris par exemple 5000'); return; }
+    var r = D.app && D.app.plafSave ? D.app.plafSave(p) : null;
+    Promise.resolve(r).then(function (e) { if (e) { AF.message('Plafonds pas enregistrés : ' + (e === 'hors ligne' ? 'connexion perdue' : e)); return; } AF.render(); AF.message('Plafonds des bons de commande enregistrés.'); });
   };
 
   /* 24/11 (Ethan, recette L36 : « il ne se passe rien quand je clique sur ＋ Nouvelle grille ; crée la grille toi, je dois juste mettre les valeurs et pouvoir les

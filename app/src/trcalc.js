@@ -57,13 +57,15 @@ export function posAt(els,m){for(const e of els||[]){const pl=e&&e.axis&&e.axis[
    q = quantités d'un tronçon (traceQtyRanges) ; ref = référence des cadences (cadence.js : cadRef / publiée) ; eq = nombre d'équipes de soudure (1 par défaut).
    Une équipe = soudeur + tuyauteur : cadence « S+T » du DN (sinon S+T+P, sinon S). Les points de bout de ligne (SST, chaufferie, raccordements, fonds, by-pass)
    prennent les heures soudeur de leur panier (chiffré à la paire aller + retour = une extrémité), ÷ heures de la journée. → {j (avec eq), j1 (1 équipe), lignes du calcul} */
-export function trJours(q,ref,eq){if(!q||!ref||!Array.isArray(ref.dn))return null;eq=Math.max(1,Math.round(num(eq))||1);const H=num(ref.H)||10;const lines=[];let j=0,approx=false;const miss=[];
-  (q.rows||[]).forEach(r=>{const n=num(r.soud);if(!(n>0))return;const x=cadDn(ref,r.dn);const s=x&&Array.isArray(x.r.s)?x.r.s:[];const cad=num(s[1])||num(s[2])||num(s[0]);if(!x||!(cad>0)){miss.push('DN '+r.dn);return;}
-    const d=n/cad;j+=d;if(x.approx)approx=true;lines.push({k:'soud',dn:num(r.dn),n,cad,dnRef:x.r.dn,approx:!!x.approx,j:d});});
+/* 10/12 (retour Ethan L6 : « prendre ma base mais pouvoir choisir les variantes d'équipe ») : v = la variante d'équipe de la base — 0 = S (soudeur seul),
+   1 = S+T (soudeur + tuyauteur, défaut), 2 = S+T+P (avec un chauffeur d'engin) ; une colonne vide dans la base → S+T, puis les autres (vu = la colonne prise) */
+export function trJours(q,ref,eq,v){if(!q||!ref||!Array.isArray(ref.dn))return null;eq=Math.max(1,Math.round(num(eq))||1);v=[0,1,2].includes(+v)?+v:1;const H=num(ref.H)||10;const lines=[];let j=0,approx=false;const miss=[];
+  (q.rows||[]).forEach(r=>{const n=num(r.soud);if(!(n>0))return;const x=cadDn(ref,r.dn);const s=x&&Array.isArray(x.r.s)?x.r.s:[];const vu=num(s[v])>0?v:num(s[1])>0?1:num(s[2])>0?2:0;const cad=num(s[vu]);if(!x||!(cad>0)){miss.push('DN '+r.dn);return;}
+    const d=n/cad;j+=d;if(x.approx)approx=true;lines.push({k:'soud',dn:num(r.dn),n,cad,v:vu,vDem:v,dnRef:x.r.dn,approx:!!x.approx,j:d});});
   Object.keys(q.ext||{}).forEach(t=>{const key=cadPanKey(t);if(!key)return;Object.keys(q.ext[t]||{}).forEach(dn=>{const n=num(q.ext[t][dn]);if(!n)return;const P=cadPan(ref,key,dn);if(!P||!(P.pan>0))return;const h=n*P.pan;const d=h/H;j+=d;if(P.approx)approx=true;lines.push({k:'ext',type:t,dn:num(dn),n,hPan:P.pan,h,t:P.t,approx:!!P.approx,j:d});});});
-  return {j:j/eq,j1:j,eq,H,lines,approx,miss};}
+  return {j:j/eq,j1:j,eq,v,H,lines,approx,miss};}
 /* arrondi au demi-jour supérieur (affichage) */
-export const demiJ=j=>Math.ceil(num(j)*2-1e-9)/2;
+export const demiJ=j=>Math.max(0,Math.ceil(num(j)*2-1e-9)/2); /* 10/12 : jamais « -0 j » */
 /* ═════════ 4 · PLANNING ═════════ */
 export const isoOf=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const dOf=s=>{if(!s)return null;const d=new Date(String(s)+'T00:00');return isFinite(d)?d:null;};
@@ -107,8 +109,8 @@ export function spanBy(net,pose){const P=pose||{};const by={};if(!P.a)return by;
 export function trCadMerge(ref,ov){if(!ref||!ov||typeof ov!=='object')return ref;const D=ov.dn||{},Pn=ov.pan||{};
   const hasD=Object.keys(D).some(k=>num(D[k])>0),hasP=Object.keys(Pn).some(k=>Object.keys(Pn[k]||{}).some(d=>num(Pn[k][d])>0));if(!hasD&&!hasP)return ref;
   const out=Object.assign({},ref,{ov:true});
-  if(hasD){out.dn=(ref.dn||[]).map(r=>{const v=num(D[String(r.dn)]);if(!(v>0))return r;const s=(Array.isArray(r.s)?r.s:[]).slice();s[1]=v;return Object.assign({},r,{s,mod:true});});
-    Object.keys(D).forEach(k=>{const v=num(D[k]);if(v>0&&!out.dn.some(r=>num(r.dn)===num(k)))out.dn.push({dn:num(k),po:0,s:[0,v,0],mt:[],me:[],dh:0,mod:true,add:true});});out.dn.sort((a,b)=>num(a.dn)-num(b.dn));}
+  if(hasD){out.dn=(ref.dn||[]).map(r=>{const v=num(D[String(r.dn)]);if(!(v>0))return r;const s=[v,v,v]; /* 10/12 : la cadence du chantier vaut quelle que soit la variante d'équipe */return Object.assign({},r,{s,mod:true,s0:r.s});});
+    Object.keys(D).forEach(k=>{const v=num(D[k]);if(v>0&&!out.dn.some(r=>num(r.dn)===num(k)))out.dn.push({dn:num(k),po:0,s:[v,v,v],mt:[],me:[],dh:0,mod:true,add:true});});out.dn.sort((a,b)=>num(a.dn)-num(b.dn));}
   if(hasP){out.pan=Object.assign({},ref.pan||{});Object.keys(Pn).forEach(key=>{const O=Pn[key]||{};const ks=Object.keys(O).filter(d=>num(O[d])>0);if(!ks.length)return;const B=out.pan[key]||{id:key,t:key,u:2,dn:{}};const dn=Object.assign({},B.dn||{});
     ks.forEach(d=>{const old=dn[d]||dn[String(num(d))]||[0,0];dn[String(num(d))]=[num(O[d]),num(old[1])];});out.pan[key]=Object.assign({},B,{dn,mod:true});});}
   return out;}

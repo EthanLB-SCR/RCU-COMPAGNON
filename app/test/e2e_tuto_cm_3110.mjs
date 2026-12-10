@@ -83,7 +83,7 @@ for(const k of KEYS){const L=TUT[k];if(!L){lint.push(k+' : absente');continue;}c
     const nP=(s.texte.match(/[.!](\s|$)/g)||[]).length;if(nP>2||(!k.includes(':')&&i>0&&nP>1))lint.push(k+' · trop de phrases ('+nP+') : '+s.titre); /* vue d'ensemble : une phrase par option */if(/\bgars\b/i.test(s.titre+' '+s.texte))lint.push(k+' · vocabulaire : '+s.titre);
     [...s.texte.matchAll(/«\s*([^»]+?)\s*»/g)].forEach(m=>LABELS.push([k,m[1]]));if(/^[^\p{L}\d]/u.test(s.titre))LABELS.push([k,s.titre]);});
   if(new Set(L.map(s=>s.titre)).size!==L.length)lint.push(k+' : deux étapes ont le même titre');}
-['Le responsable et moi','Je suis seul','Continuer ›','4 · Offre','2 · Quantités','3 · Tronçons','1 · Dossier','Tracé & chantiers','Facturation','Fiche'] /* 09/12 soir : Lecture dans le Dossier → 1 · Dossier, 2 · Quantités, 3 · Tronçons, 4 · Offre */ /* 09/12 (lot D) : 5 · Offre, + 3 · Quantités, 4 · Tronçons */.forEach(l=>LABELS.push(['titres',l])); /* titres qui sont des libellés de l'écran */
+['Le responsable et moi','Je suis seul','Continuer ›','5 · Offre','3 · Quantités','4 · Tronçons','2 · Lecture','1 · Dossier','Tracé & chantiers','Facturation'] /* 10/12 : 1 · Dossier (fiche comprise), 2 · Lecture, 3 · Quantités, 4 · Tronçons, 5 · Offre */ /* 09/12 soir : Lecture dans le Dossier → 1 · Dossier, 2 · Quantités, 3 · Tronçons, 4 · Offre */ /* 09/12 (lot D) : 5 · Offre, + 3 · Quantités, 4 · Tronçons */.forEach(l=>LABELS.push(['titres',l])); /* titres qui sont des libellés de l'écran */
 if(Object.keys(TUT).sort().join()!==KEYS.slice().sort().join())lint.push('clés en trop / en moins : '+Object.keys(TUT).join());
 if(Object.keys(NOMS).sort().join()!==KEYS.filter(k=>k.includes(':')).sort().join())lint.push('NOMS : '+Object.keys(NOMS).join());
 /* ── préparation (sans tutos automatiques : robot) : données fictives par l'interface ── */
@@ -129,7 +129,7 @@ await click('#homeBody [data-v^="mag|mopen|"]');await snap();await click('#homeB
 for(const m of ['fiches','stock','cmd','mvt','cat']){await click(`#homeBody [data-act="x"][data-v="mag|mseg|${m}"]`);await snap();}
 await S['magasin:materiel']();R.materiel=await run('magasin:materiel');
 for(const [k,o] of Object.entries(R))console.log('c2) '+k+' :',J(show(o)));
-C.c2=keyOk(R.commerce,'commerce')&&verdict(R.commerce)&&keyOk(R.aff1,'commerce:aff')&&verdict(R.aff1)&&R.aff1.steps.find(s=>/l'état/.test(s.t)).exp.includes('tab|fiche') /* sur 7 · Offre : la puce Fiche */
+C.c2=keyOk(R.commerce,'commerce')&&verdict(R.commerce)&&keyOk(R.aff1,'commerce:aff')&&verdict(R.aff1)&&R.aff1.steps.find(s=>/l'état/.test(s.t)).exp.includes('tab|dossier') /* sur l'Offre : la puce 1 · Dossier (10/12 : la Fiche y est) */
   &&keyOk(R.aff2,'commerce:aff')&&verdict(R.aff2)&&R.aff2.steps.find(s=>/l'état/.test(s.t)).exp.includes('afin') /* sur la Fiche : le choix de l'état */
   &&keyOk(R.flotte,'flotte')&&verdict(R.flotte)&&!R.flotte.steps.some(s=>s.t==='📦 Magasin')&&R.flotte.steps.some(s=>s.t==='➕ Véhicule')&&keyOk(R.veh,'flotte:x:veh')&&verdict(R.veh)
   &&keyOk(R.magasin,'magasin')&&verdict(R.magasin)&&R.magasin.steps.find(s=>s.t==='Préparer').exp.includes('mopen')&&keyOk(R.materiel,'magasin:materiel')&&verdict(R.materiel)

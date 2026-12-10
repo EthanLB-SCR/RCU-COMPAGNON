@@ -131,11 +131,14 @@ let loaded=false;function hook(ctx){if(ctx&&ctx.api)A=ctx.api;css2();try{hierLoa
 const rows=kind=>regAll(kind).filter(r=>r&&!r.deleted).sort(DEF[kind].sort);
 const persOf=(ctx,id)=>(ctx.people||[]).find(p=>p.id===id)||null;
 const activePeople=ctx=>(ctx.people||[]).filter(p=>p.active!==false&&!p.invite).sort((a,b)=>nomDe(a).localeCompare(nomDe(b),'fr'));
+/* 10/12 (Ethan, Word du 09/12 soir, L12 : « dans RH tout le monde doit apparaître, même les comptes pas actifs : il faut que tous les salariés apparaissent ») : les listes
+   et les choix de personnes du module montrent aussi les comptes pas encore activés (invités) ; les valideurs et les N+1 restent des comptes actifs (activePeople) */
+const rhPeople=ctx=>(ctx.people||[]).filter(p=>p&&p.poste!=='visiteur'&&p.type!=='visiteur').sort((a,b)=>nomDe(a).localeCompare(nomDe(b),'fr'));
 /* ── 19/11 nuit (Ethan : « important de distinguer les intérimaires des salariés ») : la population affichée (tout le monde · salariés · intérimaires), partout dans le module ── */
 let POP='tous';
 const estInt=p=>!!p&&p.type==='interim';
 const popOk=p=>POP==='int'?estInt(p):POP==='sal'?!estInt(p):true;
-const popPeople=ctx=>activePeople(ctx).filter(popOk);
+const popPeople=ctx=>rhPeople(ctx).filter(popOk);
 const popRows=(L,ctx)=>POP==='tous'?L:L.filter(r=>{const p=persOf(ctx,r.p);return p?popOk(p):POP!=='int';}); /* une ligne sans personne (contravention pas encore désignée…) reste avec les salariés */
 const popTxt=()=>POP==='int'?'intérimaires':POP==='sal'?'salariés':'';
 const agenceDe=p=>(p&&(p.agence||(p.contrat&&p.contrat.agence)))||'';
@@ -151,7 +154,7 @@ const visible=(kind,me,ctx)=>(kind==='rhabs'?absVoir(me,ctx):rhVoir(me,ctx))?row
 const sel=(id,opts,val,blank)=>`<select class="f" id="${id}">${blank?`<option value="">${esc(blank)}</option>`:''}${opts.map(o=>`<option value="${esc(o[0])}"${String(val||'')===String(o[0])?' selected':''}>${esc(o[1])}</option>`).join('')}</select>`;
 const btn=(k,v,t,cls)=>`<button class="btn${cls?' '+cls:''}" data-act="x" data-v="${ID}|${esc(k)}${v!=null?'|'+esc(v):''}">${t}</button>`;
 function fieldHTML(f,r,ctx){const [k,type,label,opts]=f;const v=r[k];const id='rh-'+k;
-  if(type==='person')return `<label class="f">${label}</label>${sel(id,activePeople(ctx).map(p=>[p.id,nomDe(p)]),v,'— choisir —')}`;
+  if(type==='person')return `<label class="f">${label}</label>${sel(id,rhPeople(ctx).map(p=>[p.id,nomDe(p)+(p.invite?' (compte pas encore actif)':'')]),v,'— choisir —')}`;
   if(type==='vehicle')return `<label class="f">${label}</label>${sel(id,vehAll().map(x=>[x.id,x.immat+(x.label?' · '+x.label:'')+(x.conducteur?' · '+x.conducteur:'')]),v,'— véhicule —')}`;
   if(type==='select')return `<label class="f">${label}</label>${sel(id,typeof opts==='function'?opts():opts,v)}`;
   if(type==='check')return `<label class="f" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="${id}"${v?' checked':''}> ${label}</label>`;
@@ -196,7 +199,7 @@ export function finHab(type,date){const T=HAB_TYPES[type];if(!T||!T.ans||!date)r
 /** écrit / remplace l'habilitation d'un type sur la fiche de la personne (une seule par type : la plus récente) */
 function habWrite(p,h,ctx){const cur=(habsDe(p)||[]).filter(x=>x.h).map(x=>x.h);const L=cur.filter(x=>x.type!==h.type).concat([h]);ctx.savePart(p.id,'habs',L);}
 function habModal(pid,type,me,ctx){const api=ctx.api||A;const p=persOf(ctx,pid);const cur=p&&type?(habsDe(p).find(x=>x.type===type)||{}).h:null;const R=cur||{type:type||'',date:'',fin:'',ref:''};
-  api.openModal(`<h3 style="margin-top:0">🎖 ${cur?'Habilitation':'Nouvelle habilitation'}</h3><label class="f">Personne</label>${sel('rh-p',activePeople(ctx).map(q=>[q.id,nomDe(q)]),pid,'— choisir —')}
+  api.openModal(`<h3 style="margin-top:0">🎖 ${cur?'Habilitation':'Nouvelle habilitation'}</h3><label class="f">Personne</label>${sel('rh-p',rhPeople(ctx).map(q=>[q.id,nomDe(q)+(q.invite?' (compte pas encore actif)':'')]),pid,'— choisir —')}
     <label class="f">Habilitation</label>${sel('rh-type',Object.keys(HAB_TYPES).map(k=>[k,HAB_TYPES[k].label+(HAB_TYPES[k].ans?' · '+HAB_TYPES[k].ans+' ans':'')]),R.type,'— choisir —')}
     <label class="f">Obtenue le</label><input class="f" id="rh-date" type="date" value="${esc(R.date||'')}"><label class="f">Valable jusqu'au</label><input class="f" id="rh-fin" type="date" value="${esc(R.fin||'')}">
     <label class="f">Référence / organisme</label><input class="f" id="rh-ref" value="${esc(R.ref||'')}"><label class="f">Justificatif (PDF ou photo, 800 Ko max)</label><input class="f" id="rh-file" type="file" accept="application/pdf,image/*">${R.fileName?`<div class="hint">📎 ${esc(R.fileName)} déjà déposé — un nouveau fichier le remplace</div>`:''}
@@ -220,7 +223,7 @@ const RH_OFF=()=>{try{return localStorage.getItem('trace:rhAll')!=='1';}catch(e)
 const TABS=[['home','🏠','Tableau de bord'],['ctl','✅','Contrôle'],['nav','🧾','Navettes'],['gd','🧳','Grands déplacements'],['cpt','⏱','Compteurs d\'heures'],['abs','🏖','Absences · congés'],['hab','🎖','Habilitations'],['form','🎓','Formation'],['pv','🚔','Contraventions'],['mut','🩺','Mutuelle'],['acc','⚠','Accidents']];
 const tabs=(cur,me,ctx)=>`<div class="eq-tabs rh-tabs" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px">${TABS.filter(t=>!rhHid(t[0])).filter(t=>t[0]==='gd'||t[0]==='cpt'?peut(ctx,t[0]):(rhVoir(me,ctx)||['home','abs','hab','form','pv','mut'].includes(t[0])|| /* 24/11 (Ethan, L31 : « que le gars le voie ») : chacun voit SES contraventions */((t[0]==='nav'||t[0]==='ctl')&&navVoir(me,ctx)))).map(t=>`<button class="btn sm${cur===t[0]?' primary':''}" data-act="x" data-v="${ID}|tab|${t[0]}">${t[1]} ${t[2]}</button>`).join('')}</div>`;
 /* l'en-tête du module : le titre, et la population affichée (pour ceux qui voient plus que leur dossier) */
-const head=(me,ctx)=>{const large=rhVoir(me,ctx)||navVoir(me,ctx)||absVoir(me,ctx);const P=activePeople(ctx);const nI=P.filter(estInt).length;
+const head=(me,ctx)=>{const large=rhVoir(me,ctx)||navVoir(me,ctx)||absVoir(me,ctx);const P=rhPeople(ctx);const nI=P.filter(estInt).length;
   return `<div class="rh-head"><h2 class="vt">Ressources humaines <span class="hint">· ${rhVoir(me,ctx)?'toute l\'entreprise':'mon dossier'}</span></h2>${large?`<div class="rh-pop" role="group" aria-label="Population affichée">${[['tous','Tous',P.length],['sal','Salariés',P.length-nI],['int','Intérimaires',nI]].map(([k,l,n])=>`<button class="rh-popb${POP===k?' on':''}" data-act="x" data-v="${ID}|pop|${k}" aria-pressed="${POP===k?'true':'false'}">${l}<b>${n}</b></button>`).join('')}</div>`:''}</div>`;};
 const tuOf=h=>String(h||'').replace(/<[^>]*>/g,'').split(' · ')[0].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40); /* 24/11 nuit : repère stable de chaque carte (tutoriels) — le titre sans compteur ni emoji */
 const card=(h,body)=>`<div class="card"${h&&tuOf(h)?` data-tu="${tuOf(h)}"`:''}>${h?`<h3 style="margin-top:0">${h}</h3>`:''}${body}</div>`;

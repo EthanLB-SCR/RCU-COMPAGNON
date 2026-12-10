@@ -78,6 +78,9 @@ ok(JSON.stringify(ivSnap([[0.8,11.2]],[12,24],37.3,1.5))==='[[0,12]]','iv3 calag
   const J0=trJours(q,ref,1),J1=trJours(q,M,1);ok(near(J1.j1,16/4+7/14+20/10,0.001)&&near(J0.j1,16/8+7/14+12/10,0.001),'ca2 jours avec les cadences du chantier '+(J1&&J1.j1));
   ok(trCadMerge(ref,{dn:{},pan:{}})===ref&&trCadMerge(ref,null)===ref,'ca3 sans modification : la base');
   const M2=trCadMerge(ref,{dn:{200:5}});ok(M2.dn.some(r=>r.dn===200&&r.s[1]===5),'ca4 DN absent de la base : ajouté');
+  /* 10/12 (L6) : variantes d'équipe de la base — S (0), S+T (1, défaut), S+T+P (2) ; la cadence du chantier vaut pour toutes */
+  const V0=trJours(q,ref,1,0),V2=trJours(q,ref,1,2),VM=trJours(q,M,1,0);ok(near(V0.j1,16/6+7/10+1.2,0.001)&&near(V2.j1,16/9+7/16+1.2,0.001)&&V0.v===0&&V2.v===2&&V0.lines[0].v===0&&near(VM.j1,16/4+7/10+2,0.001)&&trJours(q,ref,1).v===1&&trJours(q,ref,1,'x').v===1,'ca5 variantes d\'équipe '+[V0.j1,V2.j1,VM.j1].map(x=>x.toFixed(3)).join(' '));
+  const V3=trJours(q,{v:1,H:10,dn:[{dn:80,s:[10,0,0]},{dn:150,s:[6,8,0]}],pan:{}},1,2);ok(near(V3.j1,16/8+7/10,0.001)&&V3.lines.find(l=>l.dn===150).v===1&&V3.lines.find(l=>l.dn===80).v===0,'ca6 colonne vide dans la base : S+T, puis les autres '+V3.j1);
   ok(near(trCoef(6,4),1.5,1e-9)&&trEquipes(1.5)===2&&trEquipes(1)===1&&trEquipes(1.003)===1&&trEquipes(0.4)===1&&trCoef(5,0)===null,'co1 coefficient jours de soudure ÷ jours ouvrés ; équipes');}
 // ── DXF : nos calques, coordonnées d'origine
 { const sl=LINES.map(L=>({id:L.id,name:L.name,dn:L.dn,cond:{A:{els:L.cond.A.els.map(e=>Object.assign({},e,{axis:[e.axis[0].map(p=>({x:p[0],y:p[1]+0.175}))]})),joints:L.cond.A.welds.map(w=>({idx:w.idx,weldId:w.weldId,sst:w.sst}))},R:{els:L.cond.R.els.map(e=>Object.assign({},e,{axis:[e.axis[0].map(p=>({x:p[0],y:p[1]-0.175}))]})),joints:L.cond.R.welds.map(w=>({idx:w.idx,weldId:w.weldId+'r',sst:w.sst}))}},pts:L.axis.map(p=>({x:p[0],y:p[1]}))}));

@@ -31,6 +31,7 @@ const CSS=`.nc-new{display:flex;align-items:center;justify-content:center;gap:6p
 .nc-empty .hint{margin-top:8px;font-size:11.5px}
 .nc-into{margin:8px 0;padding:10px 12px;background:#fff7f3;border-color:#f3c9b5}.nc-into b.t{display:block;margin-bottom:4px}
 .nc-opt{display:flex;gap:8px;align-items:flex-start;min-height:40px;padding:4px 0;font-size:13px;cursor:pointer;line-height:1.35}.nc-opt input{margin-top:3px;width:18px;height:18px;flex:none}
+.nc-fils{margin:10px 0 0;padding:4px 10px;border:1px solid #e6e3da;border-radius:10px;background:#fbfaf6}.nc-fils small{display:block;color:#6b6960;font-size:12px;margin-top:2px}
 .nc-kv{display:inline-flex;align-items:center;gap:4px}`;
 /* ---------- branchement ---------- */
 export function initChantierNew(api){A=api;
@@ -88,16 +89,17 @@ export function ncOpenForm(o){o=o||{};const edit=o.edit?A.SITES[o.edit]:null;if(
     <div class="nc-grid"><div><label class="f" for="nc-hor">🕗 Horaires</label><input class="f" id="nc-hor" maxlength="80" placeholder="7 h 30 – 16 h 30, pause 12 h – 13 h" value="${esc(f.horaires||'')}"></div><div><label class="f" for="nc-ras">📍 Point de rassemblement</label><input class="f" id="nc-ras" maxlength="120" placeholder="base vie, rue X" value="${esc(f.rassemblement||'')}"></div></div>
     <label class="f" for="nc-sup">Fournisseur de tubes</label><select class="f" id="nc-sup"><option value="">— pas encore connu —</option>${SUPS.map(s=>`<option value="${s}"${(edit?edit.supplier:'')===s?' selected':''}>${s}</option>`).join('')}</select>
     <label class="f" for="nc-note">Note</label><textarea class="f" id="nc-note" rows="2" maxlength="400" placeholder="accès, contact sur place, particularités…">${esc(f.note||'')}</textarea>
+    <div class="nc-fils"><label class="nc-opt" for="nc-filsdoc"><input type="checkbox" id="nc-filsdoc"${f.filsDoc===false?'':' checked'}><span>🔌 Étape « fils » : demander la <b>position des fils</b> et la <b>photo d'ensemble des fils</b><small>Décoché : le gars dit seulement comment il a relié les fils ; la photo du testeur reste obligatoire.</small></span></label></div>
     <div class="actions"><button type="button" class="btn primary block" id="nc-ok">${edit?'Enregistrer la fiche':'Créer le chantier'}</button><button type="button" class="btn block" data-close>Annuler</button></div></div>`);
   const v=id=>{const el=document.getElementById(id);return el?String(el.value||'').trim():'';};
   const ok=document.getElementById('nc-ok');if(!ok)return;
   ok.onclick=async()=>{const name=v('nc-name');if(!name){A.toast('Il faut un nom de chantier');const n=document.getElementById('nc-name');if(n)n.focus();return;}
     const cp=v('nc-cp');if(cp&&!/^\d{5}$/.test(cp)){A.toast('Code postal : 5 chiffres (ou rien)');return;}
-    const fields={name,ville:v('nc-ville'),cp,client:v('nc-client'),chef:v('nc-chef'),conducteur:v('nc-cond'),secteur:v('nc-secteur'),debut:v('nc-debut'),supplier:v('nc-sup'),note:v('nc-note'),adresse:v('nc-adr'),horaires:v('nc-hor'),rassemblement:v('nc-ras')}; /* 07/12 : + adresse, horaires, rassemblement (les mêmes que la ⚙ du planning) */
+    const fields={name,ville:v('nc-ville'),cp,client:v('nc-client'),chef:v('nc-chef'),conducteur:v('nc-cond'),secteur:v('nc-secteur'),debut:v('nc-debut'),supplier:v('nc-sup'),note:v('nc-note'),adresse:v('nc-adr'),horaires:v('nc-hor'),rassemblement:v('nc-ras'),filsDoc:(()=>{const c=document.getElementById('nc-filsdoc');return c?c.checked:true;})()}; /* 07/12 : + adresse, horaires, rassemblement (les mêmes que la ⚙ du planning) */
     ok.disabled=true;ok.textContent=edit?'Enregistrement…':'Création…';
     try{if(edit)await ncSaveFiche(edit.id,fields);else await ncCreate(fields);}catch(e){console.warn('nc',e);A.toast('Impossible : '+((e&&e.message)||e));ok.disabled=false;ok.textContent=edit?'Enregistrer la fiche':'Créer le chantier';}};
   setTimeout(()=>{const n=document.getElementById('nc-name');if(n&&!edit&&window.innerWidth>700)n.focus();},50);}
-const ficheOf=f=>{const o={};[['ville','ville'],['cp','cp'],['client','client'],['chef','chef'],['conducteur','conducteur'],['secteur','secteur'],['debut','debut'],['note','note'],['adresse','adresse'],['horaires','horaires'],['rassemblement','rassemblement']].forEach(([k,s])=>{o[k]=f[s]||null;});return o;};
+const ficheOf=f=>{const o={};[['ville','ville'],['cp','cp'],['client','client'],['chef','chef'],['conducteur','conducteur'],['secteur','secteur'],['debut','debut'],['note','note'],['adresse','adresse'],['horaires','horaires'],['rassemblement','rassemblement']].forEach(([k,s])=>{o[k]=f[s]||null;});if('filsDoc' in f)o.filsDoc=f.filsDoc===false?false:null; /* 10/12 : position des fils + photo d'ensemble (oui par défaut) */return o;};
 /* ---------- création : net minimal valide → SITES + sélecteur + appareil + serveur, puis ouverture ---------- */
 export async function ncCreate(fields){if(!A)throw new Error('module non branché');if(!ncCanCreate())throw new Error('réservé au chef / bureau');
   const name=String(fields.name||'').trim();if(!name)throw new Error('nom manquant');

@@ -95,8 +95,24 @@ function geoLabel(){const g=AER.geo;if(!g)return '';const nu=Math.abs(g.aff.b)<1
 function viewCenter(){const v=S().view;const svg=A.svg;return [((svg.clientWidth||800)/2-v.tx)/v.k,((svg.clientHeight||600)/2-v.ty)/v.k];}
 function centerOn(p){const v=S().view;const svg=A.svg;let k=v.k;if(!(k>=0.3))k=2;v.k=k;v.tx=(svg.clientWidth||800)/2-p[0]*k;v.ty=(svg.clientHeight||600)/2-p[1]*k;A.applyView();A.render();A.save();}
 // repère du tracé déjà géoréférencé par un DXF (le repère commun = origine Lambert du 1er DXF, placé par ses coordonnées) → géoréférencement exact, sinon null
-function geoFromDxf(){const b=S().bg;if(!b||!b.origin)return null;const P=A.bgPlans().filter(p=>p.kind==='dxf'&&p.origin&&p.origin.x0===b.origin.x0&&p.origin.y1===b.origin.y1&&tfIsIdentity(p.transform));if(!P.length)return null;
-  const bb=A.planTight(P[0]);const g=geoOfOrigin(b.origin,bb?[(bb[0]+bb[2])/2,(bb[1]+bb[3])/2]:[0,0]);return g?{...g,src:'dxf',plan:P[0].name||'',at:new Date().toISOString()}:null;}
+/* le géoréférencement d'un DXF du tracé (origine gardée à l'import : X = x0 + x, Y = y1 − y, système reconnu à ses coordonnées : Lambert 93, CC…) — 10/12 (Ethan :
+   « la vue aérienne demande de caler dans le Concepteur alors qu'à l'enregistrement ça se cale direct parce que le DXF était géoréférencé ; caler, c'est s'il n'y a
+   pas de géoréférencement ») : même règle que l'appli (geoOfSite), y compris quand le plan a été déplacé à la main (sa transformation est composée) ; le repère des
+   lignes (bg.origin) sert même sans plan DXF affiché */
+const D2Rf=Math.PI/180;
+function geoFromDxf(){const b=S().bg;const P=A.bgPlans().filter(p=>p.kind==='dxf'&&p.origin&&isFinite(+p.origin.x0)&&isFinite(+p.origin.y1));
+  const o0=b&&b.origin&&isFinite(+b.origin.x0)&&isFinite(+b.origin.y1)?b.origin:null;const pl=(o0&&P.find(p=>+p.origin.x0===+o0.x0&&+p.origin.y1===+o0.y1))||(o0?null:P[0])||null;const o=o0||(pl&&pl.origin);if(!o)return null;
+  const I=tfInverse(tfNorm(pl?pl.transform:null)); /* réseau (plan affiché) → repère d'origine du DXF */
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;(S().lines||[]).forEach(l=>(l.pts||[]).forEach(q=>{if(q[0]<x0)x0=q[0];if(q[1]<y0)y0=q[1];if(q[0]>x1)x1=q[0];if(q[1]>y1)y1=q[1];}));
+  let probe=isFinite(x0)?[(x0+x1)/2,(y0+y1)/2]:null;if(!probe&&pl){const bb=A.planTight(pl);if(bb)probe=[(bb[0]+bb[2])/2,(bb[1]+bb[3])/2];}
+  const g0=geoOfOrigin(o,tfApply(I,probe||[0,0]));if(!g0)return null;
+  const c=Math.cos(I.rot*D2Rf)*I.k,s=Math.sin(I.rot*D2Rf)*I.k; /* X = x0 + I(q).x ; Y = y1 − I(q).y */
+  const aff={a:c,b:-s,e:+o.x0+I.tx,c:-s,d:-c,f:+o.y1-I.ty};
+  return {crs:g0.crs,aff,src:'dxf',plan:(pl&&pl.name)||'',at:new Date().toISOString()};}
+/* 10/12 : un tracé dont le DXF est géoréférencé a sa vue aérienne tout de suite (ni adresse ni calage) — à l'ouverture du chantier, à l'import du DXF, ou au clic
+   sur « 📍 Vue aérienne ». show : l'afficher tout de suite. Rend true si le géoréférencement vient d'être posé. */
+export function autoGeo(o){o=o||{};if(!A||AER.geo)return false;const gd=geoFromDxf();if(!gd)return false;AER.geo=gd;if(o.show!==undefined)AER.show=!!o.show;saveAer();renderTiles(true);syncBtn();refreshUI();
+  if(!o.quiet)msg(`Vue aérienne calée sur le DXF géoréférencé${gd.plan?' « '+gd.plan+' »':''} (${crsName(gd.crs)}) : rien à caler`);return true;}
 let lastMsg=''; // dernier message (calage, recherche) : reste affiché dans la section « Vue aérienne » (le bandeau ne dure que 1,6 s)
 function msg(t,quiet){lastMsg=t||'';$$('.t2msg').forEach(el=>{el.textContent=lastMsg;});if(t&&!quiet)flash(t);}
 /* « 📍 Vue aérienne » : tracé sans géoréférencement → on en crée un (Lambert 93, nord en haut, 1 unité = 1 m) qui met l'adresse au CENTRE DE LA VUE ACTUELLE
@@ -122,7 +138,7 @@ function closeModal(){$('#modal').classList.remove('show');}
 function aerBox(){const g=AER.geo;let h=`<div class="card t2aer"><div style="display:flex;align-items:center;gap:6px"><b style="flex:1">📍 Vue aérienne (IGN)</b>${g?`<label class="muted" style="font-size:12px;display:flex;gap:4px;align-items:center"><input type="checkbox" data-t2="aerShow" ${AER.show?'checked':''}> afficher</label>`:''}</div>`;
   h+=`<div class="row"><input class="f t2addr" data-t2="aerAddr" placeholder="adresse, commune… ou « 47.47, -0.55 »" value="${esc(AER.addr||'')}" enterkeyhint="search" autocomplete="off"><button class="btn sm" data-t2="aerGo">${g?'Recentrer':'Afficher'}</button></div>`;
   const lk=S().lines.length&&A.bgPlans().length?`<button class="btn sm" data-t2="linksOpen" title="planches (plans de fond) et lignes : groupes, couleurs, liens — le plan suit ses lignes au calage">🔗 Planches et lignes</button>`:'';
-  if(!g)h+=(lk?`<div class="row">${lk}</div>`:'')+`<div class="muted t2small" style="margin-top:4px">La photo aérienne se met en fond, <b>derrière</b> les plans, l'adresse au centre de l'écran ; ensuite tu choisis la carte : <b>photo aérienne, photo + cadastre, plan IGN ou cadastre</b>. Puis : <b>⌖ Caler</b> les lignes (et leur plan) dessus — un point suffit pour un groupe déjà calé.${geoFromDxf()?' <b>Un DXF du tracé est en Lambert</b> : la photo se calera directement sur lui.':''}</div>`;
+  if(!g)h+=(lk?`<div class="row">${lk}</div>`:'')+`<div class="muted t2small" style="margin-top:4px">La photo aérienne se met en fond, <b>derrière</b> les plans, l'adresse au centre de l'écran ; ensuite tu choisis la carte : <b>photo aérienne, photo + cadastre, plan IGN ou cadastre</b>. Puis : <b>⌖ Caler</b> les lignes (et leur plan) dessus — un point suffit pour un groupe déjà calé. Un DXF géoréférencé (Lambert, CC) cale tout seul : rien à faire.</div>`;
   else h+=`<div class="row"><select class="f" data-t2="aerLayer">${Object.entries(LAYERS).map(([k,v])=>`<option value="${k}" ${AER.layer===k?'selected':''}>${v.label}</option>`).join('')}</select><label class="muted" style="font-size:11.5px">opacité <input type="range" data-t2="aerOp" min="20" max="100" value="${Math.round(AER.op*100)}" style="width:80px;vertical-align:middle"></label></div>
     <div class="muted t2small" style="margin-top:4px">${esc(geoLabel())} · © IGN${navigator.onLine===false?' · <b>hors connexion</b> : tuiles déjà vues seulement':''}</div>
     <div class="row"><button class="btn sm" data-t2="calOpen" title="placer une ligne, un plan et ses lignes, ou tout le tracé sur la photo : 1 point (translation) ou 2 points (rotation)">⌖ Caler sur la vue aérienne</button>${lk}<button class="btn sm danger" data-t2="aerForget" title="retirer le géoréférencement de ce tracé">Oublier</button></div>`;
@@ -130,7 +146,8 @@ function aerBox(){const g=AER.geo;let h=`<div class="card t2aer"><div style="dis
 // section de l'onglet Fond (au-dessus de la liste des plans)
 export function fondSection(){return A?aerBox()+(A.bgPlans().length&&!S().lines.length?`<div class="row" style="margin:-2px 0 8px"><button class="btn sm" data-t2="linksOpen" title="planches : groupes, couleurs, noms, lignes">🔗 Planches et lignes</button></div>`:''):'';} /* 16/10 (lot TA) : groupes et couleurs, même sans ligne */
 const aerModalHTML=()=>`<div class="t2"><h3 style="margin:0 0 6px">📍 Vue aérienne</h3>${aerBox()}<div class="actions"><button class="btn" data-t2="close">Fermer</button></div></div>`;
-export function openAerModal(t){openModal(aerModalHTML());if(t)msg(t,true);const i=$('#modalBody [data-t2="aerAddr"]');if(i&&!AER.geo)setTimeout(()=>{try{i.focus();}catch(e){}},50);}
+export function openAerModal(t){if(!AER.geo&&autoGeo({show:true}))t=null;else if(AER.geo&&!AER.show){AER.show=true;saveAer();renderTiles(true);syncBtn();showCredit();} /* 10/12 : DXF géoréférencé → la vue aérienne s'affiche, sans adresse ni calage */
+  openModal(aerModalHTML());if(t)msg(t,true);const i=$('#modalBody [data-t2="aerAddr"]');if(i&&!AER.geo)setTimeout(()=>{try{i.focus();}catch(e){}},50);}
 /* ================= « ＋ Plan » : formats ================= */
 export const fileKind=f=>planFileKind(f&&f.name,f&&f.type);
 let pdfjsP=null;

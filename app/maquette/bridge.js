@@ -22,7 +22,7 @@ function lineExtras(l,etude){const o={};const st=l.parent?null:normEnd(l.startTy
   if(etude||l.tranche!=null){const op=l.tranche==='option';o.tranche=op?'option':'ferme';if(op)o.option=Math.max(1,parseInt(l.option,10)||1);}
   if(etude||l.v0!=null||l.vm!=null){const v0=Math.max(1,parseInt(l.v0,10)||1);o.v0=v0;o.vm=Math.max(1,parseInt(l.vm,10)||v0);}
   if(Array.isArray(l.sv)&&Array.isArray(l.pts)&&l.sv.length===l.pts.length-1)o.sv=l.sv.map(v=>Math.max(1,parseInt(v,10)||1)); // 16/10 soir (lot TB, K3) : version de chaque tronçon de l'axe (tronçon i = axis[i] → axis[i+1])
-  if(Array.isArray(l.pens)&&l.pens.length)o.pens=l.pens.filter(p=>p&&isFinite(+p.m)).map(p=>({id:String(p.id||''),m:r3(p.m)})); // 08/12 (lot C, Ethan L20) : pénétrations de bâtiment dessinées (quantitatif exact, plan de l'appli)
+  if(Array.isArray(l.pens)&&l.pens.length)o.pens=l.pens.filter(p=>p&&isFinite(+p.m)).map(p=>Object.assign({id:String(p.id||''),m:r3(p.m)},p.nu==='aval'||p.nu==='amont'?{nu:p.nu}:{})); /* 10/12 (L22) : + derrière, acier nu (vers la fin / le début de ligne) */ // 08/12 (lot C, Ethan L20) : pénétrations de bâtiment dessinées (quantitatif exact, plan de l'appli)
   if(l.aff)o.aff=String(l.aff); // 16/10 soir (lot MU) : ligne d'une affaire rattachée au chantier (sans aff = affaire d'origine)
   return o;}
 // zones de chiffrage (C4) : [{id, nom, lines}] — seulement les lignes enregistrées, une ligne dans une seule zone (la première qui la cite)
@@ -39,9 +39,9 @@ export function siteFromTraceur({id,name,supplier,serie,lines,built,rules,bg,pre
   const lost=[],moved=[];const fresh=()=>{let s;do{s='S-'+String(next++).padStart(4,'0');}while(used.has(s));used.add(s);return s;};
   /* 03/12/2026 (tronçons) : l.wmap = d'où vient chaque morceau d'une ligne depuis le dernier enregistrement ([{line, d, a, b}] : du PK a au PK b, l'ancienne soudure
      est sur la ligne `line` au PK m + d) — une ligne coupée (✂ Retirer un tronçon), recollée ou prolongée par son début retrouve ses soudures, au PK d'aujourd'hui ;
-     sans wmap : comme avant (même ligne, même PK). */
+     sans wmap : comme avant (même ligne, même PK). 10/12 : {r:true} = morceau RETOURNÉ (deux fins libres reliées) : l'ancienne soudure est au PK d − m. */
   const candOf=(line,cond,lo)=>{const W=lo&&Array.isArray(lo.wmap)&&lo.wmap.length?lo.wmap:null;if(!W)return prevW.filter(w=>w.line===line&&w.cond===cond&&!used.has(w.weldId));
-    const out=[];W.forEach(e=>prevW.forEach(w=>{if(w.line!==e.line||w.cond!==cond||used.has(w.weldId))return;const m=+w.m-(+e.d||0);if(m>=+e.a-0.5&&m<=+e.b+0.5&&!out.some(x=>x.weldId===w.weldId))out.push({...w,m});}));return out.sort((a,b)=>a.m-b.m);};
+    const out=[];W.forEach(e=>prevW.forEach(w=>{if(w.line!==e.line||w.cond!==cond||used.has(w.weldId))return;const m=e.r?(+e.d||0)-(+w.m):+w.m-(+e.d||0); /* 10/12 : morceau retourné (relié bout à bout) : l'ancienne soudure au PK d − m */if(m>=+e.a-0.5&&m<=+e.b+0.5&&!out.some(x=>x.weldId===w.weldId))out.push({...w,m});}));return out.sort((a,b)=>a.m-b.m);};
   const idFor=(line,cond,m,pi,lo)=>{if(pi!==undefined){if(pi&&!used.has(pi.weldId)){used.add(pi.weldId);if(Math.abs(pi.m-m)>=0.35&&pi.status&&pi.status!=='a_souder')moved.push({...pi,to:r3(m)});return pi.weldId;}return fresh();}
     const cand=candOf(line,cond,lo).filter(w=>Math.abs(w.m-m)<0.35).sort((a,b)=>Math.abs(a.m-m)-Math.abs(b.m-m))[0];if(cand){used.add(cand.weldId);return cand.weldId;}return fresh();};
   // 03/11 : appariement de toute la conduite d'un coup (en place, puis décalées) ; en cas de pépin, l'ancienne règle (± 0,35 m) soudure par soudure

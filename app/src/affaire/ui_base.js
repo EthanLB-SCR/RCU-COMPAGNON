@@ -5,7 +5,7 @@
 (function () {
   var AF = window.AF = { pages: {}, actions: {}, etat: {
     agence: '', moisFact: '', tous: false, route: { page: 'reporting' },
-    repOnglet: 'en_cours', repCA: '', ficheOnglet: 'debours', fichePer: 'cumul', agPer: 'cumul', planDebut: '', planSel: null, regOnglet: 'taux'
+    repOnglet: 'en_cours', repCA: '', repQ: '', ficheOnglet: 'synthese', fichePer: 'cumul', agPer: 'cumul', planDebut: '', planSel: null, regOnglet: 'taux'
   } };
   var C = window.AFC, D = window.AFD;
 
@@ -54,14 +54,13 @@
   var NAV = [
     { titre: 'Suivi' },
     { id: 'reporting', nom: 'Reporting des chantiers', i: 'affaire' },
-    { id: 'facturation', nom: 'Facturation du mois', i: 'a-valider', lot: 'B' },
+    { id: 'facturation', nom: 'Facturation du mois', i: 'a-valider' },
     { id: 'rg', nom: 'RG à facturer', i: 'attention' },
     { titre: 'Achats' }, /* appli : les écrans existants de l'onglet Affaire restent accessibles d'ici (mêmes data-act / data-v que les lignes du hub d'avant : tutoriels et tests) */
     { id: 'app:cmd', nom: 'Bons de commande', i: 'commerce' },
-    { id: 'app:frais', nom: 'Notes de frais à valider', i: 'compagnon', feat: 'frais' },
     { id: 'app:x:cc:', nom: 'Compte d\'un chantier (ancien calcul)', i: 'chantier', feat: 'comptechantier' },
     { titre: 'Agence', droit: 'agence' },
-    { id: 'agence', nom: 'Compte d\'agence', i: 'chantier', droit: 'agence', lot: 'D' },
+    { id: 'agence', nom: 'Compte d\'agence', i: 'chantier', droit: 'agence' },
     { titre: 'Paramètres' },
     { id: 'reprise', nom: 'Reprise des chantiers', i: 'plan', droit: 'reprise' },
     { id: 'reglages', nom: 'Réglages', i: 'info', droit: 'reglages' }
@@ -78,7 +77,7 @@
       var lf = C.lignesFacturation(D.moisFacturation || AF.etat.moisFact).filter(function (l) { return AF.visible(l.a) && l.a.agence === AF.etat.agence; });
       b.facturation = lf.filter(function (l) { return l.etat === 'a_traiter'; }).length;
       b.rg = C.rgAFacturer().filter(function (x) { return x.echue && AF.visible(x.a); }).length;
-      b['app:frais'] = D.app && D.app.nFrais ? D.app.nFrais() : 0;
+      b['app:cmd'] = D.app && D.app.nBdc ? D.app.nBdc() : 0; /* 10/12 : bons de commande à valider pour moi (les notes de frais sont dans Pilotage) */
     } catch (e) { console.warn(e); }
     return b;
   }
@@ -134,7 +133,7 @@
   AF.actions.aller = function (el) { AF.aller(el.dataset.h); };
   AF.actions.fermer = AF.fermer;
   AF.actions.fermerVoile = function (el, ev) { if (ev.target === el) { AF.fermer(); } };
-  AF.actions.affaire = function (el) { AF.etat.ficheOnglet = 'debours'; AF.aller('affaire-' + el.dataset.code); };
+  AF.actions.affaire = function (el) { AF.etat.ficheOnglet = 'synthese'; AF.aller('affaire-' + el.dataset.code); }; /* 10/12 : la fiche s'ouvre sur la synthèse des comptes */
   AF.actions.onglet = function (el) { AF.etat[el.dataset.k] = el.dataset.v; AF.render(); };
 
   /* appli : en capture et seulement dans le module (.af-root : l'onglet Affaire et la modale), pour que les délégations de l'appli ne voient pas ces clics */

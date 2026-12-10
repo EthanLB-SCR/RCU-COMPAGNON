@@ -1,11 +1,11 @@
 {
-  "_": "Règles du traceur — modifiables sans toucher au code. Longueurs en mètres, angles en degrés. purgeDN / vidangeDN : DN de branche par défaut des tés de purge (vers le haut) et de vidange (vers le bas). dilatTemp (°C : 120 ou 110) / dilatContrainte (N/mm² : 150, 168 ou 190) / dilatAlerte : règles de dilatation INDICATIVES (tableau des longueurs maximales entre coudes 90° = pack SCR, partie Règles).",
+  "_": "Règles du traceur — modifiables sans toucher au code. 10/12 (Ethan : « la fausse coupe à 9°, ça doit passer sur un coude à 15° ») : fausseCoupeMax 7,5° = la moitié d'un coude de 15° — au-delà, un coude (au pas de 15°, le reste en petite fausse coupe) ; devMax 3° = simple déviation au manchon. Longueurs en mètres, angles en degrés. purgeDN / vidangeDN : DN de branche par défaut des tés de purge (vers le haut) et de vidange (vers le bas). dilatTemp (°C : 120 ou 110) / dilatContrainte (N/mm² : 150, 168 ou 190) / dilatAlerte : règles de dilatation INDICATIVES (tableau des longueurs maximales entre coudes 90° = pack SCR, partie Règles).",
   "chuteMin": 1.0,
   "manchetteMin": 0.2,
   "soudureProcheMin": 0.3,
   "jambeMin": 0.5,
   "devMax": 3,
-  "fausseCoupeMax": 15,
+  "fausseCoupeMax": 7.5,
   "coudeAnglePas": 15,
   "barreParDefaut": 12,
   "entraxeSup": 0.15,

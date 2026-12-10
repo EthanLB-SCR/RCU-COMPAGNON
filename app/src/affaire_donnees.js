@@ -6,12 +6,12 @@
 // Les écritures des écrans de la maquette passent par AFD.ecrire.* (enregistrées ici en base) ; AFD.app = pont vers l'appli (rendu, modale, toast, navigation).
 // Les règles de calcul sont dans affaire/calc.js, repris TEL QUEL de la maquette ; les écrans affaire/ui_*.js aussi (ui_base.js adapté, voir son en-tête).
 import AFD from './affaire/afd.js';
-import './affaire/kit.js'; import './affaire/calc.js'; import './affaire/ui_base.js'; import './affaire/ui_reporting.js'; import './affaire/ui_fiche.js'; import './affaire/ui_reglages.js';
+import './affaire/kit.js'; import './affaire/calc.js'; import './affaire/ui_base.js'; import './affaire/ui_reporting.js'; import './affaire/ui_fiche.js'; import './affaire/ui_reglages.js'; import './affaire/ui_facturation.js'; import './affaire/ui_agence.js'; /* 10/12 : + facturation du mois et compte d'agence (maquette validée) */
 import {cssAffaire} from './affaire/affaire_css.js';
 import {regAll,regGet,regSet,regLoad} from './reg.js';
 import {affAll,SECTEURS_AFF,SECT_LETTER} from './affaires.js';
 import {heuresAffaire,tvaOf,lignesOf,bonMontant,BC_COMPTE} from './debours.js';
-import {cmdAll,dbAll,dbTodo,NATURES as NDF_NATURES} from './commandes.js';
+import {cmdAll,dbAll,dbTodo,cmdTotal,NATURES as NDF_NATURES,bdcPlafonds,bdcPlafSave,bdcPlafInfo,BDC_PLAF_DEF} from './commandes.js';
 import {POSTES_DEF,POSTE_FAM,feat} from './acces.js';
 const KINDS=['afgrille','afnature','afdep','afaff','affac','afequip'];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -48,7 +48,12 @@ function hook(ctx){CTX=ctx;if(!LOADED){LOADED=true;regLoad(KINDS).catch(()=>{});
 /* ── le pont vers l'appli : rendu, modale, toast, navigation, lecture seule ── */
 function bridge(ctx){AFD.app={render:()=>ctx.render(),openModal:h=>{if(ctx.api&&ctx.api.openModal)ctx.api.openModal(h);},closeModal:()=>{if(ctx.api&&ctx.api.closeModal)ctx.api.closeModal();},toast:t=>ctx.toast(t),go:k=>ctx.go(k),
   tabgo:t=>{if(ctx.api&&ctx.api.homeTab)ctx.api.homeTab(t);},featOn:k=>{try{return feat(k);}catch(e){return true;}},nFrais:()=>{try{return feat('frais')?dbTodo().length:0;}catch(e){return 0;}},agence:v=>{AGENCE=v;},
-  lectureSeule:act=>{if(WRITE_ACTS.has(act)&&ctx.viewing()){ctx.toast('Lecture seule : tu vois l\'appli comme quelqu\'un d\'autre');return true;}return false;}};}
+  lectureSeule:act=>{if(WRITE_ACTS.has(act)&&ctx.viewing()){ctx.toast('Lecture seule : tu vois l\'appli comme quelqu\'un d\'autre');return true;}return false;},
+  /* 10/12 : bons de commande (registre des bons, circuit des plafonds) depuis la fiche du chantier ; plafonds dans Réglages */
+  bdcPeut:()=>!!(ctx.bdc&&ctx.bdc.peut()),bdcOuvrir:num=>{if(ctx.bdc)ctx.bdc.ouvrir(num);},bdcNouveau:code=>{if(ctx.bdc)ctx.bdc.nouveau(code);},nBdc:()=>ctx.bdc?ctx.bdc.nAVal():0,
+  plafonds:()=>bdcPlafonds(),plafDef:()=>BDC_PLAF_DEF,plafInfo:()=>bdcPlafInfo(),plafSave:p=>bdcPlafSave(p,me0(ctx)),admin:()=>!!(ctx.me&&ctx.me.admin),postes:()=>POSTES_DEF.map(p=>({id:p[0],nom:p[1]}))};
+  if(ctx.bdc&&ctx.bdc.charger)ctx.bdc.charger();}
+const me0=ctx=>ctx.me?(ctx.nomC?ctx.nomC(ctx.me):((ctx.me.prenom||'')+' '+(ctx.me.nom||'')).trim()):'';
 let AGENCE=null;
 /* ── les écritures des écrans de la maquette → registres de l'appli (enregistrés hors connexion, envoyés à la reconnexion : reg.js) ── */
 AFD.ecrire={
@@ -58,7 +63,12 @@ AFD.ecrire={
   grille:g=>regSet('afgrille',g.effet,{effet:g.effet,fgch:+g.fgch||0,fgst:+g.fgst||0,sin:+g.sin||0,part:g.part||{}},{replace:true}),
   nature:(id,patch)=>regSet('afnature',id,patch),
   equip:(id,patch)=>regSet('afequip',id,patch),
-  reprise:(code,r)=>regSet('afaff',code,{reprise:r})
+  reprise:(code,r)=>regSet('afaff',code,{reprise:r}),
+  /* 10/12 : tableau d'aide à la facturation — dans le registre de l'affaire, une clé par étape cochée (fs|mois|lot|étape = [qui, le]), le circuit avoir (fsav|mois|lot)
+     et « rien ce mois » (fsr|mois|lot = motif) : l'écriture fusionne au premier niveau, deux personnes qui cochent en même temps ne s'écrasent pas */
+  suivi:(mois,cle,x)=>{const i=String(cle).lastIndexOf('/');const code=cle.slice(0,i),lot=cle.slice(i+1);const patch={};
+    if(x.etape)patch['fs|'+mois+'|'+lot+'|'+x.etape]=x.val||null;if(x.avoir!==undefined)patch['fsav|'+mois+'|'+lot]=x.avoir||null;if(x.rien!==undefined)patch['fsr|'+mois+'|'+lot]=x.rien||null;
+    if(Object.keys(patch).length)regSet('afaff',code,patch);}
 };
 /* ── LES DONNÉES : window.AFD rempli en place, mêmes clés et formes que data.js de la maquette ── */
 export function rafraichir(ctx){
@@ -97,8 +107,15 @@ export function rafraichir(ctx){
   const codeOf=site=>siteAff.get(site)||null;const affOf=code=>affaires.find(a=>a.code===code);const dep=[];const ndfLab=k=>(NDF_NATURES.find(n=>n[0]===k)||[k,k||'Note de frais'])[1];
   cmdAll().forEach(c=>{if(!c||c.deleted||!BC_COMPTE.includes(c.etat))return;const code=(c.affaire&&affOf(c.affaire))?c.affaire:codeOf(c.site);if(!code)return;
     dep.push({id:'bc:'+c.num,a:code,date:String(c.at||'').slice(0,10),nature:NAT_BC[c.typeDepense]||'divers',tiers:c.fournisseur||'—',lib:c.objet||('Bon de commande '+c.num),ht:r2(bonMontant(c)),src:'bc',ref:c.num,site:c.site||null});});
-  dbAll().forEach(d=>{if(!d||d.deleted||!(d.etat==='valide'||d.etat==='rembourse'))return;const code=codeOf(d.site);if(!code)return;const af=affOf(code);const ht=r2((+d.montant||0)/(1+((af?af.tva:20)||0)/100));
-    dep.push({id:'ndf:'+d.id,a:code,date:String(d.date||'').slice(0,10),nature:NAT_NDF[d.nature]||'divers',tiers:d.fournisseur||d.lieu||'—',lib:ndfLab(d.nature)+(d.commentaire?' · '+d.commentaire:''),ht,src:'note',ref:'NDF '+(d.name||String(d.key||'').replace(/^l:/,'')),par:d.key||null,site:d.site||null});});
+  /* 10/12 (Ethan : « les notes de frais c'est pas trop dans Affaire, sauf s'il y a des dépenses chantier validées : il faut classer la note de frais en dépense chantier et
+     qu'elle devienne une dépense à part entière ») — une note validée CLASSÉE « dépense du chantier » entre au débours avec sa nature ; une note « hors chantier » (ou pas
+     encore classée : repas, péage, hôtel, carburant…) va aux frais généraux de l'agence (agence du chantier, sinon de la personne). Notes classées avant le 10/12 : outillage
+     → location (au chantier), le reste → FG. */
+  const persSect=k=>{const p=people.find(x=>x.id===k);return p?((ctx.secteurDe&&ctx.secteurDe(p))||p.secteur||''):'';};
+  dbAll().forEach(d=>{if(!d||d.deleted||!(d.etat==='valide'||d.etat==='rembourse'))return;const code=codeOf(d.site);const af=code?affOf(code):null;const ht=r2((+d.montant||0)/(1+((af?af.tva:20)||0)/100));
+    const chantier=!!code&&(d.classe?d.classe==='chantier':d.nature==='outillage');const base={id:'ndf:'+d.id,date:String(d.date||'').slice(0,10),tiers:d.fournisseur||d.lieu||'—',lib:ndfLab(d.nature)+(d.commentaire?' · '+d.commentaire:''),ht,src:'note',ref:'NDF '+(d.name||String(d.key||'').replace(/^l:/,'')),par:d.key||null,site:d.site||null};
+    if(chantier)dep.push(Object.assign(base,{a:code,nature:d.natureAff||NAT_NDF[d.nature]||'divers'}));
+    else dep.push(Object.assign(base,{a:code||'',ag:af?af.agence:persSect(d.key),nature:NAT_NDF[d.nature]==='carbu'?'carbu':NAT_NDF[d.nature]==='conso'?'conso':'frais',imput:'fg'}));});
   affaires.forEach(af=>lignesOf(af._a).forEach(l=>{dep.push({id:'lig:'+af.code+':'+l.id,a:af.code,date:String(l.date||'').slice(0,10),nature:NAT_LIGNE[l.type]||'divers',tiers:l.fournisseur||'—',lib:l.lib||'',ht:r2(+l.montant||0),src:'saisie',ref:'',par:l.by||null,site:l.site||null});}));
   regAll('afdep').forEach(x=>{if(x&&x.a&&affOf(x.a))dep.push(Object.assign({},x,{ht:r2(x.ht)}));});
   /* réglages et saisies du module */
@@ -106,11 +123,17 @@ export function rafraichir(ctx){
   const natIdx=Object.fromEntries(regAll('afnature').map(n=>[n.id,n]));const natures=NATURES_DEF.map(n=>{const o=natIdx[n.id];return o?Object.assign({},n,{fg:!!o.fg,nom:o.nom||n.nom,compte:o.compte||n.compte}):Object.assign({},n);});
   const equipements=regAll('afequip').filter(e=>e&&e.nom).map(e=>({id:e.id,nom:e.nom,type:e.type||'',tauxJour:+e.tauxJour||0}));
   const factures=regAll('affac').filter(f=>f&&f.a&&affOf(f.a)).map(f=>Object.assign({},f,{fact:+f.fact||0,prod:+f.prod||0,rg:+f.rg||0})).sort((x,y)=>String(x.date).localeCompare(String(y.date)));
+  /* 10/12 : bons de commande de chaque affaire (onglet de la fiche, repères du reporting) */
+  const bdc=[];cmdAll().forEach(c=>{if(!c||c.deleted||!c.num)return;const code=(c.affaire&&affOf(c.affaire))?c.affaire:codeOf(c.site);if(!code)return;
+    bdc.push({num:c.num,a:code,site:c.site||null,date:String(c.at||'').slice(0,10),fournisseur:c.fournisseur||'',objet:c.objet||'',ht:r2(cmdTotal(c)),factHt:c.facture&&+c.facture.montant?r2(+c.facture.montant):null,etat:c.etat||'brouillon',valNom:(c.val&&c.val.aNom)||'',motif:(c.val&&c.val.motif)||'',par:c.by||''});});
+  /* 10/12 : suivi de facturation enregistré dans le registre de l'affaire (AFD.ecrire.suivi) */
+  const suivi={};affaires.forEach(af=>{const p=P(af.code);Object.keys(p).forEach(k=>{const m=/^(fs|fsav|fsr)\|(\d{4}-\d{2})\|([^|]+)(?:\|(.+))?$/.exec(k);if(!m||p[k]==null)return;const S=suivi[m[2]]=suivi[m[2]]||{};const o=S[af.code+'/'+m[3]]=S[af.code+'/'+m[3]]||{etapes:{}};
+    if(m[1]==='fs'&&m[4])o.etapes[m[4]]=p[k];else if(m[1]==='fsav')o.avoir=true;else if(m[1]==='fsr')o.rien=p[k];});});
   const reprise={},soldesOuverture={};affaires.forEach(af=>{const p=P(af.code);if(p.reprise)reprise[af.code]=p.reprise;if(p.solde&&(+p.solde.debours||+p.solde.heures))soldesOuverture[af.code]={date:p.solde.date||today,debours:+p.solde.debours||0,heures:+p.solde.heures||0};});
   /* mois affichés : du premier mois qui a des heures / dépenses / factures (12 au plus) jusqu'à ce mois */
   const ym=today.slice(0,7);const mois=[];{const set=new Set(heures.map(h=>h.m).concat(dep.map(d=>String(d.date).slice(0,7)),factures.map(f=>String(f.date).slice(0,7))).filter(m=>/^\d{4}-\d{2}$/.test(m)&&m<=ym));let m0=[...set].sort()[0]||ymAdd(ym,-2);if(m0<ymAdd(ym,-11))m0=ymAdd(ym,-11);for(let m=m0;m<=ym;m=ymAdd(m,1))mois.push(m);}
   Object.assign(AFD,{aujourdhui:today,moisFacturation:ymAdd(ym,-1),mois,agences,personas:[],postes:POSTES_AF,grilles,personnes,affaires,soldesOuverture,natures,equipements,etapes:ETAPES,etapesAvoir:ETAPES_AVOIR,motifsRien:MOTIFS,
-    grandLivre:{},grandLivreOctobre:null,heures,depenses:dep,factures,suivi:AFD.suivi||{},planning:{},reprise,sansAffaire,pret:true,moi});
+    grandLivre:{},grandLivreOctobre:null,heures,depenses:dep,factures,suivi,bdc,planning:{},reprise,sansAffaire,pret:true,moi});
   /* agence affichée : celle choisie, sinon le secteur de la personne, sinon la première qui a des affaires */
   const AF=window.AF;const mine=(ctx.mySecteur&&me&&ctx.mySecteur(me))||'';const ok=id=>agences.some(a=>a.id===id);
   if(AGENCE&&ok(AGENCE))AF.etat.agence=AGENCE;else if(!AF.etat.agence||!ok(AF.etat.agence))AF.etat.agence=ok(mine)?mine:((affaires[0]||{}).agence||'ouest');

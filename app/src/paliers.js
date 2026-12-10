@@ -15,7 +15,7 @@ export const GROUPES={chantier:'Chantier',pilotage:'Pilotage',commerce:'Commerce
 export const MOD_ORDER=['chantier','pilotage','commerce','affaire','flotte','magasin','compagnon','equipe','transverse','autres']; /* 31/10 : Affaires → Commerce ; + Affaire (suivi financier) */
 export const MOD_LABEL={chantier:'Tracé Chantier',pilotage:'Tracé Pilotage',commerce:'Tracé Commerce',affaire:'Tracé Affaire',flotte:'Tracé Flotte',magasin:'Tracé Magasin',compagnon:'Tracé Compagnon',equipe:'Tracé Équipe',transverse:'Sans module (transverse)',autres:'Autres'};
 const GROUPE_MODULE={equipes:'pilotage',secu:'transverse',scr:'equipe',moi:'compagnon',affaires:'commerce'};
-const FEAT_MODULE={commerce:'commerce',parc:'flotte',magasin:'magasin',frais:'affaire',comptechantier:'affaire'}; /* 31/10 : notes de frais et compte chantier = module Affaire (suivi financier) */ // anciennes options du groupe « SCR, Commerce, Parc »
+const FEAT_MODULE={commerce:'commerce',parc:'flotte',magasin:'magasin',frais:'pilotage',comptechantier:'affaire'}; /* 10/12 : les notes de frais se valident dans Pilotage (plus dans Affaire) */ /* 31/10 : notes de frais et compte chantier = module Affaire (suivi financier) */ // anciennes options du groupe « SCR, Commerce, Parc »
 // [clé, libellé, groupe, palier par défaut, ce que ça cache]
 export const FEATURES=[
  ['bouclage','Détection d\'humidité','chantier','socle','onglet Détection d\'humidité : mesures, localisation de défaut, bouclages temporaires'],
@@ -64,6 +64,10 @@ const MKEY='trace:modules';let MODOFF=new Set();try{const v=JSON.parse(localStor
 export const MOD_MASK=['flotte','magasin'];
 export const moduleMasked=m=>{try{if(localStorage.getItem('trace:modAll')==='1')return false;}catch(e){}return MOD_MASK.includes(m);};
 export const moduleOn=m=>!m||(!MODOFF.has(m)&&!moduleMasked(m));
+/* 10/12 (Ethan, Word du 09/12 soir, L12 : « le magasin doit quand même exister pour la réception des commandes, les déclarer prêtes, suivre les reliquats — mais pas
+   de stock ») : le module Magasin complet (stock, inventaire, mouvements, catalogue) reste masqué ; l'onglet Magasin revient SANS STOCK (demandes.js : demandes,
+   réceptions des bons de commande, reliquats) pour le référent magasin et l'administrateur — sauf si l'entreprise n'a pas pris le module */
+export const magLite=()=>moduleMasked('magasin')&&!MODOFF.has('magasin');
 export const modulesOff=()=>[...MODOFF];
 export function setModulesLocal(v){MODOFF=new Set(v&&Array.isArray(v.off)?v.off.filter(x=>typeof x==='string'):[]);try{localStorage.setItem(MKEY,JSON.stringify({off:[...MODOFF],at:(v&&v.at)||null,by:(v&&v.by)||''}));}catch(e){}}
 export async function loadModules(){if(!A||!A.sync||!A.sync.getSetting||!A.state.cloudUser)return false;try{const v=await A.sync.getSetting('modules');if(v&&typeof v==='object'){setModulesLocal(v);return true;}}catch(e){console.warn(e);}return false;}

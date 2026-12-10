@@ -12,6 +12,7 @@
 -- Ne repasse pas retours_ia_1111.sql, navettes_regle_1911.sql, navettes_1011.sql ni affaire_a_1011.sql APRÈS celui-ci : ils refusent désormais (« Fichier dépassé »).
 -- Sans ce fichier : les demandes et les publications restent sur l'appareil qui les a faites, et l'appli le dit.
 do $do$ begin
+  if exists (select 1 from pg_proc p where p.proname = 'registre_set' and pg_get_functiondef(p.oid) like '%bdc_1012%') then raise exception 'Fichier dépassé : bdc_1012.sql est déjà passé et contient déjà tout retours_2411.sql (registre_set). Ne le repasse pas.'; end if;
   if not exists (select 1 from pg_proc p where p.proname = 'registre_set' and pg_get_functiondef(p.oid) like '%''retour''%') then raise exception 'Passe d''abord sql/retours_ia_1111.sql (registre « retour » absent de registre_set).'; end if;
 end $do$;
 -- registre_set : celle de retours_ia_1111.sql + les registres « rhdem » et « planpub »
