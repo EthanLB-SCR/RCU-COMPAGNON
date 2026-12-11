@@ -269,4 +269,9 @@ const CSS=String.raw`
 .af-barre__j{height:10px;border-radius:5px;background:var(--lavande-pale,#F1EDFB);overflow:hidden}.af-barre__j i{display:block;height:100%;background:var(--violet,#5B3FD1);border-radius:5px}
 .af-mois td,.af-mois th{white-space:nowrap}
 @media (max-width:900px){.af-etats{grid-template-columns:repeat(2,minmax(0,1fr))}.af-cherche input{min-width:0;width:100%}}
+/* 10/12 (lot F) : factures fournisseurs — fenêtres larges sur ordinateur, cases à cocher avec leur texte */
+.app.wide .modal .box:has(.af-large){max-width:800px}
+.af-coche{display:flex;gap:10px;align-items:flex-start;margin:6px 0;font-size:14px;line-height:1.35;cursor:pointer}.af-coche input{margin-top:1px}
+.af-choix{border:1px solid var(--trait,#DDD8EA);border-radius:12px;padding:10px 12px;margin-top:10px}.af-choix h3{margin:0 0 6px;font-size:16px}.af-choix--prop{border-color:var(--violet,#5B3FD1);box-shadow:0 0 0 1px var(--violet,#5B3FD1) inset}
+.af-choix .af-grille{gap:8px}.af-choix select{width:100%}
 `;

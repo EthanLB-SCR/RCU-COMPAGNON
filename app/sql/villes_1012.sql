@@ -8,8 +8,10 @@
 --   (la règle de lecture du registre ne leur donne déjà que les constats photo et les contrôles : rien à changer).
 -- CONTIENT TOUT bdc_1012.sql (registre_set) : le passer suffit, que bdc_1012.sql soit passé ou non. Ré-exécutable.
 -- Ne repasse pas bdc_1012.sql ni retours_2411.sql après celui-ci (ils refusent : « Fichier dépassé »).
+-- 10/12 (lot F) : factures_1012.sql contient tout ce fichier ; une fois factures_1012.sql passé, celui-ci refuse (« Fichier dépassé »).
 -- Sans ce fichier : les villes marchent sur l'appareil qui les règle (gardées, l'appli le dit), les autres appareils ne les voient pas.
 do $do$ begin
+  if exists (select 1 from pg_proc p where p.proname = 'registre_set' and pg_get_functiondef(p.oid) like '%factures_1012%') then raise exception 'Fichier dépassé : factures_1012.sql est déjà passé et contient déjà tout villes_1012.sql (ne rien faire de plus).'; end if;
   if not exists (select 1 from pg_proc p where p.proname = 'registre_set' and pg_get_functiondef(p.oid) like '%''planpub''%') then raise exception 'Passe d''abord sql/retours_2411.sql (registre « planpub » absent de registre_set).'; end if;
   if not exists (select 1 from pg_proc p where p.proname = 'can_mag') then raise exception 'Passe d''abord sql/retours_14-10a.sql (fonction can_mag absente).'; end if;
 end $do$;

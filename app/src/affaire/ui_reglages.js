@@ -118,7 +118,7 @@
   /* ---------- Reprise des chantiers en cours ---------- */
   AF.pages.reprise = function () {
     if (!AF.peut('reprise')) { return '<div class="af-carte af-vide">Réservé aux chargés d\'affaires et à la direction.</div>'; }
-    var aff = D.affaires.filter(function (a) { return C.facturable(a) && a.statut !== 'termine' && a.agence === AF.etat.agence && AF.visible(a); });
+    var aff = D.affaires.filter(function (a) { return C.facturable(a) && a.statut !== 'termine' && AF.dansAgence(a.agence) && AF.visible(a); });
     var nOk = aff.filter(function (a) { return D.reprise[a.code]; }).length;
     var h = '<div class="af-page"><div class="af-titre"><h1>Reprise des chantiers en cours</h1><span class="af-sous">' + nOk + ' / ' + aff.length + ' validés</span></div>' +
       '<p class="af-note" style="margin:0">Démarrage du module : le facturé vient du suivi de facturation Excel (importé). Le produit n\'y est pas : chaque chargé d\'affaires vérifie la proposition et valide le produit cumulé de ses chantiers.</p>';

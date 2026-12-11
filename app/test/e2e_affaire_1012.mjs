@@ -103,13 +103,16 @@ C.f8=f8.b1500===false&&f8.b2000===true&&f8.v2000==='D1'&&f8.v8000==='E1'&&f8.v50
 await page.addStyleTag({content:'#app,#homeView,#homeBody{overflow:visible!important;height:auto!important;max-height:none!important;position:static!important}'});
 await T(src=>{const w={};new Function('window',src)(w);w.AFD.affaires.push({code:'O2612-01',nom:'Chantier Démo à démarrer',client:'Client Démo',type:'marche',agence:'ouest',ca:'paul',cond:'sophie',statut:'en_cours',pctAcompte:0,pctRG:5,caution:false,avenants:0,lots:[{id:'L',nom:'Lot unique',marche:150000}],avancement:null,envoi:{mode:'Mail',dest:'',cedee:false}});window.TRACE.affaire.demo(w.AFD);},FIX);await W(800);
 await navAff('Reporting');
-const f1={tuiles:await T(()=>[...document.querySelectorAll('#eq-app .af-etat')].map(b=>[b.dataset.v,(b.querySelector('.af-etat__n')||{}).textContent]))};
+/* 10/12 (lot F) : la direction voit « Toutes les agences » d'office (l'affaire de l'Est du jeu fictif en plus) ; le reste du contrôle se fait sur l'agence Ouest */
+const tousAg=await T(()=>({ag:window.TRACE.affaire.af().etat.agence,cours:((document.querySelector('#eq-app .af-etat--en_cours .af-etat__n')||{}).textContent||'')}));
+await T(()=>{const s=[...document.querySelectorAll('#eq-app select[data-chg=agence]')][0];if(s){s.value='ouest';s.dispatchEvent(new Event('change',{bubbles:true}));}});await W(700);
+const f1={tousAg,tuiles:await T(()=>[...document.querySelectorAll('#eq-app .af-etat')].map(b=>[b.dataset.v,(b.querySelector('.af-etat__n')||{}).textContent]))};
 await tuile('a_demarrer');f1.dem=await lignes();await tuile('finalisation');f1.fin=await lignes();await tuile('finalise');f1.fini=await lignes();await tuile('en_cours');f1.cours=await lignes();
 await page.fill('#eq-app .af-cherche input','Ville');await T(()=>document.querySelector('#eq-app .af-cherche input').dispatchEvent(new Event('change',{bubbles:true})));await W(500);f1.cherche=await lignes();
 await page.fill('#eq-app .af-cherche input','');await T(()=>document.querySelector('#eq-app .af-cherche input').dispatchEvent(new Event('change',{bubbles:true})));await W(400);
 f1.reperes=await T(()=>{const r=[...document.querySelectorAll('#eq-app tr[data-act=affaire]')].find(x=>x.dataset.code==='O2603-12');return r?[...r.querySelectorAll('.af-reperes .af-pt')].map(x=>x.textContent.trim()):[];});
 console.log('f1)',J(f1));
-C.f1=J(f1.tuiles)===J([['a_demarrer','1'],['en_cours','4'],['finalisation','1'],['finalise','1']])&&J(f1.dem)===J(['O2612-01'])&&J(f1.fin)===J(['O2412-05'])&&f1.fini.length===1&&f1.cours.length===4&&J(f1.cherche)===J(['O2511-13'])&&f1.reperes.some(t=>/À facturer/.test(t))&&f1.reperes.some(t=>/non validées/.test(t));
+C.f1=f1.tousAg.ag==='*'&&f1.tousAg.cours==='5'&&J(f1.tuiles)===J([['a_demarrer','1'],['en_cours','4'],['finalisation','1'],['finalise','1']])&&J(f1.dem)===J(['O2612-01'])&&J(f1.fin)===J(['O2412-05'])&&f1.fini.length===1&&f1.cours.length===4&&J(f1.cherche)===J(['O2511-13'])&&f1.reperes.some(t=>/À facturer/.test(t))&&f1.reperes.some(t=>/non validées/.test(t));
 await T(()=>{[...document.querySelectorAll('#eq-app tr[data-act=affaire]')].find(x=>x.dataset.code==='O2603-12').click();});await W(800);
 const f2={onglet:await T(()=>(document.querySelector('#eq-app [data-k=ficheOnglet][aria-selected=true]')||{}).dataset.v),kpi:await T(()=>[...document.querySelectorAll('#eq-app .af-kpi')].map(k=>[(k.querySelector('span')||{}).textContent,(k.querySelector('b')||{}).textContent])),
   marge:await T(()=>{const t=[...document.querySelectorAll('#eq-app .af-cpt tr.af-cpt-total')][0];return t?t.textContent.replace(/\s+/g,' ').trim():'';}),pastille:await T(()=>(document.querySelector('#eq-app .af-titre .af-pt')||{}).textContent||'')};

@@ -74,14 +74,14 @@
     var e = AF.etat, per = A_DATE(), q = String(e.repQ || '').trim().toLowerCase();
     if (e.repOnglet === 'termine') { e.repOnglet = 'finalise'; }
     if (!C.ETATS4.some(function (x) { return x.id === e.repOnglet; })) { e.repOnglet = 'en_cours'; }
-    var vis = D.affaires.filter(function (a) { return a.agence === e.agence && AF.visible(a) && (!e.repCA || a.ca === e.repCA); });
+    var vis = D.affaires.filter(function (a) { return AF.dansAgence(a.agence) && AF.visible(a) && (!e.repCA || a.ca === e.repCA); }); /* 10/12 (lot F) : toutes les agences */
     var trouve = function (a) { return !q || (a.code + ' ' + a.nom + ' ' + a.client).toLowerCase().indexOf(q) >= 0; };
     var fact = vis.filter(C.facturable), internes = vis.filter(function (a) { return !C.facturable(a); });
     var par = { a_demarrer: [], en_cours: [], finalisation: [], finalise: [] };
     fact.forEach(function (a) { par[C.etat4(a)].push(a); });
-    var h = '<div class="af-page"><div class="af-titre"><h1>Reporting des chantiers</h1><span class="af-sous">Agence ' + AF.esc(D.agences.find(function (x) { return x.id === e.agence; }).nom) + ' · à date du ' + C.date(D.aujourdhui) + '</span></div>';
-    if (AF.persona().role === 'chef') { return h + '<div class="af-carte af-vide">Le chef de chantier n\'a pas accès aux comptes. Il voit le planning des équipements de ses chantiers.</div></div>'; }
-    var sa = (D.sansAffaire || []).filter(function (x) { return !x.agence || x.agence === e.agence; }); /* appli : calculé par l'adaptateur (chantiers avec des heures, sans affaire) */
+    var h = '<div class="af-page"><div class="af-titre"><h1>Reporting des chantiers</h1><span class="af-sous">' + (D.moi.role === 'chef' ? 'Tes chantiers' : (AF.etat.agence === '*' ? 'Toutes les agences' : 'Agence ' + AF.esc(AF.nomAgence()))) + ' · à date du ' + C.date(D.aujourdhui) + '</span>' + AF.choixAgence() + '</div>';
+    if (AF.persona().role === 'chef') { h += '<p class="af-note" style="margin:0">Les comptes de tes chantiers, en lecture : clique un chantier pour voir sa synthèse (heures, achats, facturé, marge).</p>'; } /* 10/12 (lot F, Ethan : « le chef qui veut ses comptes ») */
+    var sa = (D.sansAffaire || []).filter(function (x) { return !x.agence || AF.dansAgence(x.agence); }); /* appli : calculé par l'adaptateur (chantiers avec des heures, sans affaire) */
     if (AF.peut('parametres') && sa.length) {
       h += '<div class="tr-alerte tr-alerte--attention">' + AF.ico('attention', 24) + '<div class="tr-alerte__corps"><span class="tr-alerte__titre">' + sa.length + ' chantier' + (sa.length > 1 ? 's' : '') + ' de Tracé sans affaire</span>' +
         '<span class="tr-alerte__texte">' + (sa.length === 1 ? '« ' + AF.esc(sa[0].nom) + ' » a des heures pointées mais aucune affaire : elles ne vont dans aucun débours.' : sa.map(function (x) { return '« ' + AF.esc(x.nom) + ' » (' + C.nb(x.h) + ' h)'; }).join(', ') + ' : des heures pointées mais aucune affaire, elles ne vont dans aucun débours.') + '</span>' +
@@ -124,7 +124,7 @@
 
   /* ---------- RG à facturer ---------- */
   AF.pages.rg = function () {
-    var l = C.rgAFacturer().filter(function (x) { return AF.visible(x.a) && x.a.agence === AF.etat.agence; });
+    var l = C.rgAFacturer().filter(function (x) { return AF.visible(x.a) && AF.dansAgence(x.a.agence); });
     var h = '<div class="af-page"><div class="af-titre"><h1>RG à facturer</h1><span class="af-sous">Retenues de garantie gardées par les clients</span></div>';
     var tot = l.reduce(function (s, x) { return s + x.reste; }, 0), echu = l.filter(function (x) { return x.echue; });
     h += '<div class="af-kpis"><div class="af-kpi"><span>RG retenues</span><b>' + C.eur(tot) + '</b><small>' + l.length + ' affaires</small></div><div class="af-kpi af-kpi--bloque"><span>Échues, à facturer</span><b>' + C.eur(echu.reduce(function (s, x) { return s + x.reste; }, 0)) + '</b><small>' + echu.length + ' affaire(s)</small></div></div>';

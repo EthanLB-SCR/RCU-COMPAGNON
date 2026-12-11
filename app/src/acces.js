@@ -89,6 +89,7 @@ export const PERMS=[
  ['affaires.edit','Affaires : créer et modifier (affaire, DCE, chiffrage, situations, facturation)','💼 Affaire et commerce'],
  ['achats.bdc','Bons de commande : en faire (au-delà du plafond du poste, réglé dans Affaire → Réglages, le bon part en validation chez le N+1) — d\'office : chefs de chantier, conducteurs, responsables d\'exploitation, de secteur, des opérations, directeur technique, gérant, référent magasin','💼 Affaire et commerce'], // 10/12 (Ethan, Word 09/12 soir L25)
  ['achats.bdcTous','Bons de commande : voir tous les bons de toutes les agences — d\'office : responsable des opérations','💼 Affaire et commerce'],
+ ['aff.ses','Affaire : voir les comptes de ses chantiers (lecture : reporting et fiche du chantier) — d\'office : chefs de chantier ; sans les factures fournisseurs, la facturation ni les réglages','💼 Affaire et commerce'], // 10/12 (lot F, Ethan : « le chef qui veut ses comptes »)
  /* 10/12 (Ethan, Word du 09/12 soir, L15 : « Chantier est détaillé avec 23 sous-catégories mais que 2 dans Pilotage, alors qu'il y a bien plus d'onglets ») : une fonction
     par rubrique de Pilotage. Sans réglage, chacune suit les droits d'aujourd'hui (DERIV) : rien ne change tant que l'administrateur ne la règle pas */
  ['pil.objectifs','Pilotage : objectifs des équipes (missions par chantier, équipe, jour)','🧭 Pilotage'],

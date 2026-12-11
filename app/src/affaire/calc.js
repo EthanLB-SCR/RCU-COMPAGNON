@@ -16,6 +16,8 @@
   C.marche = function (a) { return (a.lots || []).reduce(function (s, l) { return s + (l.marche || 0); }, 0) + (a.avenants || 0); };
   C.facturable = function (a) { return a.type === 'marche' || a.type === 'regie'; };
   C.pctRG = function (a) { return a.caution ? 0 : (a.pctRG || 0); };
+  /* 10/12 (lot F, Ethan : « moi comme le DG je dois tout voir ») : agence « * » = toutes les agences */
+  C.inAg = function (x, ag) { return ag === '*' || x === ag; };
 
   /* ---------- Taux horaires datés ---------- */
   C.grilleAu = function (date) {
@@ -194,7 +196,7 @@
   C.agence = function (ag, per) {
     var lignes = [], tot = { fact: 0, prod: 0, deb: 0, res: 0 }, hors = [];
     D().affaires.forEach(function (a) {
-      if (a.agence !== ag) { return; }
+      if (!C.inAg(a.agence, ag)) { return; }
       var c = C.cumul(a.code, per.ouverture ? C.periode(null, per.a) : per), d = C.debours(a.code, per);
       if (!c.n && !d.total) { return; }
       var l = { a: a, fact: c.fact, prod: c.prod, deb: d.total, res: c.prod - d.total };
@@ -207,7 +209,7 @@
   C.banques = function (ag, per) {
     var prov = { part: 0, fgch: 0, fgst: 0, sin: 0 }, horsCh = 0, moisGL = [], manque = [];
     D().affaires.forEach(function (a) {
-      if (a.agence !== ag) { return; }
+      if (!C.inAg(a.agence, ag)) { return; }
       var mo = C.mo(a.code, C.periode(per.de || D().mois[0], per.a));
       if (mo.horsChantier) { horsCh += mo.h; return; }
       ['part', 'fgch', 'fgst', 'sin'].forEach(function (k) { prov[k] += mo.prov[k]; });
@@ -216,9 +218,9 @@
     D().mois.forEach(function (m) {
       if (!C.dansPeriode(C.periode(per.de || D().mois[0], per.a), m)) { return; }
       var gl = D().grandLivre[m];
-      if (gl && gl.agence === ag) { reel.part += gl.mo - gl.encadrement; reel.fgch += gl.fgch; encadrement += gl.encadrement; moisGL.push(m); } else { manque.push(m); }
+      if (gl && C.inAg(gl.agence, ag)) { reel.part += gl.mo - gl.encadrement; reel.fgch += gl.fgch; encadrement += gl.encadrement; moisGL.push(m); } else { manque.push(m); }
     });
-    D().affaires.forEach(function (a) { if (a.agence === ag && a.type === 'sinistre') { reel.sin += C.debours(a.code, C.periode(per.de || D().mois[0], per.a)).total; } });
+    D().affaires.forEach(function (a) { if (C.inAg(a.agence, ag) && a.type === 'sinistre') { reel.sin += C.debours(a.code, C.periode(per.de || D().mois[0], per.a)).total; } });
     return { prov: prov, reel: reel, horsChantier: horsCh, moisGL: moisGL, manque: manque, encadrement: encadrement };
   };
 
@@ -268,7 +270,7 @@
   C.fgAgence = function (ag, per) {
     var out = { lignes: [], total: 0, parNature: {} };
     D().depenses.forEach(function (d) {
-      if (C.agenceDe(d) !== ag || !d.date || !C.dansPeriode(per, C.mois(d.date))) { return; }
+      if (!C.inAg(C.agenceDe(d), ag) || !d.date || !C.dansPeriode(per, C.mois(d.date))) { return; }
       if (d.a && C.aff(d.a) && !C.versFG(d)) { return; }
       out.lignes.push(d); out.total += d.ht;
       var x = out.parNature[d.nature] || (out.parNature[d.nature] = { nature: C.nature(d.nature) || { id: d.nature, nom: d.nature }, lignes: [], total: 0 });
@@ -280,7 +282,7 @@
   C.toutAgence = function (ag, per) {
     var t = { fact: 0, prod: 0, mo: 0, h: 0, equip: 0, achats: 0, provFgch: 0, provFgst: 0, provSin: 0, hHors: 0, sinistre: 0, nCh: 0 };
     D().affaires.forEach(function (a) {
-      if (a.agence !== ag) { return; }
+      if (!C.inAg(a.agence, ag)) { return; }
       var d = C.debours(a.code, per), c = C.cumul(a.code, per.ouverture ? C.periode(null, per.a) : per);
       if (a.type === 'depot') { t.hHors += d.mo.h; return; }
       if (a.type === 'sinistre') { t.sinistre += d.total; return; }
@@ -303,6 +305,77 @@
   C.date = function (d) { if (!d) { return '—'; } var p = d.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; };
   var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
   C.moisNom = function (m) { var p = m.split('-'); return MOIS[+p[1] - 1] + ' ' + p[0]; };
+
+  /* ---------- 10/12 (lot F) : FACTURES FOURNISSEURS — proposition d'attribution d'une ligne importée de la compta ----------
+     1. un n° de bon de commande écrit dans la ligne (pièce, libellé, section) → ce bon (sûr) ;
+     2. même fournisseur qu'un bon engagé pas encore (tout) facturé, montant à 2 % près de ce qui reste à facturer → ce bon (sûr) ; à 15 % près → ce bon (à vérifier) ;
+     3. un code d'affaire ou le nom d'un chantier dans la section ou le libellé → ce chantier, sans bon (à vérifier) ;
+     4. un compte de nature « toujours frais généraux » (carburant, gaz, consommables, déchets) → frais généraux (sûr si le compte est exact) ;
+     sinon : à attribuer. La compta valide d'un clic ou choisit elle-même ; rien n'est attribué sans elle. */
+  var NT = new Map();
+  C.normTiers = function (s) { s = String(s || ''); var r = NT.get(s); if (r !== undefined) { return r; } r = normTiers0(s); if (NT.size > 5000) { NT.clear(); } NT.set(s, r); return r; };
+  var normTiers0 = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\b(SAS|SARL|SA|SASU|EURL|SNC|ETS|ETABLISSEMENTS|STE|SOCIETE|GROUPE|FRANCE)\b/g, ' ').replace(/[^A-Z0-9]+/g, ' ').trim(); };
+  C.memeTiers = function (a, b) { a = C.normTiers(a); b = C.normTiers(b); if (!a || !b) { return false; } if (a === b) { return true; } var c = a.length < b.length ? a : b, l = a.length < b.length ? b : a; return c.length >= 4 && (' ' + l + ' ').indexOf(' ' + c + ' ') >= 0; };
+  C.bcNum = function (txt) { var m = /\bBC[\s\-_]?(\d{2})(\d{2})[\s\-_]?(\d{1,3})\b/i.exec(String(txt || '')); return m ? 'BC-' + m[1] + m[2] + '-' + (m[3].length < 2 ? '0' + m[3] : m[3]) : null; };
+  /* bons de commande par numéro (facturé = factures de la compta rattachées, sinon montant saisi) */
+  var BCI = { src: null, idx: {} };
+  C.bc = function (num) { var L = D().bdc || []; if (BCI.src !== L) { BCI.src = L; BCI.idx = {}; L.forEach(function (b) { BCI.idx[b.num] = b; }); } return BCI.idx[num] || null; };
+  C.bcFacture = function (num) { var b = C.bc(num); return b && b.factHt ? b.factHt : 0; };
+  C.bcRestant = function (b) { return Math.round((b.ht - C.bcFacture(b.num)) * 100) / 100; };
+  C.natureDuCompte = function (compte) { var c = String(compte || '').replace(/\D/g, ''); if (!c) { return null; } var best = null; D().natures.forEach(function (n) { var k = String(n.compte || '').replace(/\D/g, ''); if (k && c.indexOf(k) === 0 && (!best || k.length > String(best.compte).replace(/\D/g, '').length)) { best = n; } }); return best; };
+  /* lignes de la compta qui ne sont pas des achats du chantier */
+  C.MOTIFS_IGN = [['ndf', 'Note de frais (déjà comptée par l\'appli)'], ['paie', 'Paie (comptée par les heures pointées)'], ['interim', 'Intérim (compté par les heures pointées)'], ['saisie', 'Déjà saisie à la main dans le chantier'], ['interne', 'Pas un achat (virement interne, régularisation, immobilisation…)'], ['autre', 'Autre']];
+  C.motifNom = function (m) { var x = C.MOTIFS_IGN.find(function (y) { return y[0] === m; }); return x ? x[1] : (m || 'Écartée'); };
+  C.section = function (s) { var k = D().secCle ? D().secCle(s) : String(s || '').toUpperCase(); return k ? (D().cptSections || {})[k] || null : null; };
+  /* proposition d'attribution d'une ligne de la compta (sur = à valider en lot ; sinon à vérifier) — dans l'ordre :
+     1 n° de bon dans la ligne · 2 paie / intérim · 3 même fournisseur et montant qu'un bon ouvert · 4 section retenue · 5 code d'affaire ou nom de chantier dans la ligne ·
+     6 compte « toujours FG » · 7 note de frais */
+  C.cptPropose = function (l) {
+    var bcs = D().bdc || [], txt = [l.piece, l.lib, l.section, l.ref].join(' ');
+    var n = C.bcNum(txt), b = n ? C.bc(n) : null;
+    if (b) { return { t: 'bc', bc: b.num, sur: true, pourquoi: 'n° de bon dans la ligne' }; }
+    var cp = String(l.compte || '').replace(/\D/g, '');
+    if (/^64/.test(cp)) { return { t: 'ign', motif: 'paie', sur: true, pourquoi: 'compte de paie ' + l.compte }; }
+    if (/^621/.test(cp)) { return { t: 'ign', motif: 'interim', sur: true, pourquoi: 'compte d\'intérim ' + l.compte }; }
+    var ouverts = bcs.filter(function (x) { return ['envoyee', 'partielle', 'recue', 'facturee', 'validee'].indexOf(x.etat) >= 0 && (C.memeTiers(x.fournisseur, l.tiers) || C.memeTiers(x.fournisseur, l.lib)); });
+    var best = null, ecart = 1e9;
+    var proches = 0;
+    ouverts.forEach(function (x) { var r = C.bcRestant(x); if (r <= 0.5 && l.ht > 0) { return; } var base = r > 0.5 ? r : x.ht, e = Math.abs(l.ht - base) / Math.max(1, Math.abs(base)); if (e <= 0.02) { proches++; } if (e < ecart) { ecart = e; best = x; } });
+    if (best && ecart <= 0.02) { return { t: 'bc', bc: best.num, sur: proches === 1, pourquoi: proches === 1 ? 'même fournisseur, même montant' : 'même fournisseur, même montant (' + proches + ' bons possibles)' }; }
+    if (best && ecart <= 0.15) { return { t: 'bc', bc: best.num, sur: false, pourquoi: 'même fournisseur, écart ' + Math.round(ecart * 100) + ' %' }; }
+    var nat = C.natureDuCompte(l.compte), sec = l.section ? C.section(l.section) : null;
+    if (sec) {
+      var pq = 'section ' + l.section + ' retenue';
+      if (sec.t === 'ign') { return { t: 'ign', motif: sec.motif || 'autre', sur: true, pourquoi: pq }; }
+      if (sec.t === 'fg') { return { t: 'fg', ag: sec.ag || l.ag || '', nature: nat ? nat.id : 'divers', sur: true, pourquoi: pq }; }
+      var afs = sec.a ? D().affaires.find(function (a) { return a.code === sec.a; }) : null;
+      if (afs || sec.site) {
+        if (nat && nat.fg) { return { t: 'fg', ag: afs ? afs.agence : (l.ag || ''), nature: nat.id, sur: true, pourquoi: pq + ', compte toujours FG' }; }
+        return { t: 'ch', a: afs ? afs.code : '', site: sec.site || (afs && afs.sites[0]) || null, nature: nat ? nat.id : 'divers', sur: true, pourquoi: pq };
+      }
+    }
+    if (best && ecart <= 0.5) { return { t: 'bc', bc: best.num, sur: false, pourquoi: 'même fournisseur, écart ' + Math.round(ecart * 100) + ' %' }; }
+    var nt = C.normTiers(l.section + ' ' + l.lib);
+    var af = D().affaires.find(function (a) { return a.code && (' ' + nt + ' ').indexOf(' ' + C.normTiers(a.code) + ' ') >= 0; });
+    var site = af && af.sites && af.sites.length === 1 ? af.sites[0] : null;
+    if (!site) { var ch = (D().chantiers || []).find(function (c) { var k = C.normTiers(c.nom); return k.length >= 6 && (' ' + nt + ' ').indexOf(' ' + k + ' ') >= 0; }); if (ch) { site = ch.id; af = af || (ch.a ? D().affaires.find(function (a) { return a.code === ch.a; }) : null); } }
+    if (site || af) {
+      if (nat && nat.fg) { return { t: 'fg', ag: af ? af.agence : (l.ag || ''), nature: nat.id, sur: false, pourquoi: 'chantier dans la ligne, compte toujours FG' }; }
+      return { t: 'ch', a: af ? af.code : '', site: site || (af && af.sites[0]) || null, nature: nat && !nat.fg ? nat.id : 'divers', sur: false, pourquoi: 'code d\'affaire ou chantier dans la ligne' };
+    }
+    if (nat && nat.fg) { return { t: 'fg', ag: l.ag || '', nature: nat.id, sur: true, pourquoi: 'compte ' + l.compte + ' : ' + nat.nom }; }
+    if (/\bN ?D ?F\b|NOTES? DE FRAIS/.test(C.normTiers(l.lib + ' ' + l.piece + ' ' + l.tiers))) { return { t: 'ign', motif: 'ndf', sur: false, pourquoi: 'note de frais : déjà comptée par l\'appli' }; }
+    return null;
+  };
+  C.cptEtat = function (l) { if (l.att) { return l.att.t === 'ign' ? 'ignoree' : 'attribuee'; } return 'a_attribuer'; };
+  /* agence d'une ligne : celle de son attribution, sinon celle de l'import */
+  C.cptAg = function (l) {
+    var a = l.att;
+    if (a && a.t === 'fg') { return a.ag || l.ag; }
+    if (a && a.t === 'ch') { var af = a.a ? D().affaires.find(function (x) { return x.code === a.a; }) : null; if (af) { return af.agence; } var ch = (D().chantiers || []).find(function (c) { return c.id === a.site; }); return (ch && ch.secteur) || l.ag; }
+    if (a && a.t === 'bc') { var b = C.bc(a.bc), af2 = b && b.a ? D().affaires.find(function (x) { return x.code === b.a; }) : null; if (af2) { return af2.agence; } var ch2 = b && b.site ? (D().chantiers || []).find(function (c) { return c.id === b.site; }) : null; return (ch2 && ch2.secteur) || l.ag; }
+    return l.ag;
+  };
 
   window.AFC = C;
 })();

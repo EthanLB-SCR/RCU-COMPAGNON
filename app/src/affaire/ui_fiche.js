@@ -21,7 +21,7 @@
   function tableDep(lignes) {
     return '<table class="af-table"><thead><tr><th>Date</th><th>Libellé</th><th>Tiers</th><th>Source</th><th class="n">Montant HT</th></tr></thead><tbody>' +
       lignes.map(function (d) {
-        var src = { bc: 'Bon de commande ' + d.ref, note: 'Note de frais · ' + d.ref.replace('NDF ', ''), saisie: 'Saisie · ' + AF.nomPers(d.par) }[d.src];
+        var src = { bc: 'Bon de commande ' + d.ref, note: 'Note de frais · ' + d.ref.replace('NDF ', ''), saisie: 'Saisie · ' + AF.nomPers(d.par), facture: 'Facture ' + d.ref + ' (compta, sans bon)' }[d.src] || d.src;
         return '<tr><td>' + C.date(d.date) + '</td><td>' + AF.esc(d.lib) + '</td><td>' + AF.esc(d.tiers) + '</td><td class="af-sec">' + AF.esc(src) + '</td><td class="n">' + C.eur(d.ht) + '</td></tr>';
       }).join('') + '</tbody></table>';
   }
@@ -93,7 +93,7 @@
       (fac ? ligneCompte('Produit (équivalent produit des factures)', c.cumul.prod, { sous: C.pct(m ? c.cumul.prod / m : null) + ' du marché' }) : '') +
       ligneCompte('Main-d\'œuvre', d.mo.montant, { signe: '−', sous: C.nb(d.mo.h) + ' h au coût complet du poste' }) +
       (d.equip.montant ? ligneCompte('Équipements partagés', d.equip.montant, { signe: '−', sous: d.equip.jours + ' j au planning' }) : '') +
-      achatsNat.map(function (x) { return ligneCompte(AF.esc(x[0]), x[1], { signe: '−', sous: x[2] + ' ligne' + (x[2] > 1 ? 's' : '') }); }).join('') +
+      (achatsNat.length ? achatsNat.map(function (x) { return ligneCompte(AF.esc(x[0]), x[1], { signe: '−', sous: x[2] + ' ligne' + (x[2] > 1 ? 's' : '') }); }).join('') : ligneCompte('Achats et dépenses', 0, { signe: '−', sous: 'aucune pour l\'instant : bons de commande, factures sans bon, notes de frais du chantier' })) + /* 10/12 (lot F, Ethan : « je ne vois pas les dépenses dans la synthèse ») */
       (d.ouverture ? ligneCompte('Repris avant l\'appli', d.ouverture.debours, { signe: '−', sous: C.nb(d.ouverture.heures) + ' h' }) : '') +
       ligneCompte(fac ? 'Marge' : 'Débours', fac ? c.resultat : d.total, { signe: '=', total: true, sous: fac ? C.pct(c.marge) + ' du produit' : 'coût sans produit' }) +
       '</tbody></table>' + (d.dep.fg.length ? '<p class="af-note">Hors compte : ' + C.eur(d.dep.fg.reduce(function (s, x) { return s + x.ht; }, 0)) + ' renvoyés aux frais généraux de l\'agence (carburant, consommables, notes de frais hors chantier…).</p>' : '') + '</div>';
@@ -119,6 +119,15 @@
       (Object.keys(postes).length ? '<div class="af-barres">' + Object.keys(postes).sort(function (x, y) { return postes[y] - postes[x]; }).map(function (k) {
         return '<div class="af-barre"><span>' + AF.esc(k) + '</span><span class="af-barre__j"><i style="width:' + Math.round(postes[k] / maxP * 100) + '%"></i></span><b>' + C.nb(postes[k]) + ' h</b></div>';
       }).join('') + '</div>' : '<div class="af-vide">Aucune heure pointée.</div>') + (tot > d.mo.h ? '' : '') + '</div>';
+    /* 10/12 (lot F) : les dépenses du chantier, ligne par ligne (les dernières), par source */
+    var dl = d.dep.chantier.slice().sort(function (x, y) { return String(y.date).localeCompare(String(x.date)); }), parSrc = {};
+    dl.forEach(function (x) { var k = x.src || 'autre'; parSrc[k] = (parSrc[k] || 0) + x.ht; });
+    var SRC = { bc: 'Bons de commande (au montant facturé dès que la facture est rapprochée)', facture: 'Factures sans bon (compta)', note: 'Notes de frais classées « chantier »', saisie: 'Dépenses saisies' };
+    h += '<div class="af-carte"><h2>Dépenses du chantier <span class="af-sec">· ' + dl.length + ' ligne' + (dl.length > 1 ? 's' : '') + '</span></h2>' + (dl.length ? '<table class="af-table af-cpt"><tbody>' +
+      Object.keys(parSrc).map(function (k) { return ligneCompte(AF.esc(SRC[k] || k), parSrc[k]); }).join('') + '</tbody></table>' + tableDep(dl.slice(0, 6)) +
+      (dl.length > 6 ? '<button type="button" class="af-lien" data-act="onglet" data-k="ficheOnglet" data-v="debours">Toutes les dépenses (' + dl.length + ')</button>' : '') :
+      '<div class="af-vide">Aucune dépense pour l\'instant. Elles arrivent toutes seules : bons de commande envoyés, factures des fournisseurs rapprochées par la compta, notes de frais classées « chantier ».</div>') +
+      (d.dep.fg.length ? '<p class="af-note">' + d.dep.fg.length + ' dépense' + (d.dep.fg.length > 1 ? 's' : '') + ' de ce chantier renvoyée' + (d.dep.fg.length > 1 ? 's' : '') + ' aux frais généraux (carburant, gaz, consommables, déchets).</p>' : '') + '</div>';
     /* bons de commande */
     var bc = C.bdcDe(a.code).filter(function (b) { return b.etat !== 'annulee'; }), eng = bc.filter(function (b) { return ['envoyee', 'partielle', 'recue', 'facturee'].indexOf(b.etat) >= 0; }), av = bc.filter(function (b) { return b.etat === 'a_valider'; });
     h += '<div class="af-carte"><h2>Bons de commande <span class="af-sec">· ' + bc.length + '</span></h2>' + (bc.length ? '<table class="af-table af-cpt"><tbody>' +
@@ -156,11 +165,11 @@
     h += '<div class="af-tabwrap"><table class="af-table"><thead><tr><th>N°</th><th>Date</th><th>Fournisseur · objet</th><th class="n">Montant HT</th><th>État</th><th>Par</th></tr></thead><tbody>' +
       (L.length ? L.map(function (b) {
         var et = BDC_ET[b.etat] || ['info', b.etat];
-        return '<tr class="af-clic" data-act="bdc" data-num="' + AF.esc(b.num) + '"><td><span class="af-code">' + AF.esc(b.num) + '</span></td><td>' + C.date(b.date) + '</td><td><b>' + AF.esc(b.fournisseur || '—') + '</b><br><span class="af-sec">' + AF.esc(b.objet || '') + '</span></td><td class="n">' + C.eur(b.ht) + (b.factHt != null ? '<br><span class="af-sec">facturé ' + C.eur(b.factHt) + '</span>' : '') + '</td>' +
+        return '<tr class="af-clic" data-act="bdc" data-num="' + AF.esc(b.num) + '"><td><span class="af-code">' + AF.esc(b.num) + '</span></td><td>' + C.date(b.date) + '</td><td><b>' + AF.esc(b.fournisseur || '—') + '</b><br><span class="af-sec">' + AF.esc(b.objet || '') + '</span></td><td class="n">' + C.eur(b.ht) + (b.factHt != null ? '<br><span class="af-sec">facturé ' + C.eur(b.factHt) + (Math.abs(b.factHt - b.ht) > 0.5 ? ' (' + (b.factHt > b.ht ? '+' : '') + C.eur(b.factHt - b.ht) + ')' : '') + '</span>' : '') + '</td>' +
           '<td>' + AF.pastille(et[0], et[1]) + (b.etat === 'a_valider' && b.valNom ? '<br><span class="af-sec">par ' + AF.esc(b.valNom) + '</span>' : '') + (b.etat === 'refusee' && b.motif ? '<br><span class="af-sec">' + AF.esc(b.motif) + '</span>' : '') + '</td><td class="af-sec">' + AF.esc(b.par || '') + '</td></tr>';
       }).join('') : '<tr><td colspan="6" class="af-vide">Aucun bon de commande sur ce chantier.</td></tr>') + '</tbody>' +
       (L.length ? '<tfoot><tr><td colspan="3">Engagé (envoyés, reçus, facturés)</td><td class="n">' + C.eur(tot) + '</td><td colspan="2"></td></tr></tfoot>' : '') + '</table></div>' +
-      '<p class="af-note">Un bon envoyé, reçu ou facturé entre au débours du chantier (au montant facturé quand il est saisi). Au-delà du plafond de ton poste, le bon part en validation chez ton N+1.</p>';
+      '<p class="af-note">Un bon envoyé, reçu ou facturé entre au débours du chantier, au montant facturé dès que la compta a rapproché la facture du fournisseur. Au-delà du plafond de ton poste, le bon part en validation chez ton N+1.' + (AF.peut('reglages') ? ' <button type="button" class="af-lien" data-act="aller" data-h="reglages">Régler les plafonds par poste</button>' : ' Les plafonds par poste se règlent dans Affaire → Réglages (direction).') + '</p>'; /* 10/12 (lot F, L11) */
     return h;
   }
   AF.actions.bdc = function (el) { if (D.app && D.app.bdcOuvrir) { D.app.bdcOuvrir(el.dataset.num); } };
@@ -221,7 +230,7 @@
       '<div class="af-champ"><label for="p-ac">Acompte (%)</label><input id="p-ac" inputmode="decimal" value="' + (a.pctAcompte || 0) + '"' + dis + '></div>' +
       '<div class="af-champ"><label for="p-rg">Retenue de garantie (%)</label><input id="p-rg" inputmode="decimal" value="' + (a.pctRG || 0) + '"' + dis + '></div>' +
       '<div class="af-champ"><label for="p-cau">Caution bancaire à la place de la RG</label><select id="p-cau"' + dis + '><option value="0">Non</option><option value="1"' + (a.caution ? ' selected' : '') + '>Oui</option></select></div>' +
-      '<div class="af-champ"><label for="p-env">Envoi de la facture</label><select id="p-env"' + dis + '>' + ['Mail', 'Chorus', 'Plateforme client'].map(function (x) { return '<option' + (a.envoi.mode === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>' +
+      '<div class="af-champ"><label for="p-env">Envoi de la facture</label><select id="p-env"' + dis + '><option value=""' + (a.envoi.mode ? '' : ' selected') + '>— à choisir —</option>' + ['Chorus', 'Plateforme client', 'Mail'].map(function (x) { return '<option' + (a.envoi.mode === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>' +
       '<div class="af-champ"><label for="p-ced">Facture cédée (factor / BPI)</label><select id="p-ced"' + dis + '><option value="0">Non</option><option value="1"' + (a.envoi.cedee ? ' selected' : '') + '>Oui</option></select></div>' +
       '<div class="af-champ plein"><label for="p-dest">Destinataires</label><input id="p-dest" value="' + AF.esc(a.envoi.dest) + '"' + dis + '><small>Repris tout seul dans le tableau d\'aide à la facturation : plus besoin de les retaper chaque mois.</small></div>' +
       '<div class="af-champ"><label for="p-rec">Date de réception (travaux finis)</label><input id="p-rec" type="date" value="' + (a.travauxFinis || '') + '"' + dis + '></div>' +

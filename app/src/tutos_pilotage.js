@@ -278,11 +278,12 @@ export default {
  'affaire:cmd':[
   {sel:'#eq-app [data-act="cmd"][data-v="tab|cmd"]',titre:"Deux volets",texte:"Bons de commande et Comptes chantier (qui renvoie au reporting de Tracé Affaire) : touche une puce pour passer de l'un à l'autre. Les notes de frais se valident dans Pilotage."},
   {sel:'#eq-app [data-act="cmd"][data-v="new|"]',titre:"➕ Bon de commande",texte:"Crée un bon en brouillon, numéroté tout seul, et l'ouvre pour le remplir."},
-  {sel:'#eq-app [data-cmdf="fournisseur"], #eq-app [data-act="cmd"][data-v^="open|"]',titre:"Remplir le bon",texte:"Dans le bon (touche-le pour l'ouvrir) : fournisseur, objet, n° d'affaire ou chantier au minimum. Le type de dépense le raccroche au chiffrage ; une location a un début et une fin."},
-  {sel:'#eq-app [data-cmdf="etat"], #eq-app [data-act="cmd"][data-v^="etat|"]',titre:"L'état du bon",texte:"Brouillon → (au-delà de ton plafond : validé par le N+1) → « Envoyer au fournisseur » → Reçue en partie, Reçue → Facturée, ou Annulée. Les puces d'état filtrent la liste."},
+  {sel:'#eq-app input[data-cmdq]',titre:"Chercher",texte:"Un n° de bon, un fournisseur, un objet, un n° de facture ou un montant : la liste se réduit (pratique pour la compta)."},
+  {sel:'#eq-app [data-cmdf="fournisseur"], #eq-app [data-act="cmd"][data-v^="open|"]',titre:"Remplir le bon",texte:"Dans le bon : fournisseur, objet, chantier (l'affaire suit). Le type de dépense le raccroche au chiffrage ; une location a une période : du, au ou une durée."},
+  {sel:'#eq-app .bdc-et, #eq-app [data-act="cmd"][data-v^="etat|"]',titre:"L'état du bon",texte:"Le bandeau dit où en est le bon : Brouillon, validation du N+1 au-delà de ton plafond, Envoyé, Reçu, Facturé (factures rapprochées par la compta). Les puces d'état filtrent la liste."},
   {sel:'#eq-app [data-act="cmd"][data-v="ladd|"], #eq-app [data-act="cmd"][data-v^="open|"]',titre:"Les lignes",texte:"Dans le bon : désignation, quantité, unité, prix unitaire HT ; le total se calcule. « ➕ Ligne » pour en ajouter une."},
   {sel:'#eq-app [data-act="cmd"][data-v="print|"], #eq-app [data-act="cmd"][data-v^="open|"]',titre:"🖨 Bon de commande",texte:"Dans le bon : le bon en A4 pour le fournisseur. Livraison à l'adresse du chantier, avec bon de livraison."},
-  {titre:"Où ça compte",texte:"Les bons envoyés, reçus et facturés entrent dans le compte du chantier ; un brouillon ne compte pas."}
+  {titre:"Où ça compte",texte:"Envoyé ou reçu, le bon compte au chantier à son montant ; soldé par les factures du fournisseur, au montant facturé. Un brouillon ne compte pas."}
  ],
 
  /* ═══ Notes de frais à valider — 10/12 (Ethan : « les notes de frais c'est pas trop dans Affaire ») : l'écran est dans Pilotage ═══ */
