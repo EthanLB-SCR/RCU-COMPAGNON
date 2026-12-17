@@ -34,7 +34,9 @@ export function dxfOf(o){o=o||{};const opts=Object.assign({soudures:true,pieces:
   /* angle lisible (−90° < a ≤ 90°) d'une direction du plan, dans le repère du fichier */
   const angOf=(a,b)=>{const p=TF.f(a.x,a.y),q=TF.f(b.x,b.y);let d=Math.atan2(q[1]-p[1],q[0]-p[0])*180/Math.PI;if(d>90)d-=180;if(d<=-90)d+=180;return d;};
   const lines=(o.lines||[]).filter(l=>l&&l.cond);const stat={lines:0,welds:0,pieces:0,troncons:0,kind:TF.kind,raccords:0,serres:0};
-  const condPts=cd=>{const pts=[];(cd.els||[]).forEach(e=>{const pl=e&&e.axis&&e.axis[0];if(!pl||!pl.length)return;pl.forEach(p=>{const L=pts[pts.length-1];if(L&&Math.hypot(L.x-p.x,L.y-p.y)<0.001)return;pts.push({x:+p.x,y:+p.y});});});return pts;};
+  /* 16/12 (lot H) : conduite avec une lyre verticale (dessinée « rabattue » dans l'appli) → le DXF prend son vrai plan (polyligne 3D projetée : la lyre est sur l'axe) */
+  const lvOf=cd=>!!(cd&&Array.isArray(cd.p3)&&cd.p3.length>1&&(cd.els||[]).some(e=>e&&(e.lyreV||e.lv)));
+  const condPts=cd=>{if(lvOf(cd)){const pts=[];cd.p3.forEach(q=>{const L=pts[pts.length-1];if(L&&Math.hypot(L.x-q[0],L.y-q[1])<0.001)return;pts.push({x:+q[0],y:+q[1]});});return pts;}const pts=[];(cd.els||[]).forEach(e=>{const pl=e&&e.axis&&e.axis[0];if(!pl||!pl.length)return;pl.forEach(p=>{const L=pts[pts.length-1];if(L&&Math.hypot(L.x-p.x,L.y-p.y)<0.001)return;pts.push({x:+p.x,y:+p.y});});});return pts;};
   const endOf=e=>{const pl=e&&e.axis&&e.axis[0];return pl&&pl.length?pl[pl.length-1]:null;};
   /* 14/12 (Ethan, Word du 10/12 L13 : « les noms des pièces en vert et les numéros de soudure se superposent par endroits ; travaille le dessin des tés, il y a du vide ») :
      ① PLACEMENT SANS CHEVAUCHEMENT : une grille de 2 m garde ce qui est déjà dessiné (conduites, cercles des soudures et des pièces, textes, traits de rappel) ;
@@ -79,11 +81,12 @@ export function dxfOf(o){o=o||{};const opts=Object.assign({soudures:true,pieces:
   const W=[],SST=[],PQ=[],NM=[];const pipeIn=pts=>{for(let i=0;i+1<pts.length;i++)gAdd({a:pts[i],b:pts[i+1],h:0.1,t:'p'});};
   lines.forEach(l=>{let any=false;const pA0=condPts(l.cond.A||{}),pR0=condPts(l.cond.R||{});let sideR=1;if(pA0.length>1&&pR0.length){const d0=dirOf(pA0[0],pA0[1]),n0=outN(d0,1);sideR=((pR0[0].x-pA0[0].x)*n0.x+(pR0[0].y-pA0[0].y)*n0.y)>=0?1:-1;}
     [['A','SCR_ALLER',pA0],['R','SCR_RETOUR',pR0]].forEach(([c,lay,pts])=>{const cd=l.cond[c];if(!cd)return;if(pts.length>1){poly(lay,pts);pipeIn(pts);any=true;}
-      if(opts.soudures||opts.extremites)(cd.joints||[]).forEach(j=>{const e=(cd.els||[])[+j.idx];const p=endOf(e);if(!p)return;
+      const lvC=lvOf(cd);if(opts.soudures||opts.extremites)(cd.joints||[]).forEach(j=>{const e=(cd.els||[])[+j.idx];const p=lvC&&Array.isArray(j.p3)?{x:+j.p3[0],y:+j.p3[1]}:endOf(e);if(!p)return; /* 16/12 : soudure d'une lyre verticale → à sa place en plan */
         if(j.sst){if(!opts.extremites)return;SST.push({p,c,j});return;}
         if(!opts.soudures)return;W.push({p,e,c,j,sideR});});});
     if(!any)return;stat.lines++;const A=l.cond.A||l.cond.R;const els=(A&&A.els)||[];
-    if(opts.pieces)els.forEach(e=>{if(!e||e.kind==='pipe'||e.kind==='endpoint')return;const m=midOf(e);if(!m)return;const dn=num(e.dn)||num(l.dn);
+    if(opts.pieces){const lvs={};els.forEach(e=>{if(e&&e.lyreV&&e.lyreV.id!=null&&Array.isArray(e.c3))(lvs[e.lyreV.id]=lvs[e.lyreV.id]||[]).push(e);});Object.values(lvs).forEach(g=>{const lv=g[0].lyreV;const pa=g[0].c3,pb=g[g.length-1].c3;const p={x:(+pa[0]+ +pb[0])/2,y:(+pa[1]+ +pb[1])/2};PQ.push({m:{p,a:{x:+pa[0],y:+pa[1]},b:{x:+pb[0],y:+pb[1]}},lab:((+lv.A||90)<89.9?'Passage ':'Lyre V ')+(lv.dir==='up'?'+':'-')+String(lv.H).replace('.',',')+' m · 4 C'+Math.round(+lv.A||90)+' DN'+(num(g[0].dn)||num(l.dn)),sideR});stat.pieces++;});} /* 16/12 (lot H) : une étiquette par lyre verticale */
+    if(opts.pieces)els.forEach(e=>{if(!e||e.kind==='pipe'||e.kind==='endpoint'||(e.lyreV&&Array.isArray(e.c3)))return;const m=midOf(e);if(!m)return;const dn=num(e.dn)||num(l.dn);
       const lab=e.kind==='bend'?'C'+Math.abs(num(e.angle)||90)+' DN'+dn:e.kind==='steelbend'?'CA'+Math.abs(num(e.angle)||0)+' DN'+dn:e.kind==='tee'?'T DN'+dn+(num(e.dnb)?'/'+num(e.dnb):'')+(e.vert?(e.vert==='down'?' vidange':' purge'):''):e.kind==='reducer'?'R DN'+dn+'/'+(num(e.dn2)||'?'):e.kind==='valve'?'V DN'+dn:e.kind==='endcap'?'Kit DN'+dn:e.kind==='bypass'||e.kind==='bypassEnd'?'By-pass DN'+dn:'';
       if(!lab)return;PQ.push({m,lab,sideR});stat.pieces++;});
     if(opts.textes&&els.length){const LL=num(els[els.length-1].m1);const pl=Array.isArray(l.pts)&&l.pts.length>1?l.pts:condPts(A);const L=polyLen(pl);if(L>0.5)NM.push({pl,L,sideR,lab:(l.name||l.id)+' · DN'+(num(l.dn)||num((els.find(e=>num(e&&e.dn))||{}).dn))+(LL?' · '+Math.round(LL)+' m':'')});}});

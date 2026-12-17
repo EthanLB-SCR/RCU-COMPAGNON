@@ -58,7 +58,7 @@ export function t1Init(api){const {state,esc}=api;
   const take=()=>({lines:JSON.stringify(state.lines,(k,v)=>k==='photo'&&typeof v==='string'&&v.length>64?phIn(v):v),zones:JSON.stringify(state.zones||[]),key:netKey()});
   function restore(s){state.lines=JSON.parse(s.lines,(k,v)=>k==='photo'&&typeof v==='string'&&v.startsWith('§ph')?(PHV.get(v)||null):v);state.zones=normZones(JSON.parse(s.zones||'[]'));state.sel=null;state.selV=[];api.rebuild();persist();}
   const q=l=>`« ${l.name} »`;
-  const spLbl=sp=>sp.type==='tee'&&sp.vert?pvLabel(sp):sp.type==='tee'?'té d\'attente':sp.type==='valve'?'vanne':sp.type==='reducer'?'réduction':sp.type||'pièce';
+  const spLbl=sp=>sp.type==='lyreV'?(+sp.A&&+sp.A<89.9?'passage':'lyre verticale'):sp.type==='tee'&&sp.vert?pvLabel(sp):sp.type==='tee'?'té d\'attente':sp.type==='valve'?'vanne':sp.type==='reducer'?'réduction':sp.type||'pièce';
   // ce qui a changé entre deux états → nom de l'étape (« Annulé : … »)
   function describe(a,b){let A,B;try{A=JSON.parse(a.lines);B=JSON.parse(b.lines);}catch(e){return 'retouche';}const mA=new Map(A.map(l=>[l.id,l])),mB=new Map(B.map(l=>[l.id,l]));
     const add=B.filter(l=>!mA.has(l.id)),del=A.filter(l=>!mB.has(l.id));
