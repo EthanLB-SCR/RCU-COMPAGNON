@@ -55,7 +55,7 @@ ok(JSON.stringify(ivSnap([[0.8,11.2]],[12,24],37.3,1.5))==='[[0,12]]','iv3 calag
 { const ref={v:1,H:10,dn:[{dn:80,s:[10,14,16]},{dn:150,s:[6,8,9]}],pan:{sst:{t:'SST',u:2,dn:{80:[8,4],150:[12,6]}},fonds:{t:'Fonds',u:2,dn:{150:[3,1]}}}};
   const q={rows:[{dn:150,soud:16},{dn:80,soud:7}],ext:{sousstation:{150:1,80:2},kit:{150:1}}};
   const J=trJours(q,ref,1);ok(J&&near(J.j1,16/8+7/14+1.2+1.6+0.3,0.001),'cj1 jours 1 équipe '+(J&&J.j1));const J2=trJours(q,ref,2);ok(near(J2.j,J.j1/2,0.001),'cj2 deux équipes');
-  ok(demiJ(5.6)===6&&demiJ(5.5)===5.5&&demiJ(5.01)===5.5,'cj3 demi-jours');ok(trJours(q,null,1)===null,'cj4 sans cadence : rien');}
+  ok(demiJ(5.64)===5.6&&demiJ(5.66)===5.7&&demiJ(5.01)===5&&demiJ(-0.01)===0,'cj3 jours au dixième (14/12 : plus d\'arrondi au demi-jour)');ok(trJours(q,null,1)===null,'cj4 sans cadence : rien');}
 // ── planning (semaine de 4 jours, 11/11 férié)
 { const H=new Set(['2026-11-11']);const isW=k=>{const d=new Date(k+'T00:00');const wd=(d.getDay()+6)%7;return wd<4&&!H.has(k);};
   ok(endAfter('2026-11-09',3,isW)==='2026-11-12','pl1 3 jours ouvrés depuis le lundi 09/11 (11/11 férié) → jeudi 12 ('+endAfter('2026-11-09',3,isW)+')');ok(workDays('2026-11-09','2026-11-20',isW)===7,'pl2 7 jours ouvrés ('+workDays('2026-11-09','2026-11-20',isW)+')');}
@@ -97,5 +97,17 @@ ok(JSON.stringify(ivSnap([[0.8,11.2]],[12,24],37.3,1.5))==='[[0,12]]','iv3 calag
   ok(!/\$INSUNITS|\$MEASUREMENT/.test(txt)&&/\$VIEWCTR/.test(txt)&&/\$ACADVER\r\n\s*1\r\nAC1009/.test(txt),'dx9 en-tête R12 strict (pas de variables R2000)');
   /* un vrai réseau : 40 lignes de 2 000 sommets (≈ 1,6 million de valeurs) — plus de « Maximum call stack size exceeded » */
   const big=[];for(let n=0;n<40;n++){const pts=[];for(let i=0;i<2000;i++)pts.push({x:i*0.5,y:n*10+Math.sin(i/50)});big.push({id:'B'+n,name:'B'+n,dn:100,cond:{A:{els:[{kind:'pipe',dn:100,m0:0,m1:999.5,axis:[pts]}],joints:[]},R:{els:[{kind:'pipe',dn:100,m0:0,m1:999.5,axis:[pts.map(p=>({x:p.x,y:p.y+0.35}))]}],joints:[]}}});}
-  let bt=null,be=null;try{bt=dxfOf({lines:big,name:'gros',origin:{x0:1350000,y1:7200000}});}catch(e){be=String(e&&e.message||e);}ok(!!bt&&!be&&bt.length>1e6&&dxfOf.last.lines===40,'dx10 gros réseau exporté sans erreur ('+(be||(bt&&bt.length))+')');}
+  let bt=null,be=null;try{bt=dxfOf({lines:big,name:'gros',origin:{x0:1350000,y1:7200000}});}catch(e){be=String(e&&e.message||e);}ok(!!bt&&!be&&bt.length>1e6&&dxfOf.last.lines===40,'dx10 gros réseau exporté sans erreur ('+(be||(bt&&bt.length))+')');
+  /* 14/12 (Word du 10/12, L13) : n° de soudure et noms de pièces sans chevauchement ; antenne raccordée à sa conduite mère (le « vide » au té) */
+  const texts=t=>{const a=t.split(/\r\n/);const out=[];for(let i=0;i<a.length-1;i+=2){if(a[i].trim()==='0'&&a[i+1]==='TEXT'){const o={};for(let j=i+2;j<a.length-1;j+=2){const c=a[j].trim();if(c==='0')break;o[c]=a[j+1];}out.push({lay:o['8'],s:o['1'],x:+o['11'],y:+o['21'],h:+o['40'],r:+(o['50']||0)});}}return out;};
+  const segs=T=>T.map(t=>{const hl=t.s.length*t.h*0.45,a=t.r*Math.PI/180;return {t,a:{x:t.x-Math.cos(a)*hl,y:t.y-Math.sin(a)*hl},b:{x:t.x+Math.cos(a)*hl,y:t.y+Math.sin(a)*hl}};});
+  const pS=(p,u,v)=>{const vx=v.x-u.x,vy=v.y-u.y,L2=vx*vx+vy*vy;let k=L2>0?((p.x-u.x)*vx+(p.y-u.y)*vy)/L2:0;k=Math.max(0,Math.min(1,k));return Math.hypot(u.x+vx*k-p.x,u.y+vy*k-p.y);};
+  const cr=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);const sD=(a,b,c,d)=>{const d1=cr(c,d,a),d2=cr(c,d,b),d3=cr(a,b,c),d4=cr(a,b,d);if(((d1>0&&d2<0)||(d1<0&&d2>0))&&((d3>0&&d4<0)||(d3<0&&d4>0)))return 0;return Math.min(pS(a,c,d),pS(b,c,d),pS(c,a,b),pS(d,a,b));};
+  const nOver=T=>{const S=segs(T);let n=0;for(let i=0;i<S.length;i++)for(let j=i+1;j<S.length;j++)if(sD(S[i].a,S[i].b,S[j].a,S[j].b)<(S[i].t.h+S[j].t.h)/2)n++;return n;};
+  const pipeEls=(y0,n,step,pre)=>{const els=[],joints=[];for(let i=0;i<n;i++){els.push({kind:i===6?'bend':'pipe',dn:100,angle:90,m0:i*step,m1:(i+1)*step,axis:[[{x:i*step,y:y0},{x:(i+1)*step,y:y0}]]});joints.push({idx:i,weldId:pre+'-'+String(i+1).padStart(4,'0')});}return {els,joints};};
+  const dense=[{id:'P',name:'P',dn:100,cond:{A:pipeEls(0,20,0.35,'S'),R:pipeEls(0.35,20,0.35,'T')}},{id:'C',name:'C',dn:65,parent:'P',cond:{A:{els:[{kind:'pipe',dn:65,m0:0,m1:6,axis:[[{x:3,y:-1.4},{x:3,y:-7.4}]]}],joints:[]},R:{els:[{kind:'pipe',dn:65,m0:0,m1:6,axis:[[{x:3.35,y:-1.1},{x:3.35,y:-7.1}]]}],joints:[]}}}];
+  const dt=dxfOf({lines:dense,origin:{x0:0,y1:0}});const TT=texts(dt);const W=TT.filter(t=>t.lay==='SCR_SOUDURES'),PP=TT.filter(t=>t.lay==='SCR_PIECES');
+  ok(W.length===40&&PP.length===1&&nOver(W.concat(PP))===0,'dx11 40 n° de soudure tous les 35 cm + une pièce : aucun texte ne se chevauche ('+nOver(W.concat(PP))+' chevauchement(s), '+W.length+' n°, serrés '+dxfOf.last.serres+')');
+  const rac=dt.split(/\r\n0\r\n/).filter(b=>/^POLYLINE/.test(b.trim())||/\r\nPOLYLINE\r\n/.test(b)).length;
+  ok(dxfOf.last.raccords===2,'dx12 antenne prolongée jusqu\'à sa conduite mère : aller et retour raccordés ('+dxfOf.last.raccords+')');}
 console.log(KO.length?'ÉCARTS ('+KO.length+') :\n - '+KO.join('\n - '):'TOUT VERT');process.exit(KO.length?1:0);

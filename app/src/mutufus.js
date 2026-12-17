@@ -25,9 +25,20 @@ export const affOfLine=l=>l&&l.aff?String(l.aff):'';
 /* nom affiché aux gars : le nom du chantier d'origine sans l'année (« Villefictive 2025 » → « Villefictive ») */
 export function commonName(name){const s=String(name||'');const t=s.replace(/\s*[-–—·,(/]?\s*\b(19|20)\d{2}\b\s*\)?/g,' ').replace(/\s+/g,' ').replace(/[\s\-–—·,/]+$/,'').trim();return t||s;}
 /* libellé court d'une affaire pour les puces : l'année (nom de l'affaire, sinon du chantier d'origine, sinon date d'ouverture) — le n° si deux affaires ont la même année */
+/* 14/12 (Ethan, après une vraie fusion : « en haut pour choisir le chantier c'est mal écrit ») : l'année seulement quand CHAQUE affaire a son année dans son nom
+   (même site d'une année sur l'autre : « Villefictive 2025 · 2026 ») ; sinon le NOM court de chaque affaire (sans l'année, 24 caractères au plus), départagé par
+   l'année ou le n° — plus de « origine » ni de n° d'affaire seuls quand un nom existe */
 export function affLabels(nums,infos){const yr=x=>{const m=/\b((?:19|20)\d{2})\b/.exec(String(x||''));return m?m[1]:'';};
-  const L=nums.map((n,i)=>{const a=(infos&&infos[i])||{};return yr(a.nom)||yr(a.siteName)||yr(a.dateOuverture)||'';});
-  return nums.map((n,i)=>{const y=L[i];if(y&&L.filter(x=>x===y).length===1)return y;return String(n||'')||'origine';});}
+  const I=nums.map((n,i)=>(infos&&infos[i])||{});const Yn=I.map(a=>yr(a.nom)||yr(a.siteName));
+  if(Yn.length&&Yn.every(y=>y)&&new Set(Yn).size===Yn.length)return Yn;
+  const Y=I.map((a,i)=>Yn[i]||yr(a.dateOuverture)||'');const seul=i=>Y[i]&&Y.filter(y=>y===Y[i]).length===1;
+  const court=x=>{const t=commonName(String(x||'').replace(/\s+/g,' ').trim());return t.length>24?t.slice(0,23).trim()+'…':t;};
+  const L=I.map(a=>court(a.nom||a.siteName||''));
+  return L.map((l,i)=>{const n=String(nums[i]||'');if(!l)return seul(i)?Y[i]:(n||'origine');if(L.filter(x=>x===l).length>1)return l+' · '+(seul(i)?Y[i]:(n||'origine'));return l;});}
+/* 14/12 (Ethan : « sur la carte ça garde le nom du chantier initial alors que ce n'est pas plus l'un que l'autre ») : nom proposé pour le chantier commun —
+   le nom d'origine (sans l'année) s'il s'agit du même site, sinon « origine + affaire rattachée » (80 caractères au plus) ; modifiable dans la confirmation et dans ⚙ */
+export function nomCommun(origName,affNom){const nz=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const a=commonName(origName),b=commonName(String(affNom||'').replace(/\s+/g,' ').trim());if(!b||!nz(b)||nz(a)===nz(b)||nz(b).includes(nz(a)))return a; /* même site : même nom, ou l'affaire reprend le nom d'origine (« Extension Villefictive ») */return (a+' + '+b).slice(0,80);}
 /* boîte [x0,y0,x1,y1] des axes de lignes (format enregistré : axis, ou pts) */
 export function linesBox(lines){let x0=1e18,y0=1e18,x1=-1e18,y1=-1e18;(lines||[]).forEach(l=>{axisOf(l||{}).forEach(p=>{if(!isFinite(p[0])||!isFinite(p[1]))return;x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1]);});});return x0<=x1?[x0,y0,x1,y1]:null;}
 const ptsCount=d=>(d||[]).reduce((s,e)=>s+(e&&e.pts?e.pts.length:(e&&e.loops?e.loops.reduce((x,q)=>x+q.length,0):e&&e.text?4:0)),0);

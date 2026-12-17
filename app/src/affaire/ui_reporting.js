@@ -79,8 +79,13 @@
     var fact = vis.filter(C.facturable), internes = vis.filter(function (a) { return !C.facturable(a); });
     var par = { a_demarrer: [], en_cours: [], finalisation: [], finalise: [] };
     fact.forEach(function (a) { par[C.etat4(a)].push(a); });
-    var h = '<div class="af-page"><div class="af-titre"><h1>Reporting des chantiers</h1><span class="af-sous">' + (D.moi.role === 'chef' ? 'Tes chantiers' : (AF.etat.agence === '*' ? 'Toutes les agences' : 'Agence ' + AF.esc(AF.nomAgence()))) + ' · à date du ' + C.date(D.aujourdhui) + '</span>' + AF.choixAgence() + '</div>';
-    if (AF.persona().role === 'chef') { h += '<p class="af-note" style="margin:0">Les comptes de tes chantiers, en lecture : clique un chantier pour voir sa synthèse (heures, achats, facturé, marge).</p>'; } /* 10/12 (lot F, Ethan : « le chef qui veut ses comptes ») */
+    var h = '<div class="af-page"><div class="af-titre"><h1>Reporting des chantiers</h1><span class="af-sous">' + (D.moi.perimetre === 'perso' ? (D.moi.role === 'ca' ? 'Tes affaires' : 'Tes chantiers') : (AF.etat.agence === '*' ? 'Toutes les agences' : (AF.etat.agence === '?' ? 'Secteur non renseigné' : 'Agence ' + AF.esc(AF.nomAgence())))) + ' · à date du ' + C.date(D.aujourdhui) + '</span>' + AF.choixAgence() + '</div>';
+    if (AF.persona().role === 'chef') { h += '<p class="af-note" style="margin:0">Les comptes de tes chantiers (ceux où tu es chef ou où tu as pointé), en lecture : clique un chantier pour voir sa synthèse (heures, achats, facturé, marge).</p>'; } /* 10/12 (lot F, Ethan : « le chef qui veut ses comptes ») */
+    if (D.moi.perimetre === 'perso' && D.moi.role !== 'ca') { /* 14/12 (Word factures L15) : ses chantiers pas encore rattachés à une affaire : au moins les heures */
+      var moiId = D.moi.id, libres = (D.sansAffaire || []).filter(function (x) { return (x.pointes || []).indexOf(moiId) >= 0 || x.chef === moiId || x.cond === moiId; });
+      if (libres.length) { h += '<div class="af-carte" style="margin:8px 0"><b>Tes chantiers sans affaire</b> <span class="af-sec">— les heures pointées ; le compte complet (achats, facturé, marge) arrive quand le bureau rattache le chantier à son affaire</span><table class="af-table" style="margin-top:6px"><tbody>' +
+        libres.map(function (x) { return '<tr><td>' + AF.esc(x.nom) + '</td><td class="n">' + C.nb(x.h) + ' h</td></tr>'; }).join('') + '</tbody></table></div>'; }
+    }
     var sa = (D.sansAffaire || []).filter(function (x) { return !x.agence || AF.dansAgence(x.agence); }); /* appli : calculé par l'adaptateur (chantiers avec des heures, sans affaire) */
     if (AF.peut('parametres') && sa.length) {
       h += '<div class="tr-alerte tr-alerte--attention">' + AF.ico('attention', 24) + '<div class="tr-alerte__corps"><span class="tr-alerte__titre">' + sa.length + ' chantier' + (sa.length > 1 ? 's' : '') + ' de Tracé sans affaire</span>' +

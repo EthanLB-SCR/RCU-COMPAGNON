@@ -56,7 +56,7 @@
   }
 
   AF.pages.factures = function () {
-    if (!AF.peut('factures')) { return '<div class="af-carte af-vide">Factures fournisseurs : réservé à la compta, à la facturation et à la direction.</div>'; }
+    if (!AF.onglet('factures')) { return '<div class="af-carte af-vide">Factures fournisseurs : réservé à la compta, à la facturation et à la direction.</div>'; }
     var e = etat();
     var h = '<div class="af-page"><div class="af-titre"><h1>Factures fournisseurs</h1>' + AF.choixAgence();
     if (!D.cptCharge) {

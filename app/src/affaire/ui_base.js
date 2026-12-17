@@ -40,38 +40,46 @@
     chef: []
   };
   AF.peut = function (droit) { var r = D.moi && D.moi.role; return !!r && (DROITS[r] || []).indexOf(droit) >= 0; };
+  /* 14/12 (Ethan, Word du 10/12 L37 : droits « onglet par onglet » dans tous les modules) : un onglet du menu = un droit (Administration → Accès par fonction) ;
+     sans réglage : la règle d'avant (le rôle) — le chef de chantier n'a que le Reporting, Factures fournisseurs / Compte d'agence / Réglages / Reprise suivent le rôle */
+  var ONG_ROLE = { facturation: ['direction', 'ca', 'cond', 'fact'], rg: ['direction', 'ca', 'cond', 'fact'], bdc: ['direction', 'ca', 'cond', 'fact'], factures: ['direction', 'fact'], agence: ['direction'], reprise: ['direction', 'ca'], reglages: ['direction'] };
+  AF.onglet = function (id) {
+    var o = D.moi && D.moi.onglets; if (o && o[id] !== undefined) { return !!o[id]; }
+    var r = D.moi && D.moi.role; if (!r) { return false; } if (id === 'reporting') { return true; }
+    return !!ONG_ROLE[id] && ONG_ROLE[id].indexOf(r) >= 0;
+  };
   /* Affaires visibles : le chargé d'affaires voit les siennes, le conducteur ses chantiers, le chef aucune. */
   AF.visible = function (a) {
     var r = D.moi && D.moi.role, me = D.moi && D.moi.id;
     if (!r) { return false; }
     if (r === 'ca') { return a.ca === me; }
     if (r === 'cond') { return a.cond === me || (a.conds || []).indexOf(me) >= 0; }
-    if (r === 'chef') { return (a.chefs || []).indexOf(me) >= 0; } /* 10/12 (lot F, Ethan : « le chef qui veut ses comptes ») : ses chantiers, en lecture */
+    if (r === 'chef') { return (a.chefs || []).indexOf(me) >= 0 || (a.pointes || []).indexOf(me) >= 0; } /* 10/12 (lot F) : ses chantiers, en lecture ; 14/12 : + ceux où il a pointé */
     return true;
   };
 
   /* 10/12 (lot F) : agence affichée — « * » = toutes les agences */
   AF.dansAgence = function (ag) { return AF.etat.agence === '*' || ag === AF.etat.agence; };
   AF.nomAgence = function () { if (AF.etat.agence === '*') { return 'toutes les agences'; } var g = D.agences.find(function (x) { return x.id === AF.etat.agence; }); return g ? g.nom : ''; };
-  AF.tousSecteurs = function () { var r = D.moi && D.moi.role; return r === 'direction' || r === 'fact'; };
+  AF.tousSecteurs = function () { return !!(D.moi && D.moi.perimetre === 'tous'); }; /* 14/12 : le resp. d'exploitation / de secteur reste sur son secteur */
   /* sélecteur d'agence en tête des pages (avant : seulement en pied du menu, on ne le voyait pas) */
   AF.choixAgence = function () { if (!AF.tousSecteurs() || D.agences.length < 2) { return ''; } return '<label class="af-filtres" style="gap:6px"><select data-chg="agence" aria-label="Agence"><option value="*"' + (AF.etat.agence === '*' ? ' selected' : '') + '>Toutes les agences</option>' + D.agences.map(function (a) { return '<option value="' + a.id + '"' + (a.id === AF.etat.agence ? ' selected' : '') + '>' + AF.esc(a.nom) + '</option>'; }).join('') + '</select></label>'; };
 
   /* ---------- Cadre ---------- */
   var NAV = [
     { titre: 'Suivi' },
-    { id: 'reporting', nom: 'Reporting des chantiers', i: 'affaire' },
-    { id: 'facturation', nom: 'Facturation du mois', i: 'a-valider' },
-    { id: 'rg', nom: 'RG à facturer', i: 'attention' },
+    { id: 'reporting', nom: 'Reporting des chantiers', i: 'affaire', ong: 'reporting' },
+    { id: 'facturation', nom: 'Facturation du mois', i: 'a-valider', ong: 'facturation' },
+    { id: 'rg', nom: 'RG à facturer', i: 'attention', ong: 'rg' },
     { titre: 'Achats' }, /* appli : les écrans existants de l'onglet Affaire restent accessibles d'ici (mêmes data-act / data-v que les lignes du hub d'avant : tutoriels et tests) */
-    { id: 'app:cmd', nom: 'Bons de commande', i: 'commerce' },
-    { id: 'factures', nom: 'Factures fournisseurs', i: 'plan', droit: 'factures' }, /* 10/12 (lot F) */
+    { id: 'app:cmd', nom: 'Bons de commande', i: 'commerce', ong: 'bdc' },
+    { id: 'factures', nom: 'Factures fournisseurs', i: 'plan', ong: 'factures' }, /* 10/12 (lot F) */
     { id: 'app:x:cc:', nom: 'Compte d\'un chantier (ancien calcul)', i: 'chantier', feat: 'comptechantier' },
-    { titre: 'Agence', droit: 'agence' },
-    { id: 'agence', nom: 'Compte d\'agence', i: 'chantier', droit: 'agence' },
+    { titre: 'Agence' },
+    { id: 'agence', nom: 'Compte d\'agence', i: 'chantier', ong: 'agence' },
     { titre: 'Paramètres' },
-    { id: 'reprise', nom: 'Reprise des chantiers', i: 'plan', droit: 'reprise' },
-    { id: 'reglages', nom: 'Réglages', i: 'info', droit: 'reglages' }
+    { id: 'reprise', nom: 'Reprise des chantiers', i: 'plan', ong: 'reprise' },
+    { id: 'reglages', nom: 'Réglages', i: 'info', ong: 'reglages' }
   ];
   AF.route = function () { return AF.etat.route || { page: 'reporting' }; };
   AF.aller = function (h) {
@@ -83,7 +91,7 @@
     var b = {};
     try {
       var lf = C.lignesFacturation(D.moisFacturation || AF.etat.moisFact).filter(function (l) { return AF.visible(l.a) && AF.dansAgence(l.a.agence); });
-      b.factures = AF.peut('factures') ? (D.cpt || []).filter(function (l) { var ag = C.cptAg(l); return !l.att && (!ag || AF.dansAgence(ag)); }).length : 0;
+      b.factures = AF.onglet('factures') ? (D.cpt || []).filter(function (l) { var ag = C.cptAg(l); return !l.att && (!ag || AF.dansAgence(ag)); }).length : 0;
       b.facturation = lf.filter(function (l) { return l.etat === 'a_traiter'; }).length;
       b.rg = C.rgAFacturer().filter(function (x) { return x.echue && AF.visible(x.a); }).length;
       b['app:cmd'] = D.app && D.app.nBdc ? D.app.nBdc() : 0; /* 10/12 : bons de commande à valider pour moi (les notes de frais sont dans Pilotage) */
@@ -95,17 +103,17 @@
   AF.html = function () {
     var r = AF.route(), b = badges(), html = '';
     if (!D.moi || !D.moi.role) { return '<div class="af-root"><div class="af-carte af-vide">Le module Affaire est réservé à l\'encadrement, au bureau et à la direction.</div></div>'; }
-    if (D.moi.role === 'chef' && r.page !== 'fiche') { r = AF.etat.route = { page: 'reporting' }; } /* 10/12 (lot F) : le chef reste sur ses chantiers */
+    /* 14/12 : une page sans son onglet (changement de personnage, droit retiré) → la première page permise, pas « réservé » ; la fiche d'un chantier suit le Reporting */
+    var PAGE_ONG = { reporting: 'reporting', fiche: 'reporting', equipements: 'reporting', facturation: 'facturation', rg: 'rg', factures: 'factures', agence: 'agence', reglages: 'reglages', reprise: 'reprise' };
+    if (PAGE_ONG[r.page] && !AF.onglet(PAGE_ONG[r.page])) { var p1 = NAV.find(function (n) { return n.ong && n.id.indexOf('app:') !== 0 && AF.onglet(n.ong) && featOk(n); }); r = AF.etat.route = { page: p1 ? p1.id : 'reporting' }; }
     html += '<div class="af-root"><div class="af-cadre"><nav class="af-nav" aria-label="Module Affaire">';
     var chef = D.moi.role === 'chef'; /* 10/12 (lot F) : le chef de chantier = ses chantiers, en lecture (reporting et fiche) */
+    var navOk = function (n) { if (n.droit && !AF.peut(n.droit)) { return false; } if (n.ong) { return AF.onglet(n.ong) && featOk(n); } return !chef && featOk(n); }; /* 14/12 : un onglet = son droit */
     NAV.forEach(function (n, i) {
-      if (n.droit && !AF.peut(n.droit)) { return; }
-      if (chef && n.id && n.id !== 'reporting') { return; }
-      if (chef && n.titre && n.titre !== 'Suivi') { return; }
-      if (!featOk(n)) { return; }
+      if (n.id && !navOk(n)) { return; }
       if (n.titre) {
         var suite = NAV.slice(i + 1), fin = suite.findIndex(function (x) { return x.titre; });
-        if (!(fin < 0 ? suite : suite.slice(0, fin)).some(function (x) { return (!x.droit || AF.peut(x.droit)) && featOk(x); })) { return; }
+        if (!(fin < 0 ? suite : suite.slice(0, fin)).some(function (x) { return navOk(x); })) { return; }
         html += '<div class="af-nav__titre">' + n.titre + '</div>'; return;
       }
       var cur = r.page === n.id || ((r.page === 'fiche' || r.page === 'equipements') && n.id === 'reporting');
@@ -114,12 +122,12 @@
         (b[n.id] ? '<span class="af-badge">' + b[n.id] + '</span>' : '') + '</button>';
     });
     var ag = D.agences.find(function (x) { return x.id === AF.etat.agence; });
-    html += '<div class="af-nav__pied">' + (D.agences.length > 1 && !chef ? '<label class="af-qui" style="margin:0 0 8px;display:flex">Agence <select data-chg="agence" aria-label="Agence">' + (AF.tousSecteurs() ? '<option value="*"' + (AF.etat.agence === '*' ? ' selected' : '') + '>Toutes</option>' : '') +
-      D.agences.map(function (a) { return '<option value="' + a.id + '"' + (a.id === AF.etat.agence ? ' selected' : '') + '>' + AF.esc(a.nom) + '</option>'; }).join('') + '</select></label>' : (ag ? 'Agence ' + AF.esc(ag.nom) + '<br>' : '')) +
+    html += '<div class="af-nav__pied">' + (D.agences.length > 1 && AF.tousSecteurs() ? '<label class="af-qui" style="margin:0 0 8px;display:flex">Agence <select data-chg="agence" aria-label="Agence">' + '<option value="*"' + (AF.etat.agence === '*' ? ' selected' : '') + '>Toutes</option>' +
+      D.agences.map(function (a) { return '<option value="' + a.id + '"' + (a.id === AF.etat.agence ? ' selected' : '') + '>' + AF.esc(a.nom) + '</option>'; }).join('') + '</select></label>' : (ag ? 'Agence ' + AF.esc(ag.nom) + '<br>' : (D.moi.perimetre === 'secteur' && AF.etat.agence === '?' ? 'Secteur non renseigné (Organisation)<br>' : ''))) +
       'Aujourd\'hui : ' + C.date(D.aujourdhui) + '</div></nav><main class="af-main" id="af-main">';
     if (!D.grilles.length && r.page !== 'reglages') {
       html += '<div class="tr-alerte tr-alerte--attention">' + AF.ico('attention', 24) + '<div class="tr-alerte__corps"><span class="tr-alerte__titre">Aucune grille de taux horaires</span><span class="tr-alerte__texte">La main-d\'œuvre est comptée à 0 € tant que les taux (part poste, FG chantier, FG structure, sinistre) ne sont pas saisis.</span>' +
-        (AF.peut('reglages') ? '<div class="tr-alerte__actions">' + AF.btn('Saisir les taux', 'aller', { v: 'principal', s: true, d: { h: 'reglages' } }) + '</div>' : '') + '</div></div>';
+        (AF.onglet('reglages') ? '<div class="tr-alerte__actions">' + AF.btn('Saisir les taux', 'aller', { v: 'principal', s: true, d: { h: 'reglages' } }) + '</div>' : '') + '</div></div>';
     }
     var p = AF.pages[r.page];
     try { html += p ? p(r) : '<div class="af-carte af-vide">Écran à venir (lot suivant du module Affaire).</div>'; } catch (e) { html += '<div class="tr-alerte tr-alerte--bloque"><div class="tr-alerte__corps"><b class="tr-alerte__titre">Erreur d\'affichage</b><span class="tr-alerte__texte">' + AF.esc(e.message) + '</span></div></div>'; console.error(e); }

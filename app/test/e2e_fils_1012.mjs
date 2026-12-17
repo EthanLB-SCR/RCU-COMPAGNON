@@ -64,14 +64,15 @@ C.f3 = o0.has && o0.on === true && /position des fils/.test(o0.lab) && /photo d'
 // ── f4 : option décochée — pas d'écran ①, 1 photo
 await step1(2);
 await as('julien'); await open(2); await tap('#sheet .stT-go');
-const q4 = await scr(); await tapA('conn|droit'); await tapA('fwd'); await page.fill('#stw #stw-meas', '12.5'); await page.fill('#stw #stw-iso', '500'); await tapA('fwd'); await tapA('masse|1'); await tapA('cont|1');
+const q4 = await scr(); await page.fill('#stw #stw-meas', '12.5'); await page.fill('#stw #stw-iso', '500'); await tapA('fwd'); await tapA('masse|1'); await tapA('cont|1');
 const ph4 = await page.evaluate(() => ({ s: window.TRACE.saisie.state().screen, q: (document.querySelector('#stw .stw-q') || {}).textContent || '', labs: [...document.querySelectorAll('#stw .stw-ph li')].map(x => x.textContent.trim()), fwd: (document.querySelector('#stw [data-stwa="fwd"]') || {}).disabled }));
 await photo(); const ph4b = await page.evaluate(() => ({ fwd: (document.querySelector('#stw [data-stwa="fwd"]') || {}).disabled }));
 await tapA('fwd'); const rec4 = await page.evaluate(() => [...document.querySelectorAll('#stw .stw-rec > div')].map(d => d.textContent.replace(/\s+/g, ' ').trim()));
 await tapA('ok'); await W(300); const d4 = await st(); const j4 = await jt(2); await tapA('close');
 console.log('f4) sans position ni photo d\'ensemble :', J({ q4, ph4, ph4b, rec4, d4: { done: d4.done, msg: d4.msg }, s2: j4.steps[2] }));
-C.f4 = q4.s === 'filsRac' && /^Comment as-tu relié les fils/.test(q4.q) && q4.tiles === 2 && q4.dots === 6 && ph4.s === 'photo' && /^La photo/.test(ph4.q) && ph4.labs.length === 1 && /testeur/.test(ph4.labs[0]) && ph4.fwd === true && ph4b.fwd === false
-  && rec4.some(r => /Photos\s*1 \/ 1/.test(r)) && !rec4.some(r => /^Rotation/.test(r)) && rec4.some(r => /^Raccordement/.test(r)) && d4.done && j4.steps[2].done && j4.steps[2].photos === 1;
+/* 14/12 (Ethan, Word du 10/12 L22 : « décochée : ne demande même pas comment les fils ont été reliés ») : on arrive directement sur les mesures */
+C.f4 = q4.s === 'mesure' && q4.tiles === 0 && q4.dots === 5 && ph4.s === 'photo' && /^La photo/.test(ph4.q) && ph4.labs.length === 1 && /testeur/.test(ph4.labs[0]) && ph4.fwd === true && ph4b.fwd === false
+  && rec4.some(r => /Photos\s*1 \/ 1/.test(r)) && !rec4.some(r => /^Rotation/.test(r)) && !rec4.some(r => /^Raccordement/.test(r)) && d4.done && j4.steps[2].done && j4.steps[2].photos === 1;
 
 // ── f5 : fiche complète + option recochée
 await step1(3);

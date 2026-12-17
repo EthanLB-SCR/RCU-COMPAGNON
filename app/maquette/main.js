@@ -294,7 +294,7 @@ function setMode(m){state.mode=m;state.tracing=null;state.scalePts=null;state.ca
 const toWorld=(cx,cy)=>{const r=svg.getBoundingClientRect();const v=state.view;return [(cx-r.left-v.tx)/v.k,(cy-r.top-v.ty)/v.k];};
 function nearestLine(p,maxD,excl){let best=null;state.lines.forEach(l=>{if(excl&&l.id===excl)return;const pr=projOnPoly(l.pts,p);if(pr.d<maxD&&(!best||pr.d<best.pr.d))best={l,pr};});return best;} // excl : 14/10, la ligne qu'on est en train de prolonger n'est pas un aimant pour elle-même
 function snapPoint(p,shift,firstOK){const t=state.tracing;let q=p.slice();let snap=null;
-  if(t&&t.pts.length){const J=joinTarget(p);if(J){t.mag=null;t.magnets=[];return {q:J.p.slice(),snap:{join:{line:J.l.id,at:J.at,rev:!!J.rev},pt:J.p.slice()},mag:null};}} /* 03/12/2026 : prolongement → bout à recoller (départ libre, ou bout d'une ligne en partant d'un départ libre) */
+  if(t&&t.pts.length){const J=joinTarget(p);if(J){t.mag=null;t.magnets=[];return {q:J.p.slice(),snap:{join:{line:J.l.id,at:J.at,rev:!!J.rev,swap:!!J.swap},pt:J.p.slice()},mag:null};}} /* 03/12/2026 : prolongement → bout à recoller (départ libre, ou bout d'une ligne en partant d'un départ libre) */
   const nl=nearestLine(p,rules.snapLigne||1,t&&t.resume);if(firstOK&&nl){q=[nl.pr.px,nl.pr.py];snap={line:nl.l.id,m:nl.pr.m,side:nl.pr.side,pt:q};}
   // aimant d'angle : par défaut selon le réglage (15°/45°/90°/libre), Maj inverse (libre ↔ aimant) ; relatif au tronçon précédent, absolu (est = 0) pour le premier
   const useSnap=(state.snap>0)!==!!shift;
@@ -510,10 +510,14 @@ function endNear(p,list){const tol=Math.max(1.5,10/state.view.k);let best=null;l
 // pendant un prolongement : le bout qu'on peut recoller sous le curseur (par le bout d'une ligne → un départ libre ; par un départ libre → le bout d'une ligne)
 function joinTarget(p){const t=state.tracing;if(!t||!(t.resume||t.resumeStart))return null;const me=t.resume||t.resumeStart;
   const list=t.resume?state.lines.filter(l=>l.id!==me&&startFree(l)&&l.pts.length>=2).map(l=>({l,at:'start',p:l.pts[0]})).concat(state.lines.filter(l=>l.id!==me&&endFree(l)&&l.pts.length>=2).map(l=>({l,at:'end',rev:true,p:l.pts[l.pts.length-1]})))
+      .concat(state.lines.filter(l=>l.id!==me&&endFreeAnt(l)&&l.pts.length>=2).map(l=>({l,at:'end',swap:true,p:l.pts[l.pts.length-1]}))) /* 15/12 : la fin libre d'une antenne (on retourne la ligne qu'on prolonge) */
     :state.lines.filter(l=>l.id!==me&&l.pts.length>=2).map(l=>({l,at:'end',p:l.pts[l.pts.length-1]})).concat(state.lines.filter(l=>l.id!==me&&startFree(l)&&l.pts.length>=2).map(l=>({l,at:'start',rev:true,p:l.pts[0]})));
   return endNear(p,list);}
 /* 10/12 : une fin LIBRE (ou en pause) d'une ligne sans parente — on peut la retourner pour la relier bout à bout */
 function endFree(l){return !!l&&!l.parent&&(l.endType==='libre'||!!l.pause);}
+/* 15/12 (Ethan, chantier réel : deux fins libres, « on devait pouvoir les relier pour que ce soit la même ligne » — l'une est la fin d'une ANTENNE : en partant de
+   l'autre ligne, le repère disait « clic pour recoller » et le clic ne faisait que poser un sommet) : la fin libre (ou en pause) d'une antenne */
+function endFreeAnt(l){return !!l&&!!l.parent&&(l.endType==='libre'||!!l.pause);}
 /* 10/12 : RETOURNER une ligne (sens du tracé inversé) sans rien changer sur le terrain : sommets à l'envers, tout ce qui est repéré au PK m passe à L − m (pièces,
    coupes, drapeaux, soudures ajoutées / retirées, pénétrations, antennes), DN des réductions dans l'autre sens, té et antennes de l'autre côté, départ ↔ fin,
    remontées départ ↔ fin, côté aller gardé (inv inversé), numéros de soudure retrouvés (wmReverse). Les pièces « de bout » de l'ancienne fin (la fin libre qu'on relie) sont retirées. */
@@ -554,7 +558,7 @@ function joinLines(A,mid,B,opt){const why=joinWhy(A,B);if(why)return why;if(!(op
   flash(`« ${A.name} » et « ${nB} » recollées : une seule ligne de ${fmt(polyLen(A.pts))} m${opt&&opt.note?' — '+opt.note:''} (Ctrl+Z pour annuler)`,opt&&opt.note?7000:4500);return '';}
 // clic sur le bout à recoller pendant un prolongement
 function commitJoin(t,J){const T=state.lines.find(x=>x.id===J.line);if(!T)return 'ligne introuvable';
-  if(J.rev)return joinRev(t,T);
+  if(J.swap)return joinSwap(t,T);if(J.rev)return joinRev(t,T);
   if(t.resume){const A=state.lines.find(x=>x.id===t.resume);if(!A)return 'ligne introuvable';return joinLines(A,dedupePts(t.pts.slice(t.base||0)),T);}
   if(t.resumeStart){const B=state.lines.find(x=>x.id===t.resumeStart);if(!B)return 'ligne introuvable';return joinLines(T,dedupePts(t.pts.slice(1)).reverse(),B);}
   return 'pas de prolongement en cours';}
@@ -575,6 +579,16 @@ function joinRev(t,T){if(T.parent)return `« ${T.name} » part d'une autre ligne
   snapshot();if(F.length)figeSoudures(T);reverseLine(T,true);T.inv=inv0;const note=`« ${T.name} » retournée pour être reliée bout à bout${before!==inv0?' ; ses côtés aller / retour suivent « '+me.name+' » (⇄ dans la fiche si c\'est l\'inverse)':''}`;
   if(t.resume)return joinLines(me,dedupePts(t.pts.slice(t.base||0)),T,{snapped:true,note});
   return joinLines(T,dedupePts(t.pts.slice(1)).reverse(),me,{snapped:true,note});}
+/* 15/12 : en prolongeant A par sa fin, clic sur la fin libre d'une ANTENNE T → T + tracé (à l'envers) + A RETOURNÉE : une seule ligne, qui part du té de T (une ligne
+   ne part que d'un seul té : la ligne réunie garde l'identité de l'antenne, A y entre en entier, son ancien départ devient la fin). Refusé si A est elle-même une
+   antenne (deux tés), ou si T part de A (ce serait une boucle sur elle-même) — avec la raison à l'écran. */
+function joinSwap(t,T){const me=state.lines.find(x=>x.id===t.resume);if(!me)return 'ligne introuvable';
+  if(me.parent)return `« ${me.name} » et « ${T.name} » partent chacune d'un té (deux antennes) : une ligne ne part que d'un seul té — relie-les par un té, ou supprime l'un des départs`;
+  const C=reverseLine(JSON.parse(JSON.stringify(me)),false);C.inv=!!T.inv;C.startType='libre'; /* le bout d'où l'on prolonge devient la jonction, quel que soit son type */const why=joinWhy(T,C,{a:'à la fin libre de',b:'au bout de'});if(why)return /part de/.test(why)?`« ${T.name} » part de « ${me.name} » : les relier ferait une boucle (une ligne ne peut pas finir sur sa propre antenne)`:why;
+  const F=faitesLigne(me.id);if(F.length&&!avertFaites(F,`Relier « ${me.name} » au bout de l'antenne « ${T.name} » la RETOURNE (sens du tracé) — ses soudures restent à leur place et gardent leur numéro (figées) ; elle porte :`,[]))return 'annulé';
+  const mid=dedupePts(t.pts.slice(t.base||0)).reverse();const before=!!me.inv;snapshot();if(F.length)figeSoudures(me);reverseLine(me,true);me.inv=!!T.inv;me.startType='libre';
+  const note=`« ${me.name} » retournée et reliée au bout de l'antenne « ${T.name} » : la ligne part du té de « ${T.name} » et garde son nom (à renommer dans sa fiche)${before!==!!T.inv?' ; côtés aller / retour alignés sur « '+T.name+' »':''}`;
+  return joinLines(T,mid,me,{snapped:true,note});}
 // ✂ Retirer un tronçon PK a → b : l'amont garde la ligne (bout ouvert), l'aval devient « … (suite) » au départ libre. Renvoie le message (ou false).
 function gapLine(l,a,b){if(!l)return false;const L=polyLen(l.pts);a=+(+a).toFixed(2);b=+(+b).toFixed(2);if(a>b){const x=a;a=b;b=x;}
   /* 07/12 soir (Ethan, Word v2 L7 : « quand on part du bout de ligne ça ne marche pas ; le message "utilise Raccourcir" n'était pas clair ; ça me dit antenne alors

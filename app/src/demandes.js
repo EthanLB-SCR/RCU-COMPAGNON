@@ -401,10 +401,11 @@ const recAll=()=>cmdAll().filter(c=>c&&!c.deleted&&recEtats.includes(c.etat));
 const recu=l=>Math.max(0,+l.recu||0);const relQ=l=>Math.max(0,r3((+l.qte||0)-recu(l)));
 const relTot=c=>(c.lignes||[]).filter(l=>relQ(l)>0).length;
 const bcSite=c=>{const s=((typeof window!=='undefined'&&window.TRACE&&window.TRACE.sites)||{})[c.site];return s?(s.name||c.site):(c.site||c.affaire||'');};
-function vMagLite(me,ctx){cssLotCC();const seg=S.mseg||'dem';const R=recAll();const nR=R.filter(c=>c.etat!=='recue').length;const D=demAll();const nD=D.filter(d=>['envoyee','commandee','prete'].includes(d.statut)).length;
-  const segs=[['dem','📋 Demandes',nD],['rec','📥 Réceptions',nR]];
-  const bar=`<div class="eq-filtres">${segs.map(([k,t,n])=>`<button class="chip${seg===k?' active':''}" data-act="x" data-v="dem|mseg|${k}">${t}${n?` <span class="eq-badge">${n}</span>`:''}</button>`).join('')}</div>`;
-  const head=`<h2 class="vt">Magasin <span class="hint">· demandes des chantiers, réceptions, reliquats — sans stock</span></h2>`;
+function vMagLite(me,ctx){cssLotCC();S.recOn=(()=>{try{return localStorage.getItem('trace:magRec')==='1';}catch(e){return false;}})();if(S.mseg==='rec'&&!S.recOn)S.mseg='dem';const seg=S.mseg||'dem'; /* 14/12 (Ethan, Word du 10/12 L23-L24 : « pas de réceptions après BDC, on s'en fout ; on gère que les demandes de matériel ») : 📥 Réceptions masqué (le code reste) */const R=recAll();const nR=R.filter(c=>c.etat!=='recue').length;const D=demAll();const nD=D.filter(d=>['envoyee','commandee','prete'].includes(d.statut)).length;
+  const segs=S.recOn?[['dem','📋 Demandes',nD],['rec','📥 Réceptions',nR]]:[];
+  const bar=segs.length<2?'':`<div class="eq-filtres">${segs.map(([k,t,n])=>`<button class="chip${seg===k?' active':''}" data-act="x" data-v="dem|mseg|${k}">${t}${n?` <span class="eq-badge">${n}</span>`:''}</button>`).join('')}</div>`;
+  const head=`<h2 class="vt">Magasin <span class="hint">· les demandes de matériel des chantiers : à préparer, prêtes à venir chercher, reliquats — sans stock</span></h2>`;
+  if(ctx.can&&!ctx.can('ong.magasin.dem'))return wrap(head+'<div class="card"><div class="eq-s">Rubrique « Demandes » du magasin fermée pour toi (Administration → Accès par fonction).</div></div>'); /* 14/12 (L37) : une rubrique = son droit */
   return wrap(head+bar+(seg==='rec'?vRec(me,ctx):vFile(me,ctx,false,true)));}
 function vRec(me,ctx){if(S.rcur){const c=regGet('commande',S.rcur);if(c&&recEtats.includes(c.etat))return vRecFiche(me,ctx,c);S.rcur=null;}
   const R=recAll();const env=c=>String(c.envoyeLe||c.at||'');const att=R.filter(c=>c.etat==='envoyee').sort((a,b)=>String(a.livraison||a.prevue||'9').localeCompare(String(b.livraison||b.prevue||'9'))||env(a).localeCompare(env(b)));

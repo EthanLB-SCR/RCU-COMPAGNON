@@ -178,7 +178,7 @@ C.g8=/7 lignes/.test(g8.fen)&&/déjà attribuées/.test(g8.fen)&&g8.n===0&&g8.bc
 
 // ── g9 : le chef de chantier (persona fictive : Julien, chef du chantier « bain »)
 const g9=await T(()=>{const A=window.TRACE.affaire,D=A.afd(),AF=A.af();const moi=D.moi,et=Object.assign({},AF.etat.route);
-  D.moi={id:'l:julien',nom:'Julien R.',role:'chef'};AF.etat.route={page:'factures'};const h=AF.html();D.moi=moi;AF.etat.route=et;
+  D.moi={id:'l:julien',nom:'Julien R.',role:'chef',perimetre:'perso'};AF.etat.route={page:'factures'};const h=AF.html();D.moi=moi;AF.etat.route=et;
   const d=document.createElement('div');d.innerHTML=h;return {nav:[...d.querySelectorAll('.af-nav button')].map(b=>b.textContent.trim()),txt:d.textContent.replace(/\s+/g,' ').slice(0,600),aff:(D.affaires.find(a=>a.code==='O9999-01')||{}).chefs};});
 g9.droit=await T(()=>{const a=window.TRACE.acces;try{return a&&a.DEFAULT_RIGHTS?[a.DEFAULT_RIGHTS.chef['aff.ses'],a.DEFAULT_RIGHTS.soudeur['aff.ses']]:null;}catch(e){return 'err:'+e.message;}});
 console.log('g9)',J(g9));

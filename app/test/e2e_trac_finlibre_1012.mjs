@@ -8,6 +8,7 @@
 //  f3  deux DÉPARTS libres face à face : prolonger L5 par son début, clic sur le départ ◉ de L6 → une ligne (L6 retournée + L5)
 //  f4  DN différents : pas reliées (message), le point est posé et le tracé continue
 //  f5  numéros de soudure : une ligne retournée retrouve ses soudures (wmap retourné : PK d − m) — witness : la transformation aller-retour revient au départ ; console propre
+//  f7  15/12 : la fin libre d'une ANTENNE (la ligne prolongée est retournée, la ligne réunie part du té) ; f7b deux antennes / f7c boucle : refus expliqués
 import { chromium } from 'playwright';
 const BASE=process.env.BASE||'http://localhost:8765';
 const C={};const logs=[];const J=x=>JSON.stringify(x);const dlg=[];
@@ -103,6 +104,35 @@ o.e1=await enregistre();const W1=await welds();
 const perdues=faites.filter(f=>!W1.some(w=>w.id===f.id&&w.st==='soudee'&&w.line==='L1'));
 console.log('f5b soudures pointées :',J({e0:o.e0.dlg.length,avert:o.avert.map(x=>x.slice(0,120)),n:o.n,e1:o.e1,faites:faites.length,perdues:perdues.map(w=>w.id+'@'+w.line+':'+w.m),W1:W1.length}));
 C.f5b=faites.length>=6&&o.avert.length===1&&/RETOURNE \(sens du tracé\) — ses soudures restent à leur place/.test(o.avert[0])&&o.n===3&&!perdues.length&&!o.e1.dlg.some(x=>/hors du plan|perdu/i.test(x));
+/* f7 — 15/12 (Ethan, chantier réel : deux fins libres dont celle d'une ANTENNE ; en partant de l'autre ligne, « clic pour recoller » ne faisait que poser un sommet) :
+   fin ◉ de L3 → un détour → fin ◉ de l'antenne L2 → UNE ligne qui part du té de L2 (elle garde son nom), L3 retournée au bout (son départ sous-station devient la fin,
+   sa vanne au même endroit) ; f7b deux antennes → refus expliqué ; f7c l'antenne de la ligne qu'on prolonge → refus (boucle) */
+await page.keyboard.press('Escape');await wait(150);
+const reseau7=()=>page.evaluate(()=>{const M=window.MAQ;const S=M.state;
+  S.lines=[{id:'L1',name:'Collecteur fictif',dn:150,bar:12,pts:[[0,0],[120,0]],specials:[],parent:null,inv:true,startType:'sousstation',endType:'kit'},
+    {id:'L2',name:'Antenne fictive',dn:65,bar:12,pts:[[80,0],[80,30]],specials:[],parent:{line:'L1',m:80,side:-1},inv:true,endType:'libre'},
+    {id:'L3',name:'Ligne fictive',dn:65,bar:12,pts:[[160,60],[100,60]],specials:[{id:'v3',type:'valve',m:20}],parent:null,inv:true,startType:'sousstation',endType:'libre'},
+    {id:'L4',name:'Antenne sœur',dn:65,bar:12,pts:[[20,0],[20,30]],specials:[],parent:{line:'L1',m:20,side:-1},inv:true,endType:'libre'},
+    {id:'L5',name:'Antenne de la ligne',dn:65,bar:12,pts:[[130,60],[130,90]],specials:[],parent:{line:'L3',m:30,side:1},inv:true,endType:'libre'}];
+  S.seq=9;S.siteRef=null;M.setMode('select');M.rebuild();S.view={k:3.2,tx:200,ty:120};M.applyView();M.rebuild();});
+await reseau7();const ref7=await ou();
+o={};await page.keyboard.press('t');await clickW(100,60);o.m=await mode();await clickW(85,45);await moveW(80,30);
+o.lab=await page.evaluate(()=>[...document.querySelectorAll('#svg text.libre')].map(t=>t.textContent).filter(t=>/fin libre/.test(t)));
+await clickW(80,30);await wait(300);o.fl=await flashTxt();o.L=await lignes();o.P=await ptsOf('L2');o.ou=await ou();o.m2=await mode();
+console.log('f7 fin libre d\'une antenne :',J({m:o.m,lab:o.lab,fl:o.fl,L:o.L.map(l=>l.id+':'+l.name+':'+l.st+'>'+l.et+':'+(l.par||'')),P:o.P,v3:[ref7.v3,o.ou.v3],m2:o.m2}));
+const R7=o.L.find(l=>l.id==='L2');
+C.f7=o.m.tr&&o.m.tr.resume==='L3'&&o.lab.some(t=>/clic pour recoller/.test(t))&&!o.L.some(l=>l.id==='L3')&&!!R7&&R7.name==='Antenne fictive'&&/^L1@80/.test(R7.par||'')&&R7.et==='sousstation'
+  &&J(o.P)===J([[80,0],[80,30],[85,45],[100,60],[160,60]])&&same(ref7,o.ou,['v3','dep:L5'])&&/retournée et reliée au bout de l'antenne « Antenne fictive »/.test(o.fl)&&!o.m2.tr;
+await page.keyboard.press('Control+z');await wait(300);
+/* f7b — deux antennes : refus expliqué, le tracé continue */
+o={};await page.keyboard.press('Escape');await page.keyboard.press('t');await clickW(20,30);await clickW(50,40);await clickW(80,30);await wait(250);o.fl=await flashTxt();o.m=await mode();o.n=(await lignes()).length;
+await page.keyboard.press('Escape');await wait(150);
+/* f7c — l'antenne de la ligne qu'on prolonge : refus (boucle) */
+o.c={};await page.keyboard.press('t');await clickW(100,60);await clickW(115,95);await clickW(130,90);await wait(250);o.c.fl=await flashTxt();o.c.m=await mode();o.c.n=(await lignes()).length;
+await page.keyboard.press('Escape');await wait(150);
+console.log('f7b deux antennes, f7c boucle :',J(o));
+C.f7b=/Pas recollées : « Antenne sœur » et « Antenne fictive » partent chacune d'un té/.test(o.fl)&&o.m.tr&&o.m.tr.resume==='L4'&&o.n===5
+  &&/Pas recollées : « Antenne de la ligne » part de « Ligne fictive » : les relier ferait une boucle/.test(o.c.fl)&&o.c.m.tr&&o.c.m.tr.resume==='L3'&&o.c.n===5;
 console.log('console :',J(logs));C.f6=!logs.length;
 const ko=Object.entries(C).filter(([k,v])=>!v).map(([k])=>k);console.log(J(C));console.log(ko.length?'RESULTAT: ECHEC '+ko.join(','):'RESULTAT: TOUT VERT');
 await browser.close();

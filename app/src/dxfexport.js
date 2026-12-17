@@ -33,20 +33,85 @@ export function dxfOf(o){o=o||{};const opts=Object.assign({soudures:true,pieces:
   const text=(layer,p,h,s,rotDeg,o2)=>{const [X,Y]=TF.f(p.x,p.y);ext(X,Y);E(0,'TEXT');E(8,layer);if(o2&&o2.aci)E(62,o2.aci);E(10,F(X));E(20,F(Y));E(30,'0.0');E(40,F(h*k));E(1,dxfTxt(s));if(rotDeg)E(50,(Math.round(rotDeg*100)/100).toFixed(2));E(72,1);E(73,2);E(11,F(X));E(21,F(Y));E(31,'0.0');};
   /* angle lisible (−90° < a ≤ 90°) d'une direction du plan, dans le repère du fichier */
   const angOf=(a,b)=>{const p=TF.f(a.x,a.y),q=TF.f(b.x,b.y);let d=Math.atan2(q[1]-p[1],q[0]-p[0])*180/Math.PI;if(d>90)d-=180;if(d<=-90)d+=180;return d;};
-  const lines=(o.lines||[]).filter(l=>l&&l.cond);const stat={lines:0,welds:0,pieces:0,troncons:0,kind:TF.kind};
+  const lines=(o.lines||[]).filter(l=>l&&l.cond);const stat={lines:0,welds:0,pieces:0,troncons:0,kind:TF.kind,raccords:0,serres:0};
   const condPts=cd=>{const pts=[];(cd.els||[]).forEach(e=>{const pl=e&&e.axis&&e.axis[0];if(!pl||!pl.length)return;pl.forEach(p=>{const L=pts[pts.length-1];if(L&&Math.hypot(L.x-p.x,L.y-p.y)<0.001)return;pts.push({x:+p.x,y:+p.y});});});return pts;};
   const endOf=e=>{const pl=e&&e.axis&&e.axis[0];return pl&&pl.length?pl[pl.length-1]:null;};
+  /* 14/12 (Ethan, Word du 10/12 L13 : « les noms des pièces en vert et les numéros de soudure se superposent par endroits ; travaille le dessin des tés, il y a du vide ») :
+     ① PLACEMENT SANS CHEVAUCHEMENT : une grille de 2 m garde ce qui est déjà dessiné (conduites, cercles des soudures et des pièces, textes, traits de rappel) ;
+        chaque étiquette essaie des places de plus en plus éloignées et prend la première libre (sinon la moins encombrée, comptée dans stat.serres) :
+        n° de soudure LE LONG de la conduite, côté extérieur (l'aller d'un côté, le retour de l'autre), décalé le long du tube au besoin, avec un trait de rappel
+        dès qu'il s'éloigne ; noms des pièces autour de la pièce (d'abord côté extérieur), reliés à leur pièce par un trait ;
+     ② TÉS : une antenne est raccordée à sa conduite mère (aller sur aller, retour sur retour) quand un vide reste entre le départ de l'antenne et la conduite. */
+  const dirOf=(a,b)=>{const L=Math.hypot(b.x-a.x,b.y-a.y);return L>1e-6?{x:(b.x-a.x)/L,y:(b.y-a.y)/L}:{x:1,y:0};};
+  const dirEnd=pl=>pl&&pl.length>1?dirOf(pl[pl.length-2],pl[pl.length-1]):{x:1,y:0};
+  const off=(p,n,d)=>({x:p.x+n.x*d,y:p.y+n.y*d});
+  const outN=(d,s)=>({x:-d.y*s,y:d.x*s});
+  const rot=(n,deg)=>{const r=deg*Math.PI/180,c=Math.cos(r),s=Math.sin(r);return {x:n.x*c-n.y*s,y:n.x*s+n.y*c};};
+  const ptSeg=(p,u,v)=>{const vx=v.x-u.x,vy=v.y-u.y,L2=vx*vx+vy*vy;let t=L2>0?((p.x-u.x)*vx+(p.y-u.y)*vy)/L2:0;t=Math.max(0,Math.min(1,t));return {x:u.x+vx*t,y:u.y+vy*t};};
+  const dPS=(p,u,v)=>{const q=ptSeg(p,u,v);return Math.hypot(q.x-p.x,q.y-p.y);};
+  const crs=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+  const segD=(a,b,c,d)=>{const d1=crs(c,d,a),d2=crs(c,d,b),d3=crs(a,b,c),d4=crs(a,b,d);if(((d1>0&&d2<0)||(d1<0&&d2>0))&&((d3>0&&d4<0)||(d3<0&&d4>0)))return 0;return Math.min(dPS(a,c,d),dPS(b,c,d),dPS(c,a,b),dPS(d,a,b));};
+  const nearest=(pl,p)=>{let best=null,bd=Infinity;for(let i=0;i+1<pl.length;i++){const q=ptSeg(p,pl[i],pl[i+1]);const d=Math.hypot(q.x-p.x,q.y-p.y);if(d<bd){bd=d;best=q;}}return best?{q:best,d:bd}:null;};
+  const rayHit=(pl,p,u,maxD)=>{let best=null;for(let i=0;i+1<pl.length;i++){const a=pl[i],b=pl[i+1];const ex=b.x-a.x,ey=b.y-a.y;const den=u.x*ey-u.y*ex;if(Math.abs(den)<1e-9)continue;
+    const t=((a.x-p.x)*ey-(a.y-p.y)*ex)/den,s=((a.x-p.x)*u.y-(a.y-p.y)*u.x)/den;if(t>0.02&&t<=maxD&&s>=-1e-6&&s<=1+1e-6&&(!best||t<best.t))best={t,q:{x:p.x+u.x*t,y:p.y+u.y*t}};}return best;};
+  const CS=2,GR=new Map();let stamp=0;const cellK=(i,j)=>(i+500000)*1000003+(j+500000);
+  const gAdd=it=>{it.v=0;const L=Math.hypot(it.b.x-it.a.x,it.b.y-it.a.y);const n=Math.max(1,Math.ceil(L/(CS/2)));let last=null;
+    for(let s=0;s<=n;s++){const t=s/n;const k=cellK(Math.floor((it.a.x+(it.b.x-it.a.x)*t)/CS),Math.floor((it.a.y+(it.b.y-it.a.y)*t)/CS));if(k===last)continue;last=k;let c=GR.get(k);if(!c){c=[];GR.set(k,c);}if(c[c.length-1]!==it)c.push(it);}};
+  const gNear=(a,b,m,f)=>{stamp++;const i0=Math.floor((Math.min(a.x,b.x)-m)/CS)-1,i1=Math.floor((Math.max(a.x,b.x)+m)/CS)+1,j0=Math.floor((Math.min(a.y,b.y)-m)/CS)-1,j1=Math.floor((Math.max(a.y,b.y)+m)/CS)+1;
+    for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const c=GR.get(cellK(i,j));if(!c)continue;for(let x=0;x<c.length;x++){const it=c[x];if(it.v===stamp)continue;it.v=stamp;if(f(it))return true;}}return false;};
+  const GAP=0.05;const hit=(a,b,h,it)=>segD(a,b,it.a,it.b)<(h+it.h)/2+GAP;
+  const free=(a,b,h,ld,noPipe)=>!gNear(a,b,h,it=>!(noPipe&&it.t==='p')&&hit(a,b,h,it))&&!(ld&&gNear(ld[0],ld[1],0.1,it=>it.t==='t'&&hit(ld[0],ld[1],0.03,it)));
+  const nConf=(a,b,h,ld)=>{let n=0;gNear(a,b,h,it=>{if(hit(a,b,h,it))n++;return false;});if(ld)gNear(ld[0],ld[1],0.1,it=>{if(it.t==='t'&&hit(ld[0],ld[1],0.03,it))n++;return false;});return n;};
+  /* trait de rappel : de la pièce (ou de la soudure) vers le point le plus proche du texte, arrêté avant le texte ; aucun si le texte est tout près */
+  const leadOf=(p,a,b,h,r0)=>{const q=ptSeg(p,a,b);const L=Math.hypot(q.x-p.x,q.y-p.y);const u=dirOf(p,q);const e=L-(h/2+0.08);return e-r0<0.15?null:[off(p,u,r0),off(p,u,e)];};
+  const placeLab=(p,lab,h,d,cands,r0)=>{const hl=String(lab).length*h*0.47;const at=q=>{const c={x:p.x+q.n.x*q.k+d.x*q.t,y:p.y+q.n.y*q.k+d.y*q.t};const a=off(c,d,-hl),b=off(c,d,hl);return {c,a,b,ld:leadOf(p,a,b,h,r0)};};
+    let best=null;for(let i=0;i<cands.length&&!best;i++){const z=at(cands[i]);if(free(z.a,z.b,h,z.ld))best=z;}
+    /* zone très dense : un trait de rappel peut passer sous un autre texte, deux textes jamais */
+    for(let i=0;i<cands.length&&!best;i++){const z=at(cands[i]);if(free(z.a,z.b,h,null))best=z;}
+    if(!best){let bn=Infinity;cands.forEach(q=>{const z=at(q);const n=nConf(z.a,z.b,h,z.ld);if(n<bn){bn=n;best=z;}});stat.serres++;}
+    gAdd({a:best.a,b:best.b,h,t:'t'});if(best.ld)gAdd({a:best.ld[0],b:best.ld[1],h:0.03,t:'l'});return best;};
+  const WC=[];[0.45,0.8,1.15,1.5,1.9].forEach(k=>[0,0.45,-0.45,0.9,-0.9].forEach(t=>WC.push({k,t,g:0,c:k+Math.abs(t)*0.9})));WC.sort((x,y)=>x.c-y.c);
+  /* zone dense (coudes enchaînés) : ensuite tout autour de la soudure, plus loin, avec un trait de rappel */
+  [1.3,1.8,2.4,3.1,3.9].forEach(k=>[30,-30,60,-60,90,-90,120,-120,150,-150,180].forEach(g=>WC.push({k,t:0,g,c:10+k+Math.abs(g)/60})));
+  const PC=[];[1.4,1.9,2.5,3.2,4,5].forEach(k=>[0,25,-25,50,-50,80,-80,110,-110,140,-140,180].forEach(g=>PC.push({k,g,c:k+Math.abs(g)/45})));PC.sort((x,y)=>x.c-y.c);
   const midOf=e=>{const pl=e&&e.axis&&e.axis[0];if(!pl||!pl.length)return null;const L=polyLen(pl);const s=axisSub(pl,0,L/2);return {p:s.length?s[s.length-1]:pl[0],a:pl[0],b:pl[pl.length-1]};};
-  lines.forEach(l=>{let any=false;[['A','SCR_ALLER'],['R','SCR_RETOUR']].forEach(([c,lay])=>{const cd=l.cond[c];if(!cd)return;const pts=condPts(cd);if(pts.length>1){poly(lay,pts);any=true;}
+  /* 1. conduites (et raccords des tés) : dessinées et posées dans la grille ; on note les soudures, les extrémités, les pièces et les noms à placer */
+  const W=[],SST=[],PQ=[],NM=[];const pipeIn=pts=>{for(let i=0;i+1<pts.length;i++)gAdd({a:pts[i],b:pts[i+1],h:0.1,t:'p'});};
+  lines.forEach(l=>{let any=false;const pA0=condPts(l.cond.A||{}),pR0=condPts(l.cond.R||{});let sideR=1;if(pA0.length>1&&pR0.length){const d0=dirOf(pA0[0],pA0[1]),n0=outN(d0,1);sideR=((pR0[0].x-pA0[0].x)*n0.x+(pR0[0].y-pA0[0].y)*n0.y)>=0?1:-1;}
+    [['A','SCR_ALLER',pA0],['R','SCR_RETOUR',pR0]].forEach(([c,lay,pts])=>{const cd=l.cond[c];if(!cd)return;if(pts.length>1){poly(lay,pts);pipeIn(pts);any=true;}
       if(opts.soudures||opts.extremites)(cd.joints||[]).forEach(j=>{const e=(cd.els||[])[+j.idx];const p=endOf(e);if(!p)return;
-        if(j.sst){if(!opts.extremites)return;circle('SCR_EXTREMITES',p,0.3);if(c==='A')text('SCR_EXTREMITES',{x:p.x,y:p.y-0.9},0.35,endLabel(j.endType||'sousstation'),0);return;}
-        if(!opts.soudures)return;circle('SCR_SOUDURES',p,0.12);if(j.weldId)text('SCR_SOUDURES',{x:p.x+0.35,y:p.y-(c==='A'?0.35:-0.35)},0.2,j.weldId,0);stat.welds++;});});
+        if(j.sst){if(!opts.extremites)return;SST.push({p,c,j});return;}
+        if(!opts.soudures)return;W.push({p,e,c,j,sideR});});});
     if(!any)return;stat.lines++;const A=l.cond.A||l.cond.R;const els=(A&&A.els)||[];
     if(opts.pieces)els.forEach(e=>{if(!e||e.kind==='pipe'||e.kind==='endpoint')return;const m=midOf(e);if(!m)return;const dn=num(e.dn)||num(l.dn);
       const lab=e.kind==='bend'?'C'+Math.abs(num(e.angle)||90)+' DN'+dn:e.kind==='steelbend'?'CA'+Math.abs(num(e.angle)||0)+' DN'+dn:e.kind==='tee'?'T DN'+dn+(num(e.dnb)?'/'+num(e.dnb):'')+(e.vert?(e.vert==='down'?' vidange':' purge'):''):e.kind==='reducer'?'R DN'+dn+'/'+(num(e.dn2)||'?'):e.kind==='valve'?'V DN'+dn:e.kind==='endcap'?'Kit DN'+dn:e.kind==='bypass'||e.kind==='bypassEnd'?'By-pass DN'+dn:'';
-      if(!lab)return;circle('SCR_PIECES',m.p,0.2);text('SCR_PIECES',{x:m.p.x,y:m.p.y+0.7},0.25,lab,0);stat.pieces++;});
-    if(opts.textes&&els.length){const LL=num(els[els.length-1].m1);const pl=Array.isArray(l.pts)&&l.pts.length>1?l.pts:condPts(A);const L=polyLen(pl);if(L>0.5){const s=axisSub(pl,0,L/2);const p=s.length?s[s.length-1]:pl[0];const s2=axisSub(pl,Math.max(0,L/2-1),Math.min(L,L/2+1));
-      text('SCR_TEXTES',{x:p.x,y:p.y},0.6,(l.name||l.id)+' · DN'+(num(l.dn)||num((els.find(e=>num(e&&e.dn))||{}).dn))+(LL?' · '+Math.round(LL)+' m':''),s2.length>1?angOf(s2[0],s2[s2.length-1]):0);}}});
+      if(!lab)return;PQ.push({m,lab,sideR});stat.pieces++;});
+    if(opts.textes&&els.length){const LL=num(els[els.length-1].m1);const pl=Array.isArray(l.pts)&&l.pts.length>1?l.pts:condPts(A);const L=polyLen(pl);if(L>0.5)NM.push({pl,L,sideR,lab:(l.name||l.id)+' · DN'+(num(l.dn)||num((els.find(e=>num(e&&e.dn))||{}).dn))+(LL?' · '+Math.round(LL)+' m':'')});}});
+  lines.forEach(l=>{if(!l.parent)return;const par=lines.find(x=>String(x.id)===String(l.parent));if(!par)return;
+    [['A','SCR_ALLER'],['R','SCR_RETOUR']].forEach(([c,lay])=>{const cc=condPts(l.cond[c]||{}),pc=condPts(par.cond[c]||{});if(!cc.length||pc.length<2)return;
+      /* l'antenne est PROLONGÉE dans son axe jusqu'à la conduite mère (≤ 4 m) ; à défaut, le vide est fermé au plus court s'il est petit (≤ 1,5 m)
+         ou presque dans l'axe de l'antenne (≤ 4 m, écart < 25°) — jamais de grande diagonale */
+      const p0=cc[0];const p1=cc.find(q=>Math.hypot(q.x-p0.x,q.y-p0.y)>0.3);const u=p1?dirOf(p1,p0):null;let q=null;
+      if(u){const r=rayHit(pc,p0,u,4);if(r)q=r.q;}
+      if(!q){const r=nearest(pc,p0);if(r&&r.d>0.02&&(r.d<1.5||(r.d<4&&u&&(((r.q.x-p0.x)*u.x+(r.q.y-p0.y)*u.y)/r.d)>0.9)))q=r.q;}
+      if(q&&Math.hypot(q.x-p0.x,q.y-p0.y)>0.02){poly(lay,[q,p0]);pipeIn([q,p0]);stat.raccords++;}});});
+  /* 2. repères (cercles) : posés avant les textes, pour qu'aucun texte ne les couvre */
+  W.forEach(w=>{circle('SCR_SOUDURES',w.p,0.12);gAdd({a:w.p,b:w.p,h:0.24,t:'m'});stat.welds++;});
+  SST.forEach(s=>{circle('SCR_EXTREMITES',s.p,0.3);gAdd({a:s.p,b:s.p,h:0.6,t:'m'});});
+  PQ.forEach(q=>{circle('SCR_PIECES',q.m.p,0.2);gAdd({a:q.m.p,b:q.m.p,h:0.4,t:'m'});});
+  /* 3. noms des lignes (au milieu, décalés le long de la ligne s'il y a mieux), extrémités, n° de soudure, puis noms des pièces */
+  /* noms des lignes : À CÔTÉ de la paire de conduites (côté retour, puis côté aller), au milieu de la ligne ou décalés le long de la ligne s'il y a mieux ;
+     sur l'axe (comme avant) seulement si rien n'est libre */
+  NM.forEach(z=>{const h=0.6,hl=z.lab.length*h*0.47;const at=(s0,k,side)=>{const s=axisSub(z.pl,0,s0);const p=s.length?s[s.length-1]:z.pl[0];const s2=axisSub(z.pl,Math.max(0,s0-1),Math.min(z.L,s0+1));
+      const d=s2.length>1?dirOf(s2[0],s2[s2.length-1]):{x:1,y:0};const c=k?off(p,outN(d,side),k):p;return {p:c,d,s2,a:off(c,d,-hl),b:off(c,d,hl)};};
+    let best=null;for(const side of [z.sideR,-z.sideR]){for(const k of [1.1,1.6,2.2]){for(const ds of [0,4,-4,8,-8,12,-12,16,-16]){const s0=z.L/2+ds;if(ds&&(s0<hl||s0>z.L-hl))continue;const c=at(s0,k,side);if(free(c.a,c.b,h)){best=c;break;}}if(best)break;}if(best)break;}
+    if(!best)best=at(z.L/2,0,1);
+    text('SCR_TEXTES',{x:best.p.x,y:best.p.y},h,z.lab,best.s2.length>1?angOf(best.s2[0],best.s2[best.s2.length-1]):0);gAdd({a:best.a,b:best.b,h,t:'t'});});
+  SST.forEach(s=>{if(s.c!=='A')return;const q={x:s.p.x,y:s.p.y-0.9};const lab=endLabel(s.j.endType||'sousstation'),hl=lab.length*0.35*0.47;text('SCR_EXTREMITES',q,0.35,lab,0);gAdd({a:{x:q.x-hl,y:q.y},b:{x:q.x+hl,y:q.y},h:0.35,t:'t'});});
+  W.forEach(w=>{if(!w.j.weldId)return;const pl=w.e.axis[0];const d=dirEnd(pl);const n=outN(d,w.c==='A'?-w.sideR:w.sideR);const z=placeLab(w.p,w.j.weldId,0.2,d,WC.map(q=>({n:q.g?rot(n,q.g):n,k:q.k,t:q.t})),0.14);
+    text('SCR_SOUDURES',z.c,0.2,w.j.weldId,pl.length>1?angOf(pl[pl.length-2],pl[pl.length-1]):0);if(z.ld)poly('SCR_SOUDURES',z.ld);});
+  PQ.forEach(({m,lab,sideR})=>{const d=dirOf(m.a,m.b),n0=outN(d,-sideR);const z=placeLab(m.p,lab,0.25,d,PC.map(q=>({n:rot(n0,q.g),k:q.k,t:0})),0.22);
+    if(z.ld)poly('SCR_PIECES',z.ld);text('SCR_PIECES',z.c,0.25,lab,angOf(m.a,m.b));});
   if(opts.troncons)(o.troncons||[]).forEach((t,i)=>{if(!t)return;const by=trToBy(t.tr);const aci=TR_ACI[i%TR_ACI.length];let best=null;
     Object.keys(by).forEach(id=>{const l=lines.find(x=>String(x.id)===String(id));const A=l&&(l.cond.A||l.cond.R);if(!A)return;by[id].forEach(([a,b])=>{ivPath(A.els,a,b).forEach(pl=>{poly('SCR_TRONCONS',pl,{aci,w:0.8});const L=polyLen(pl);if(!best||L>best.L)best={L,pl};});});});
     if(best){const s=axisSub(best.pl,0,best.L/2);const p=s.length?s[s.length-1]:best.pl[0];text('SCR_TRONCONS',{x:p.x,y:p.y+1.6},1.0,t.name||('Tronçon '+(i+1)),0,{aci});stat.troncons++;}});

@@ -70,7 +70,7 @@ AFD.ecrire={
   /* 10/12 : tableau d'aide à la facturation — dans le registre de l'affaire, une clé par étape cochée (fs|mois|lot|étape = [qui, le]), le circuit avoir (fsav|mois|lot)
      et « rien ce mois » (fsr|mois|lot = motif) : l'écriture fusionne au premier niveau, deux personnes qui cochent en même temps ne s'écrasent pas */
   suivi:(mois,cle,x)=>{const i=String(cle).lastIndexOf('/');const code=cle.slice(0,i),lot=cle.slice(i+1);const patch={};
-    if(x.etape)patch['fs|'+mois+'|'+lot+'|'+x.etape]=x.val||null;if(x.avoir!==undefined)patch['fsav|'+mois+'|'+lot]=x.avoir||null;if(x.rien!==undefined)patch['fsr|'+mois+'|'+lot]=x.rien||null;
+    if(x.etape)patch['fs|'+mois+'|'+lot+'|'+x.etape]=x.val||null;if(x.avoir!==undefined)patch['fsav|'+mois+'|'+lot]=x.avoir||null;if(x.rien!==undefined)patch['fsr|'+mois+'|'+lot]=x.rien||null;if(x.envoi!==undefined)patch['fse|'+mois+'|'+lot]=x.envoi||null; /* 14/12 (Word factures L17 : « cédée etc. c'est au cas par cas chaque mois ») */
     if(Object.keys(patch).length)regSet('afaff',code,patch);},
   /* 10/12 (lot F) : FACTURES FOURNISSEURS importées de la compta — registre « afcpt » (sql/factures_1012.sql), lu SEULEMENT par l'écran Factures fournisseurs
      (gros volume : jamais chargé sur les téléphones). Une ligne de registre par mois et agence (id m|AAAA-MM|agence), une clé par ligne de la compta (empreinte :
@@ -123,11 +123,16 @@ function majBonFacture(num){const c=regGet('commande',num);if(!c)return;const L=
 export function rafraichir(ctx){
   const me=ctx.me;const today=(ctx.today&&ctx.today())||new Date().toISOString().slice(0,10);const role=roleDe(me,ctx);
   const moi={id:me?me.id:null,nom:me?(ctx.nomC?ctx.nomC(me):(me.prenom||'')+' '+(me.nom||'')):'',role};
+  /* 14/12 (Ethan, Word du 10/12 L37 : droits « onglet par onglet » dans tous les modules) : les onglets du module que la personne voit (acces.js ONGLETS, défaut = le rôle) */
+  if(role&&ctx.can)moi.onglets=Object.fromEntries(['reporting','facturation','rg','bdc','factures','agence','reprise','reglages'].map(o=>[o,!!ctx.can('ong.affaire.'+o)]));
+  /* 14/12 (Ethan, Word factures L16) : périmètre — tous (administrateur, direction, resp. des opérations, facturation : toutes les agences, une au choix) ;
+     secteur (resp. d'exploitation, resp. de secteur : son secteur seulement) ; perso (chargé d'affaires, conducteur, chef : ses affaires / chantiers, toutes agences) */
+  {const tous=!!(me&&(me.admin||POSTE_FAM[me.poste]==='direction'||me.poste==='resp_operations'||role==='fact'));moi.perimetre=!role?'':tous?'tous':(['ca','cond','chef'].includes(role)?'perso':'secteur');moi.secteur=(ctx.mySecteur&&me&&ctx.mySecteur(me))||'';}
   if(DEMO){ /* tests : le jeu de la maquette (test/fixtures/affaire_demo.js), 100 % fictif, à la place des données de l'appli — preuve « exactement pareil » */
     const keep=['ecrire','app','joursOuvres'];const D2={};Object.keys(DEMO).forEach(k=>{if(!keep.includes(k)&&k!=='personas')D2[k]=DEMO[k];});
     D2.personnes=(DEMO.personnes||[]).slice();(DEMO.personas||[]).forEach(p=>{if(!D2.personnes.some(x=>x.id===p.id))D2.personnes.push({id:p.id,nom:p.nom,poste:'inconnu',agence:''});}); /* les personas de la maquette (chargé d'affaires, facturation) : des noms à résoudre */
     Object.assign(AFD,D2,{moi,pret:true,sansAffaire:AFD.sansAffaire&&AFD.sansAffaire.length?AFD.sansAffaire:[{id:'demo9n',nom:'Antenne Démo 9N',h:12,agence:'ouest'}]});
-    if(!window.AF.etat.agence)window.AF.etat.agence=(AFD.agences[0]||{}).id||'';window.AF.etat.moisFact=AFD.moisFacturation;return AFD;}
+    if(!window.AF.etat.agence)window.AF.etat.agence=(AFD.agences[0]||{}).id||'';if(moi.perimetre==='perso')window.AF.etat.agence='*';else if(moi.perimetre==='secteur')window.AF.etat.agence=AFD.agences.some(a=>a.id===moi.secteur)?moi.secteur:'?';if(!window.AF.etat.moisFact||!(AFD.mois||[]).includes(window.AF.etat.moisFact))window.AF.etat.moisFact=AFD.moisFacturation;return AFD;}
   const people=ctx.people||[],chantiers=ctx.chantiers||[];const chIdx=new Map(chantiers.map(c=>[c.id,c]));CHIDX=chIdx; /* 10/12 (lot F) : secteur du chantier d'une facture attribuée */
   const agences=Object.entries(SECTEURS_AFF).map(([id,nom])=>({id,nom}));
   /* personnes : poste de la maquette, agence = secteur, intérim, « en apprentissage » (partie appr de la fiche personne, saisie dans Tracé RH plus tard) */
@@ -148,9 +153,11 @@ export function rafraichir(ctx){
   const heures=[];affaires.forEach(af=>{if(!af.sites.length)return;let H;try{H=heuresAffaire({num:'af:'+af.code,sites:af.sites});}catch(e){console.warn('affaire : heures',af.code,e);return;}const idx={};
     H.rows.forEach(r=>{const k=r.p+'|'+r.ym;const o=idx[k]||(idx[k]={p:r.p,a:af.code,m:r.ym,h:0,nv:0});o.h+=r.h;if(!r.ok)o.nv+=r.h;});Object.values(idx).forEach(o=>{o.h=r2(o.h);o.nv=r2(o.nv);heures.push(o);
       if(!persIdx.has(o.p)){const x={id:o.p,nom:String(o.p).replace(/^l:/,'').split('@')[0],poste:'inconnu',agence:'',interim:false,genre:''};persIdx.set(o.p,x);personnes.push(x);}});});
+  /* 14/12 (Ethan, Word factures L15 : « je prends un chef, je ne vois pas le chantier alors qu'il est pointé dessus ») : qui a pointé sur l'affaire */
+  {const pt=new Map();heures.forEach(h=>{if(h.h>0){if(!pt.has(h.a))pt.set(h.a,new Set());pt.get(h.a).add(h.p);}});affaires.forEach(a=>{a.pointes=[...(pt.get(a.code)||[])];});}
   /* chantiers avec des heures mais sans affaire : ils ne vont dans aucun débours (écran de rattachement : lot C) */
   const libres=chantiers.filter(c=>!c.bureau&&!siteAff.has(c.id)).map(c=>c.id);const sansAffaire=[];
-  if(libres.length){try{const H=heuresAffaire({num:'af:__sans',sites:libres});const bySite={};H.rows.forEach(r=>{bySite[r.site]=(bySite[r.site]||0)+r.h;});Object.keys(bySite).forEach(id=>{const c=chIdx.get(id)||{};sansAffaire.push({id,nom:c.nom||id,h:r2(bySite[id]),agence:c.secteur||''});});}catch(e){console.warn(e);}}
+  if(libres.length){try{const H=heuresAffaire({num:'af:__sans',sites:libres});const bySite={},pts={};H.rows.forEach(r=>{bySite[r.site]=(bySite[r.site]||0)+r.h;if(r.h>0)(pts[r.site]=pts[r.site]||new Set()).add(r.p);});Object.keys(bySite).forEach(id=>{const c=chIdx.get(id)||{};sansAffaire.push({id,nom:c.nom||id,h:r2(bySite[id]),agence:c.secteur||'',pointes:[...(pts[id]||[])],chef:c.chef||null,cond:c.conducteur||null});});}catch(e){console.warn(e);}}
   /* dépenses : bons de commande engagés (envoyé, reçu, facturé ; montant de la facture s'il est saisi), notes de frais validées (TTC → HT avec la TVA de l'affaire),
      anciennes lignes « Débours » de l'affaire (Commerce, rien n'est perdu), dépenses saisies dans la fiche (registre afdep). imput = chantier | fg */
   const codeOf=site=>siteAff.get(site)||null;const affOf=code=>affaires.find(a=>a.code===code);const dep=[];const factBcOf=c=>r2(bonFactures(c).reduce((t,x)=>t+(+x.ht||0),0));const ndfLab=k=>(NDF_NATURES.find(n=>n[0]===k)||[k,k||'Note de frais'])[1];
@@ -189,8 +196,8 @@ export function rafraichir(ctx){
   const bdc=[];cmdAll().forEach(c=>{if(!c||c.deleted||!c.num)return;const code=(c.affaire&&affOf(c.affaire))?c.affaire:codeOf(c.site);if(!code&&!c.site)return;
     bdc.push({num:c.num,a:code,site:c.site||null,date:String(c.at||'').slice(0,10),fournisseur:c.fournisseur||'',objet:c.objet||'',ht:r2(cmdTotal(c)),factHt:bonFactures(c).length?factBcOf(c):(c.facture&&+c.facture.montant?r2(+c.facture.montant):null),nFact:bonFactures(c).length,etat:c.etat||'brouillon',valNom:(c.val&&c.val.aNom)||'',motif:(c.val&&c.val.motif)||'',par:c.by||''});});
   /* 10/12 : suivi de facturation enregistré dans le registre de l'affaire (AFD.ecrire.suivi) */
-  const suivi={};affaires.forEach(af=>{const p=P(af.code);Object.keys(p).forEach(k=>{const m=/^(fs|fsav|fsr)\|(\d{4}-\d{2})\|([^|]+)(?:\|(.+))?$/.exec(k);if(!m||p[k]==null)return;const S=suivi[m[2]]=suivi[m[2]]||{};const o=S[af.code+'/'+m[3]]=S[af.code+'/'+m[3]]||{etapes:{}};
-    if(m[1]==='fs'&&m[4])o.etapes[m[4]]=p[k];else if(m[1]==='fsav')o.avoir=true;else if(m[1]==='fsr')o.rien=p[k];});});
+  const suivi={};affaires.forEach(af=>{const p=P(af.code);Object.keys(p).forEach(k=>{const m=/^(fs|fsav|fsr|fse)\|(\d{4}-\d{2})\|([^|]+)(?:\|(.+))?$/.exec(k);if(!m||p[k]==null)return;const S=suivi[m[2]]=suivi[m[2]]||{};const o=S[af.code+'/'+m[3]]=S[af.code+'/'+m[3]]||{etapes:{}};
+    if(m[1]==='fs'&&m[4])o.etapes[m[4]]=p[k];else if(m[1]==='fsav')o.avoir=true;else if(m[1]==='fsr')o.rien=p[k];else if(m[1]==='fse'&&typeof p[k]==='object')o.envoi=p[k];});}); /* 14/12 : envoi / cédée choisis pour le mois */
   const reprise={},soldesOuverture={};affaires.forEach(af=>{const p=P(af.code);if(p.reprise)reprise[af.code]=p.reprise;if(p.solde&&(+p.solde.debours||+p.solde.heures))soldesOuverture[af.code]={date:p.solde.date||today,debours:+p.solde.debours||0,heures:+p.solde.heures||0};});
   /* mois affichés : du premier mois qui a des heures / dépenses / factures (12 au plus) jusqu'à ce mois */
   const ym=today.slice(0,7);const mois=[];{const set=new Set(heures.map(h=>h.m).concat(dep.map(d=>String(d.date).slice(0,7)),factures.map(f=>String(f.date).slice(0,7))).filter(m=>/^\d{4}-\d{2}$/.test(m)&&m<=ym));let m0=[...set].sort()[0]||ymAdd(ym,-2);if(m0<ymAdd(ym,-11))m0=ymAdd(ym,-11);for(let m=m0;m<=ym;m=ymAdd(m,1))mois.push(m);}
@@ -202,8 +209,14 @@ export function rafraichir(ctx){
   /* 10/12 (lot F, Ethan : « je vois que les projets du sud-ouest parce que je suis sud-ouest, mais moi comme le DG je dois tout voir ») : « Toutes les agences » d'office pour
      l'administrateur, la direction, le responsable des opérations et la facturation ; un responsable d'exploitation ou de secteur part de son secteur (les autres d'un clic) */
   const tous=!!(me&&(me.admin||POSTE_FAM[me.poste]==='direction'||me.poste==='resp_operations'||role==='fact'));
-  if(AGENCE&&ok(AGENCE))AF.etat.agence=AGENCE;else if(!AF.etat.agence||!ok(AF.etat.agence))AF.etat.agence=tous?'*':(ok(mine)?mine:((affaires[0]||{}).agence||'ouest'));
-  AF.etat.moisFact=AFD.moisFacturation;return AFD;}
+  /* 14/12 (Ethan, Word factures L16 : « un responsable d'exploitation ne doit voir que son secteur ») : trois périmètres —
+     tous (administrateur, direction, resp. des opérations, facturation : « Toutes les agences » d'office, une agence au choix) ;
+     secteur (resp. d'exploitation, resp. de secteur : son secteur, sans choix) ; perso (chargé d'affaires, conducteur, chef : ses affaires / ses chantiers, toutes agences) */
+  if(moi.perimetre==='perso')AF.etat.agence='*';
+  else if(moi.perimetre==='secteur')AF.etat.agence=mine&&ok(mine)?mine:'?';
+  else if(AGENCE&&ok(AGENCE))AF.etat.agence=AGENCE;else if(!AF.etat.agence||!ok(AF.etat.agence)||AF.etat.agence==='?')AF.etat.agence='*';
+  if(!AF.etat.moisFact||!AFD.mois.includes(AF.etat.moisFact))AF.etat.moisFact=AFD.moisFacturation; /* 14/12 : le mois choisi dans « Facturation du mois » reste (avant : remis au mois dernier à chaque affichage) */
+  return AFD;}
 /* ── le module (branché par modules.js) : l'onglet Affaire s'ouvre dessus (espace.js → vAffaire) ── */
 function html(me,ctx){cssAffaire();bridge(ctx);try{rafraichir(ctx);}catch(e){console.warn('affaire',e);return `<div class="card"><div class="eq-s">Module Affaire : erreur de lecture des données (${esc(e&&e.message||e)}).</div></div>`;}
   try{return window.AF.html();}catch(e){console.warn('affaire',e);return `<div class="card"><div class="eq-s">Module Affaire : erreur d'affichage (${esc(e&&e.message||e)}).</div></div>`;}}

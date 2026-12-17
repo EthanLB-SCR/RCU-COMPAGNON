@@ -61,7 +61,7 @@ export function saisieRefresh(){if(!W.open)return;const S=selJ();if(!S||!S.j||S.
 export const saisieState=()=>({open:W.open,n:W.n,k:W.k,screen:W.open?screens(W.n)[W.k]:null,done:W.done,ans:Object.assign({},W.ans),msg:W.msg}); /* tests */
 function screens(n){const L=[];
   if(n===1){L.push('proc');if(A.can('weld.step1.for'))L.push('who');L.push('vis','photo','recap');}
-  else if(n===2){if(filsDoc())L.push('filsPos');L.push('filsRac','mesure','masse','cont','photo','recap');} /* 10/12 : ① où sont les fils (si le chantier le demande), ② comment ils sont reliés */
+  else if(n===2){if(filsDoc())L.push('filsPos','filsRac');L.push('mesure','masse','cont','photo','recap');} /* 14/12 (Ethan, Word du 10/12 L22 : « décochée : ne demande même pas comment les fils ont été reliés ») */ /* 10/12 : ① où sont les fils (si le chantier le demande), ② comment ils sont reliés */
   else if(n===3){L.push('type');if(W.ans.type==='extrude')L.push('cause');L.push('press','photo','recap');}
   else L.push('photo','recap');
   return L;}
@@ -90,8 +90,8 @@ function body(sc,S){const j=S.j,n=W.n,a=W.ans;
     const side=(k,X,lab)=>{const info=X.tee?`<div class="stw-info">${esc(X.id)} : un té — pas de rotation libre (fiche complète pour le retourner).</div>`:X.lock?`<div class="stw-info">🔒 ${esc(X.id)} : position figée — déjà manchonné en ${esc((X.lock||[]).join(' et '))}.</div>`:
       `<div class="stw-rot">${[['-90','⟲ 90°'],['-15','⟲ 15°'],['15','15° ⟳'],['90','90° ⟳']].map(([d,t])=>`<button type="button" class="btn" data-stwa="rot|${k}|${d}" aria-label="tourner le bout ${lab} de ${d.replace('-','')}° ${d[0]==='-'?'vers la gauche':'vers la droite'}">${t}</button>`).join('')}<button type="button" class="btn${X.flip?' on':''}" data-stwa="flip|${k}" aria-label="bout ${lab} retourné">⇄</button></div>`;
       return `<div class="stw-side"><div class="stw-sh"><b>${lab}</b> <span>${esc(X.id)}${X.rot?' · tourné de '+X.rot+'°':''}${X.flip?' · retourné':''}</span></div>${info}</div>`;};
-    return `<h2 class="stw-q">① Où sont les fils ?</h2><p class="stw-h">Tourne chaque bout jusqu'à ce que le dessin ressemble au terrain (étamé gris, cuivré orange).</p>
-      ${wireBox(F)}${side('a',F.a,'AMONT')}${side('b',F.b,'AVAL')}<details class="stw-map"><summary>🗺 Où sont l'amont et l'aval sur le réseau ?</summary>${F.map||''}</details>`;}
+    return `<h2 class="stw-q">① Où sont les fils ?</h2><p class="stw-h">Tourne chaque bout jusqu'à ce que le dessin ressemble au terrain (étamé gris, cuivré orange). Les fils sortent sans être reliés : le raccordement, c'est l'écran suivant.</p>
+      ${wireBox(Object.assign({},F,{svg:F.svgPos||F.svg}))}${side('a',F.a,'AMONT')}${side('b',F.b,'AVAL')}<details class="stw-map"><summary>🗺 Où sont l'amont et l'aval sur le réseau ?</summary>${F.map||''}</details>`;}
   if(sc==='filsRac'){const F=A.filsView?A.filsView(S):null;const q=(filsDoc()?'② ':'')+'Comment as-tu relié les fils ?';
     if(!F)return `<h2 class="stw-q">${q}</h2><p class="stw-h">Schéma indisponible ici : règle le raccordement dans la fiche complète.</p>`;
     const straight=F.conn.E==='E'&&F.conn.N==='N',inv=F.conn.E==='N'&&F.conn.N==='E';
@@ -109,7 +109,7 @@ function body(sc,S){const j=S.j,n=W.n,a=W.ans;
     return `<h2 class="stw-q">${nd>1?'Les photos ('+k+'/'+nd+')':'La photo'}</h2><ul class="stw-ph">${list}</ul>${btn}${ph.length?`<div class="stw-th">${ph.map(p=>`<img src="${p}" alt="">`).join('')}</div>`:''}<button type="button" class="lnk stw-ex" data-stwa="ex">👁 Voir un exemple</button>`;}
   if(sc==='recap'){const R=[];
     if(n===1){R.push(['Procédé',(A.PROCEDES.find(p=>p[0]===a.proc)||[])[1]||'—']);if(A.can('weld.step1.for'))R.push(['Soudé par',moi()?'Moi — '+A.meName():whoName()]);R.push(['Autocontrôle',a.vis?'Oui':'Non']);}
-    if(n===2){const F=A.filsView?A.filsView(S):null;if(F){R.push(['Raccordement',F.conn.E==='E'&&F.conn.N==='N'?'étamé → étamé, cuivré → cuivré':F.conn.E==='N'&&F.conn.N==='E'?'inversés (étamé → cuivré)':'particulier (fiche complète)']);if(filsDoc())R.push(['Rotation',(F.a.rot?'amont '+F.a.rot+'°':'amont 0°')+(F.a.flip?' retourné':'')+' · '+(F.b.rot?'aval '+F.b.rot+'°':'aval 0°')+(F.b.flip?' retourné':'')]);}R.push(['Boucle mesurée',a.meas!==''?a.meas+' Ω':'—']);R.push(['Isolement',a.iso!==''?a.iso+' MΩ':'—']);R.push(['Masse',a.masse?'OK':'pas OK']);R.push(['Continuité',a.cont?'OK':'pas OK']);}
+    if(n===2){const F=filsDoc()&&A.filsView?A.filsView(S):null;if(F){R.push(['Raccordement',F.conn.E==='E'&&F.conn.N==='N'?'étamé → étamé, cuivré → cuivré':F.conn.E==='N'&&F.conn.N==='E'?'inversés (étamé → cuivré)':'particulier (fiche complète)']);if(filsDoc())R.push(['Rotation',(F.a.rot?'amont '+F.a.rot+'°':'amont 0°')+(F.a.flip?' retourné':'')+' · '+(F.b.rot?'aval '+F.b.rot+'°':'aval 0°')+(F.b.flip?' retourné':'')]);}R.push(['Boucle mesurée',a.meas!==''?a.meas+' Ω':'—']);R.push(['Isolement',a.iso!==''?a.iso+' MΩ':'—']);R.push(['Masse',a.masse?'OK':'pas OK']);R.push(['Continuité',a.cont?'OK':'pas OK']);}
     if(n===3){R.push(['Manchon',a.type==='extrude'?'Extrusion — '+((A.TS_CAUSE[a.cause]||'')):a.type==='electro'?'Électrosoudé':'Rétracté']);R.push(['Test de pression',a.press?'OK':'pas OK']);}
     R.push(['Photos',nPh(j,n)+' / '+need(n)]);
     const stk=A.stockInfo(S,n);if(stk)R.push(['Stock',stk]);

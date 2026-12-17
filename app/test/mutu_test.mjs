@@ -1,7 +1,7 @@
 // LOT MU (16/10 soir) — fonctions PURES du chantier mutualisé (src/mutufus.js), dans Node : fusion d'une étude dans un chantier en cours (lignes, soudures, plans de fond
 // DXF et image, zones, TS, marché à part, prolongement), annulation EXACTE (y compris dans le désordre avec trois affaires), activité, géoréférencement, libellés.
 // Données 100 % fictives. Lancer : node test/mutu_test.mjs → dernière ligne « RESULTAT: TOUT VERT ».
-import {mergeSites,unmergeSite,activityOn,tfFromGeo,commonName,affLabels,marcheView,lineIdsOf,affInherit,rigid,isMutu} from '../src/mutufus.js';
+import {mergeSites,unmergeSite,activityOn,tfFromGeo,commonName,nomCommun,affLabels,marcheView,lineIdsOf,affInherit,rigid,isMutu} from '../src/mutufus.js';
 import {marcheSnapshot,diffMarche} from '../src/marche.js';
 import {splitFusedDrawing} from '../src/plans.js';
 const C={};const ok=(k,v,info)=>{C[k]=!!v;console.log((v?'ok ':'KO ')+k+(info!==undefined?' : '+JSON.stringify(info):''));};
@@ -54,7 +54,11 @@ const th=30*Math.PI/180;const geoC={geo:{crs:'EPSG:2154',aff:{a:1,b:0,c:0,d:-1,e
 const G=tfFromGeo(Object.assign({},Es,geoE),Object.assign({},Cs,geoC));const Gn=tfFromGeo(Es,Object.assign({},Cs,geoC));
 ok('c14 conversion directe par le géoréférencement des deux tracés (sinon : calage)',G&&G.ok&&Math.abs(G.T.rot-30)<1e-6&&Math.abs(G.T.tx-60)<0.01&&Math.abs(G.T.ty+50)<0.01&&G.k===1&&Gn===null,G);
 const Rg=rigid({tx:10,ty:0,rot:0,k:1.01},[100,0]);ok('c15 calage → déplacement rigide (l\'étude garde ses longueurs)',Rg.k===1&&Math.abs(Rg.tx-11)<1e-9);
-ok('c16 libellés et nom commun',commonName('Ville Fictive 2025')==='Ville Fictive'&&commonName('Réseau (2025)')==='Réseau'&&commonName('Villefictive')==='Villefictive'&&same(affLabels(['A','B'],[{nom:'Réseau 2025'},{nom:'Extension 2026'}]),['2025','2026'])&&same(affLabels(['O1','O2'],[{nom:'x 2026'},{nom:'y 2026'}]),['O1','O2']));
+ok('c16 libellés et nom commun',commonName('Ville Fictive 2025')==='Ville Fictive'&&commonName('Réseau (2025)')==='Réseau'&&commonName('Villefictive')==='Villefictive'&&same(affLabels(['A','B'],[{nom:'Réseau 2025'},{nom:'Extension 2026'}]),['2025','2026'])&&same(affLabels(['O1','O2'],[{nom:'x 2026'},{nom:'y 2026'}]),['x','y']) /* 14/12 : même année → le nom court, plus le n° */);
+/* 14/12 (Ethan, après une vraie fusion) : puces lisibles — l'année seulement si chaque nom porte la sienne ; sinon le nom court ; nom commun « origine + affaire » */
+ok('c16b libellés par nom, nom commun proposé',same(affLabels(['','S1'],[{siteName:'Réseau fictif du quartier Nord',dateOuverture:'2026-03-01'},{nom:'FICTIF',siteName:'ETUDE-FICTIVE V8',dateOuverture:'2026-06-01'}]),['Réseau fictif du quarti…','FICTIF'])
+  &&same(affLabels(['O1','O2','O3'],[{nom:'Réseau Villefictive 2025'},{nom:'Extension Villefictive 2026'},{nom:'Antenne Villefictive 2027'}]),['2025','2026','2027'])&&same(affLabels(['O1','O2'],[{nom:'Réseau'},{nom:'Réseau'}]),['Réseau · O1','Réseau · O2'])
+  &&nomCommun('Réseau fictif Nord','FICTIF')==='Réseau fictif Nord + FICTIF'&&nomCommun('Villefictive 2025','Villefictive 2026')==='Villefictive'&&nomCommun('Villefictive 2025','Extension Villefictive 2026')==='Villefictive'&&nomCommun('Chantier X','')==='Chantier X');
 const out=affInherit([{id:'L1',aff:'X'},{id:'L2',parent:'L1'},{id:'L3',parent:'L2'},{id:'L4'}]);ok('c17 antenne tracée après coup : hérite de l\'affaire de sa parente',out[1].aff==='X'&&out[2].aff==='X'&&!out[3].aff);
 let thrown=0;try{mergeSites(Cs,{id:'E0',lines:[]},T,{aff:'O1'});}catch(e){thrown++;}try{mergeSites(Cs,Es,T,{});}catch(e){thrown++;}ok('c18 garde-fous (étude vide, affaire manquante)',thrown===2);
 ok('c19 un chantier à une seule affaire : rien de nouveau',!isMutu(C0)&&!('affaires' in C0)&&!('marchesAff' in C0));

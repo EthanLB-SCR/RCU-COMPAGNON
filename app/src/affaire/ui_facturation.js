@@ -15,6 +15,35 @@
     }).join('') + '</div>';
   }
 
+  /* 14/12 (Ethan, Word factures L17 : « les factures cédées etc., c'est au cas par cas chaque mois, pas forcément pareil tous les mois sur le même chantier ») :
+     l'envoi et la cession se choisissent sur la ligne du mois ; proposés d'après le mois d'avant, sinon l'habituel des Paramètres de l'affaire */
+  var MODES = ['Chorus', 'Plateforme client', 'Mail'];
+  function moisAvant(m) { var p = m.split('-').map(Number), k = p[0] * 12 + p[1] - 2; return Math.floor(k / 12) + '-' + ('0' + (k % 12 + 1)).slice(-2); }
+  function envoiDe(l) {
+    var mois = AF.etat.moisFact, cle = C.cleLot(l.a.code, l.lot.id);
+    if (l.suivi && l.suivi.envoi) { return { mode: l.suivi.envoi.mode || '', cedee: !!l.suivi.envoi.cedee, choisi: true }; }
+    for (var i = 0, m = moisAvant(mois); i < 12; i++, m = moisAvant(m)) { var s = D.suivi[m] && D.suivi[m][cle]; if (s && s.envoi) { return { mode: s.envoi.mode || '', cedee: !!s.envoi.cedee, choisi: false, d: 'comme ' + C.moisNom(m) }; } }
+    return { mode: l.a.envoi.mode || '', cedee: !!l.a.envoi.cedee, choisi: false, d: l.a.envoi.mode ? 'habituel' : '' };
+  }
+  AF.envoiDe = envoiDe;
+  function envoiCell(l) {
+    var v = envoiDe(l), k = C.cleLot(l.a.code, l.lot.id), ok = AF.peut('etapes') || AF.peut('facture');
+    if (l.etat === 'rien') { return '<span class="af-sec">—</span>'; }
+    if (!ok) { return (v.mode ? AF.esc(v.mode) : '<i>à choisir</i>') + (v.cedee ? '<br>' + AF.pastille('info', 'Cédée') : ''); }
+    return '<select data-chg="envoiMois" data-k="' + k + '" aria-label="Envoi de la facture du mois" style="min-width:130px"><option value=""' + (v.mode ? '' : ' selected') + '>— à choisir —</option>' +
+      MODES.map(function (x) { return '<option' + (v.mode === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select>' +
+      '<label class="af-coche" style="margin:4px 0 0"><input type="checkbox" data-chg="cedeeMois" data-k="' + k + '"' + (v.cedee ? ' checked' : '') + '><span>Cédée</span></label>' +
+      (!v.choisi && v.d ? '<span class="af-sec" style="font-size:12px">' + v.d + '</span>' : '');
+  }
+  AF.actions.chg_envoiMois = function (el) {
+    var l = C.lignesFacturation(AF.etat.moisFact, true).find(function (x) { return C.cleLot(x.a.code, x.lot.id) === el.dataset.k; }); if (!l) { return; }
+    var v = envoiDe(l), x = { mode: el.value, cedee: v.cedee }; C.suiviLot(AF.etat.moisFact, el.dataset.k).envoi = x; D.ecrire.suivi(AF.etat.moisFact, el.dataset.k, { envoi: x }); AF.render();
+  };
+  AF.actions.chg_cedeeMois = function (el) {
+    var l = C.lignesFacturation(AF.etat.moisFact, true).find(function (x) { return C.cleLot(x.a.code, x.lot.id) === el.dataset.k; }); if (!l) { return; }
+    var v = envoiDe(l), x = { mode: v.mode, cedee: el.checked }; C.suiviLot(AF.etat.moisFact, el.dataset.k).envoi = x; D.ecrire.suivi(AF.etat.moisFact, el.dataset.k, { envoi: x }); AF.render();
+  };
+
   AF.pages.facturation = function () {
     var e = AF.etat, mois = e.moisFact;
     var lignes = C.lignesFacturation(mois, e.tous).filter(function (l) { return AF.dansAgence(l.a.agence) && AF.visible(l.a); }); /* 10/12 (lot F) : « Toutes les agences » */
@@ -39,7 +68,7 @@
       h += '<td>' + (l.factures.length ? l.factures.map(function (f) { return '<b>' + f.num + '</b> · ' + C.typeNom(f.type) + '<br>Facturé ' + C.eur(f.fact) + ' · produit ' + C.eur(f.prod) + (f.rg ? ' · RG ' + C.eur(f.rg) : ''); }).join('<br>') : '') +
         (AF.peut('facture') && l.etat !== 'rien' ? '<div style="margin-top:6px">' + AF.btn(l.factures.length ? 'Autre facture' : 'Saisir la facture', 'facture', { s: true, v: l.factures.length ? 'secondaire' : 'principal', d: { code: a.code, lot: l.lot.id } }) + '</div>' : '') + '</td>';
       h += '<td>' + (l.etat === 'rien' ? '<span class="af-sec">—</span>' : etapes(l, D.etapes) + (l.suivi.avoir ? '<div class="af-sec" style="margin-top:6px">Circuit avoir</div>' + etapes(l, D.etapesAvoir) : (AF.peut('etapes') ? '<button type="button" class="af-lien" style="font-size:13px;margin-top:6px" data-act="avoir" data-k="' + C.cleLot(a.code, l.lot.id) + '">＋ circuit avoir</button>' : ''))) + '</td>';
-      h += '<td class="af-sec" title="Destinataires : ' + AF.esc(a.envoi.dest) + '">' + (a.envoi.mode ? AF.esc(a.envoi.mode) : '<i>à choisir</i> <span class="af-sec">(Paramètres de l\'affaire)</span>') + (a.envoi.cedee ? '<br>' + AF.pastille('info', 'Cédée') : '') + '</td>';
+      h += '<td class="af-sec" title="Destinataires : ' + AF.esc(a.envoi.dest) + '">' + envoiCell(l) + '</td>';
       h += '<td style="min-width:140px">' + AF.pastille(ETATS[l.etat][0], ETATS[l.etat][1]) + (l.etat === 'rien' ? '<br><span class="af-sec">' + AF.esc(l.suivi.rien) + '</span><br><button type="button" class="af-lien" data-act="rienAnnule" data-k="' + C.cleLot(a.code, l.lot.id) + '">Annuler</button>' :
         (l.etat === 'a_traiter' && AF.peut('facture') ? '<br><button type="button" class="af-lien" style="margin-top:6px" data-act="rien" data-k="' + C.cleLot(a.code, l.lot.id) + '">Rien ce mois</button>' : '')) + '</td></tr>';
     });
@@ -67,7 +96,7 @@
     l.forEach(function (x) {
       var f = x.factures[0] || {};
       t.push([x.a.code, x.a.nom, x.lot.nom, f.num || '', f.fact || '', f.prod || ''].concat(D.etapes.map(function (e) { var s = x.suivi.etapes && x.suivi.etapes[e.id]; return s ? 'OK ' + C.date(s[1]) : ''; }))
-        .concat([(x.a.envoi.mode || 'à choisir') + (x.a.envoi.cedee ? ' · cédée' : ''), x.a.envoi.dest, ETATS[x.etat][1]]).join('\t'));
+        .concat([(function (v) { return (v.mode || 'à choisir') + (v.cedee ? ' · cédée' : ''); })(envoiDe(x)), x.a.envoi.dest, ETATS[x.etat][1]]).join('\t'));
     });
     var txt = t.join('\n');
     if (navigator.clipboard && navigator.clipboard.writeText) {

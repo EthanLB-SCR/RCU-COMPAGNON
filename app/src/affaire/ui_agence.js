@@ -10,7 +10,7 @@
   function moisDe(p) { return D.mois.filter(function (m) { return C.dansPeriode(p.ouverture ? C.periode(D.mois[0], p.a) : p, m); }); }
 
   AF.pages.agence = function () {
-    if (!AF.peut('agence')) { return '<div class="af-carte af-vide">Réservé au responsable d\'agence et à la direction.</div>'; }
+    if (!AF.onglet('agence')) { return '<div class="af-carte af-vide">Réservé au responsable d\'agence et à la direction.</div>'; }
     var e = AF.etat, p = per(), ag = C.agence(e.agence, p), t = ag.total, nomAg = e.agence === '*' ? 'toutes agences' : AF.nomAgence(); /* 10/12 (lot F) */
     var h = '<div class="af-page"><div class="af-titre"><h1>Compte d\'agence ' + AF.esc(nomAg) + '</h1>' + AF.choixAgence() + '<label class="af-filtres"><select data-chg="agPer" aria-label="Période"><option value="cumul"' + (e.agPer === 'cumul' ? ' selected' : '') + '>Cumul depuis ' + C.moisNom(D.mois[0]) + '</option><option value="tout"' + (e.agPer === 'tout' ? ' selected' : '') + '>Depuis le début des affaires (avec la reprise)</option>' +
       D.mois.map(function (m) { return '<option value="' + m + '"' + (e.agPer === m ? ' selected' : '') + '>' + C.moisNom(m) + '</option>'; }).join('') + '</select></label></div>';

@@ -48,7 +48,7 @@ export default {
   {sel:ONGLETS,titre:'4 · Tronçons',texte:'Découpe le tracé en tronçons (début → fin sur le plan) : métré, pièces, jours de soudure, dates et coefficient. Ils suivent le chantier si l\'affaire est gagnée.'}, /* 09/12 (lot D) */
   {sel:ONGLETS,titre:'Chiffrage, mémoire, DPGF masqués',texte:'Masqués pour l\'instant, rien n\'est perdu : « ⋯ » au bout des onglets les ré-affiche.'},
   {sel:ONGLETS,titre:'5 · Offre',texte:'Coche les pièces à remettre, « 📦 Dossier de remise (.zip) », puis « 📤 Marquer l\'offre remise ». Aujourd\'hui te rappelle la remise à J-3, J-1 et le jour J.'},
-  {sel:ONGLETS,titre:'Facturation et 💶 Débours',texte:'Ils apparaissent quand l\'affaire est gagnée : « ➕ Situation / facture » mois par mois, puis heures, achats et frais. Facturé − débours = marge.'},
+  {sel:ONGLETS,titre:'Facturation et 💶 Débours',texte:'Plus ici : ils se suivent dans Tracé Affaire (facturation du mois, débours, marge). « ⋯ » au bout des onglets les ré-affiche, rien n\'est perdu.'}, /* 14/12 (Word du 10/12 L14) */
   {sel:ONGLETS,titre:'Tracé & chantiers',texte:'« ✎ Dessiner le projet (traceur) », puis « Lier » l\'affaire à ses chantiers : leurs heures et leurs achats remontent dans les débours.'}
  ],
  /* ── FLOTTE : vue d'ensemble (une étape par vue du parc, + ajouter, + états des lieux) ── */

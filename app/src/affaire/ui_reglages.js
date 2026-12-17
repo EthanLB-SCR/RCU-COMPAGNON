@@ -4,7 +4,7 @@
   D.reprise = D.reprise || {}; /* appli : la reprise vient de l'adaptateur (registre afaff) */
 
   AF.pages.reglages = function () {
-    if (!AF.peut('reglages')) { return '<div class="af-carte af-vide">Réservé à l\'administrateur.</div>'; }
+    if (!AF.onglet('reglages')) { return '<div class="af-carte af-vide">Réservé à l\'administrateur.</div>'; }
     var o = AF.etat.regOnglet;
     var h = '<div class="af-page"><div class="af-titre"><h1>Réglages du module</h1></div><div class="af-onglets" role="tablist">' +
       [['taux', 'Taux horaires'], ['natures', 'Natures de dépense'], ['equip', 'Équipements partagés'], ['etapes', 'Étapes de facturation'], ['bdc', 'Plafonds des bons de commande']].map(function (x) {
@@ -117,7 +117,7 @@
 
   /* ---------- Reprise des chantiers en cours ---------- */
   AF.pages.reprise = function () {
-    if (!AF.peut('reprise')) { return '<div class="af-carte af-vide">Réservé aux chargés d\'affaires et à la direction.</div>'; }
+    if (!AF.onglet('reprise')) { return '<div class="af-carte af-vide">Réservé aux chargés d\'affaires et à la direction.</div>'; }
     var aff = D.affaires.filter(function (a) { return C.facturable(a) && a.statut !== 'termine' && AF.dansAgence(a.agence) && AF.visible(a); });
     var nOk = aff.filter(function (a) { return D.reprise[a.code]; }).length;
     var h = '<div class="af-page"><div class="af-titre"><h1>Reprise des chantiers en cours</h1><span class="af-sous">' + nOk + ' / ' + aff.length + ' validés</span></div>' +

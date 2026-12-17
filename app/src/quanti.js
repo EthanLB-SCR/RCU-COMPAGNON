@@ -11,7 +11,8 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const num=v=>v===null||v===undefined||v===''?0:(isFinite(+v)?+v:0);
 const nb=(v,d)=>num(v).toLocaleString('fr-FR',{minimumFractionDigits:d||0,maximumFractionDigits:d||0});
 /* les colonnes « par DN » : clé, titre court, titre long, décimales */
-export const QCOL=[['mlTr','Linéaire','ml de tranchée',1],['mlTube','Tube','ml de tube (aller + retour)',1],['barres','Barres','barres de tube entamées',0],['soud','Soudures','soudures à faire (hors points de bout de ligne)',0],
+export const QCOL=[['mlTr','Tranchée (ml)','ml de tranchée (longueur au sol du réseau)',1],['mlTube','Tube A+R (ml)','ml de tube pré-isolé (aller + retour, ≈ 2 × la tranchée)',1], /* 14/12 (Ethan, Word du 10/12 L15 : « ml linéaire de tranchée et de tube, on ne comprend pas trop ») */
+  ['barres','Barres','barres de tube entamées',0],['soud','Soudures','soudures à faire (hors points de bout de ligne)',0],
   ['coudes','Coudes','coudes',0],['tes','Tés','tés',0],['piq','Piquages','piquages (départs d\'antenne)',0],['red','Réductions','réductions',0],['vannes','Vannes','vannes',0],['purges','Purges','purges (paires)',0],['vidanges','Vidanges','vidanges (paires)',0],['kits','Kits fin de ligne','kits fin de ligne',0]];
 const PC_LAB={bend:'Coude',steelbend:'Courbe acier',tee:'Té',reducer:'Réduction',valve:'Vanne',kit:'Kit fin de ligne',bypass:'By-pass'};
 const GRP_ORD=['sst','chauff','racc','fin'];

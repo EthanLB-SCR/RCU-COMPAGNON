@@ -1,5 +1,5 @@
 // e2e_magacc_1012.mjs — 10/12/2026 (Word de recette du 09/12 soir, retours L12 et L15). Démo hors connexion, personnages et données FICTIFS.
-//  k1  Magasin SANS stock : onglet Magasin (administrateur) = 📋 Demandes · 📥 Réceptions — plus de Stock, À commander, Mouvements, Catalogue
+//  k1  Magasin SANS stock : onglet Magasin (administrateur) = les demandes de matériel (14/12 : plus de 📥 Réceptions par défaut) — plus de Stock, À commander, Mouvements, Catalogue
 //  k2  une demande commandée sur un bon de commande envoyé ; 📥 Réceptions → le bon → reçu en partie (une ligne) → « reçue en partie », reliquat affiché ;
 //      ✅ Tout reçu → « reçue » ; la demande liée passe d'elle-même « 📥 Prête au magasin » (le demandeur la voit dans ses demandes)
 //  k3  une demande « envoyée » : « 📥 Prête au magasin » à la main ; puis « 📦 Remis » → livrée
@@ -32,7 +32,10 @@ await page.evaluate(()=>{const R=window.TRACE.reg;const now=new Date().toISOStri
 await page.evaluate(()=>document.getElementById('htMag').click());await W(700);
 const k1=await page.evaluate(()=>({vis:getComputedStyle(document.getElementById('htMag')).display!=='none',chips:[...document.querySelectorAll('#homeBody .eq-filtres .chip')].map(c=>c.textContent.replace(/\s+/g,' ').trim()),h:(document.querySelector('#homeBody h2.vt')||{}).textContent||''}));
 console.log('k1 magasin :',J({me,k1}));
-C.k1=k1.vis&&/Magasin/.test(k1.h)&&/sans stock/.test(k1.h)&&k1.chips.some(c=>/Demandes/.test(c))&&k1.chips.some(c=>/Réceptions/.test(c))&&!k1.chips.some(c=>/Stock|À commander|Mouvements|Catalogue/.test(c));
+/* 14/12 (Ethan, Word du 10/12 L23-L24 : « pas de réceptions après BDC, on s'en fout ») : plus de 📥 Réceptions par défaut — seulement les demandes */
+C.k1=k1.vis&&/Magasin/.test(k1.h)&&/sans stock/.test(k1.h)&&/demandes de matériel/.test(k1.h)&&!k1.chips.some(c=>/Réceptions/.test(c))&&!k1.chips.some(c=>/Stock|À commander|Mouvements|Catalogue/.test(c));
+/* l'écran des réceptions reste dans le code (réglage caché trace:magRec) : le circuit est encore vérifié ci-dessous */
+await page.evaluate(()=>{localStorage.setItem('trace:magRec','1');});await page.evaluate(()=>document.getElementById('htMag').click());await W(500);
 /* k2 — réception en deux fois */
 await click('dem|mseg|rec');const k2a=await txt();await click('dem|ropen|BC-2612-91');
 await page.evaluate(()=>{const i=document.querySelector('#homeBody [data-xin="dem|rq|0"]');i.value='6';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));});await W(150);

@@ -105,6 +105,90 @@ export const PERMS=[
  ['mag.manage','Magasin : préparer et remettre les demandes, stock, réceptions, inventaire, catalogue et prix — d\'office : le référent magasin','📦 Magasin'], // 14/10 nuit : module magasin (Parc → Magasin)
  ['com.publier','Communication interne : publier une info (actualités, résultats, événements) — d\'office : le gérant, les responsables d\'exploitation ; la communication et les autres au cas par cas (ajustement personnel)','📣 Communication interne'], // 07/12 (Ethan : « publier une info doit être réservé à la com, [une personne du bureau], le DG, les responsables d'exploitation et de secteur ; les autres, que de la consultation »)
 ];
+/* 14/12 (Ethan, Word du 10/12 L37 : « les droits onglet par onglet sont faits pour Pilotage ; je peux faire pareil pour d'autres modules. Lesquels ? » → « tous ») :
+   UN DROIT PAR ONGLET dans chaque module (clé « ong.<module>.<onglet> » ; Pilotage a déjà les siens, pil.*). Sans réglage (ni du poste, ni de la personne),
+   l'onglet suit la règle d'aujourd'hui — le défaut ci-dessous, calculé sur les autres droits et le poste : rien ne change tant que l'administrateur n'y touche pas.
+   Réglé : « Oui » l'affiche, « Non » le masque, pour ceux qui ouvrent le module (qui ouvre quel module ne change pas). Rien côté serveur : c'est l'affichage. */
+const T_=()=>true;const anyR=(...ks)=>o=>ks.some(k=>o[k]);
+/* rôle dans Tracé Affaire — même règle que affaire_donnees.js (roleDe) */
+export const afRoleDe=(o,acc)=>{acc=acc||{};const p=acc.poste,fam=POSTE_FAM[p]||'';if(acc.admin||fam==='direction'||['resp_exploitation','resp_secteur','resp_operations'].includes(p))return 'direction';
+  if(p==='charge_affaires'||p==='resp_commercial')return 'ca';if(p==='conducteur')return 'cond';if(p==='chef')return 'chef';if(o['affaires.edit']||o['planning.edit'])return 'fact';return null;};
+const afR=(...rs)=>(o,acc)=>rs.includes(afRoleDe(o,acc));
+const rhDirP=acc=>!!acc&&(!!acc.admin||['resp_rh','assist_rh','charge_dev_rh','resp_exploitation','resp_secteur','resp_operations'].includes(acc.poste)||POSTE_FAM[acc.poste]==='direction'); /* = espace.js rhDir (accueil « rh » ou « direction ») */
+// [module, onglet, libellé, défaut (droits, compte) → oui / non, qui l'a sans réglage]
+export const ONGLETS=[
+ ['chantier','bureau','Bureau',T_,'tout le monde'],
+ ['chantier','conv','Conversation',anyR('conv.post'),'qui écrit dans la conversation'],
+ ['chantier','qse','QSE',anyR('qse.sign','qse.manage'),'qui émarge ou gère le QSE'],
+ ['chantier','admin','Dossier',anyR('qse.sign','dossier.edit'),'qui émarge ou dépose au dossier'],
+ ['chantier','export','DOE et exports',anyR('export.doe'),'qui a l\'export DOE'],
+ ['chantier','bouclage','Détection d\'humidité',anyR('dh.measure'),'qui mesure la DH'],
+ ['chantier','hydro','Hydraulique',anyR('hydro'),'qui a l\'hydro'],
+ ['chantier','stock','Stockage',anyR('stock.edit'),'qui gère le stock du chantier'],
+ ['chantier','fourniture','Fournitures',anyR('stock.edit','phasage.edit'),'stock ou tronçons'],
+ ['chantier','troncons','Tronçons',anyR('phasage.edit'),'qui découpe les tronçons'],
+ ['chantier','ts','Modifications',anyR('ts.qualify'),'qui qualifie les modifications'],
+ ['chantier','points','Points de contrôle',T_,'tout le monde'],
+ ['chantier','recap','Récapitulatif',T_,'tout le monde'],
+ ['chantier','liste','Liste des soudures',T_,'tout le monde'],
+ ['chantier','catalogue','Catalogue des pièces',anyR('stock.edit'),'qui gère le stock du chantier'],
+ ['affaire','reporting','Reporting des chantiers',T_,'tout le monde'],
+ ['affaire','facturation','Facturation du mois',afR('direction','ca','cond','fact'),'tous sauf le chef de chantier'],
+ ['affaire','rg','RG à facturer',afR('direction','ca','cond','fact'),'tous sauf le chef de chantier'],
+ ['affaire','bdc','Bons de commande',afR('direction','ca','cond','fact'),'tous sauf le chef de chantier'],
+ ['affaire','factures','Factures fournisseurs',afR('direction','fact'),'direction, exploitation, facturation'],
+ ['affaire','agence','Compte d\'agence',afR('direction'),'direction, exploitation'],
+ ['affaire','reprise','Reprise des chantiers',afR('direction','ca'),'direction, exploitation, chargés d\'affaires'],
+ ['affaire','reglages','Réglages',afR('direction'),'direction, exploitation'],
+ ['commerce','rep','Reporting',T_,'tout le monde'],
+ ['commerce','devis','Devis & chiffrage',T_,'tout le monde'],
+ ['commerce','cours','Dossiers en cours',T_,'tout le monde'],
+ ['commerce','fin','Terminés · perdus',T_,'tout le monde'],
+ ['commerce','prix','Base de prix SCR',T_,'tout le monde (la modifier : droit « Base de prix »)'],
+ ['commerce','dossier','Affaire · Dossier',T_,'tout le monde'],
+ ['commerce','lecture','Affaire · Lecture',T_,'tout le monde'],
+ ['commerce','quantites','Affaire · Quantités',T_,'tout le monde'],
+ ['commerce','troncons','Affaire · Tronçons',T_,'tout le monde'],
+ ['commerce','offre','Affaire · Offre',T_,'tout le monde'],
+ ['commerce','sites','Affaire · Tracé & chantiers',T_,'tout le monde'],
+ ['rh','home','Tableau de bord',T_,'tout le monde'],
+ ['rh','ctl','Contrôle',anyR('rh.voir','rh.edit','rh.nav'),'RH, responsables d\'exploitation'],
+ ['rh','nav','Navettes',anyR('rh.voir','rh.edit','rh.nav'),'RH, responsables d\'exploitation'],
+ ['rh','gd','Grands déplacements',(o,acc)=>!!o['planning.edit']||rhDirP(acc),'planning, RH, direction'],
+ ['rh','cpt','Compteurs d\'heures',anyR('rh.voir','rh.edit'),'RH, direction'],
+ ['rh','abs','Absences · congés',T_,'tout le monde (les siennes)'],
+ ['rh','hab','Habilitations',T_,'tout le monde (les siennes)'],
+ ['rh','form','Formation',T_,'tout le monde (les siennes)'],
+ ['rh','pv','Contraventions',T_,'tout le monde (les siennes)'],
+ ['rh','mut','Mutuelle',T_,'tout le monde (la sienne)'],
+ ['rh','acc','Accidents',anyR('rh.voir','rh.edit'),'RH, direction'],
+ ['flotte','list','Véhicules',T_,'tout le monde'],
+ ['flotte','agenda','Échéances & interventions',T_,'tout le monde'],
+ ['flotte','mouv','Mouvements',T_,'tout le monde'],
+ ['flotte','qui','Qui a quoi',T_,'tout le monde'],
+ ['flotte','hist','Historique',T_,'tout le monde'],
+ ['magasin','dem','Demandes',T_,'tout le monde'],
+ ['magasin','fiches','Fiches type',T_,'tout le monde'],
+ ['magasin','stock','Stock',T_,'tout le monde'],
+ ['magasin','cmd','À commander',T_,'tout le monde'],
+ ['magasin','mvt','Mouvements',T_,'tout le monde'],
+ ['magasin','cat','Catalogue',T_,'tout le monde'],
+ ['compagnon','moi','Accueil',T_,'tout le monde'],
+ ['compagnon','docs','Documents',T_,'tout le monde'],
+ ['compagnon','planning','Planning',T_,'tout le monde'],
+ ['compagnon','chantiers','Chantiers',T_,'tout le monde'],
+ ['compagnon','prod','Productions',T_,'les opérateurs'],
+ ['compagnon','frais','Notes de frais',T_,'tout le monde'],
+ ['compagnon','heures','Heures',anyR('pointage.self'),'qui pointe sa journée (l\'onglet demande aussi le droit « Pointer sa journée »)'],
+ ['compagnon','habs','Passeport',T_,'tout le monde'],
+ ['equipe','annu','Annuaire',T_,'tout le monde'],
+ ['equipe','rgpd','Données personnelles (RGPD)',T_,'tout le monde'],
+ ['equipe','docs','Documents d\'entreprise',T_,'tout le monde'],
+ ['equipe','info','Communication interne',T_,'tout le monde'],
+];
+export const ONG_MOD={chantier:'Tracé Chantier',affaire:'Tracé Affaire',commerce:'Tracé Commerce',rh:'Ressources humaines',flotte:'Tracé Flotte',magasin:'Tracé Magasin',compagnon:'Tracé Compagnon',equipe:'Tracé Équipe'};
+export const ongKey=(m,o)=>'ong.'+m+'.'+o;
+ONGLETS.forEach(([m,o,lab])=>PERMS.push([ongKey(m,o),ONG_MOD[m]+' : onglet « '+lab+' »','🗂 Onglets · '+ONG_MOD[m]]));
 export const STEP_PERMS=['weld.step1','weld.step2','weld.step3','weld.step4'];
 export const PENDING=new Set([]); // 09/10 : tous les droits déclarés sont appliqués (plan.view à l'ouverture, dh.measure sur les états DH, pointage.*, qse.sign / manage, team.view sur la liste des personnes)
 const GROUPS=[...new Set(PERMS.map(p=>p[2]))]; /* 24/11 (Ethan, L35 : « réorganiser tout ce qui est droit admin, par module / fonctionnalité des modules ») : un groupe = un module */
@@ -113,6 +197,8 @@ const G_ANNUL='↶ Chantier · annulations';
    absents des défauts des postes (ALL, pick) */
 const PIL_ANY=['planning.edit','pointage.validate','qse.manage']; /* 10/12 (régression) : ceux qui ouvrent Pilotage (app.js okX) — objectifs, agenda, production et sécurité s'y affichaient pour tous */
 export const DERIV={'pil.objectifs':PIL_ANY,'pil.agenda':PIL_ANY,'pil.prod':PIL_ANY,'pil.paie':['planning.edit','rh.voir','rh.edit'],'pil.gd':['planning.edit','rh.voir','rh.edit'],'pil.frais':['planning.edit','affaires.edit'],'pil.dem':['planning.edit','affaires.edit','mag.manage'],'pil.secu':PIL_ANY};
+ONGLETS.forEach(([m,o,,d])=>{DERIV[ongKey(m,o)]=d;}); /* 14/12 : défaut d'un onglet = la règle d'aujourd'hui */
+const derivVal=(k,o,acc)=>{const d=DERIV[k];return typeof d==='function'?!!d(o,acc):d.some(x=>o[x]);};
 const DERIVK=new Set(Object.keys(DERIV));
 const ALL=Object.fromEntries(PERMS.filter(([k])=>!DERIVK.has(k)).map(([k])=>[k,true]));
 const pick=(...ks)=>Object.fromEntries(PERMS.filter(([k])=>!DERIVK.has(k)||ks.includes(k)).map(([k])=>[k,ks.includes(k)]));
@@ -163,7 +249,7 @@ function loadLocalPR(){try{PR=JSON.parse(localStorage.getItem(PRKEY)||'{}')||{};
 export async function loadPosteRights(){if(!A||!A.sync||!A.sync.getSetting||!A.state.cloudUser)return false;try{const v=await A.sync.getSetting('poste_rights');if(v&&typeof v==='object'&&!Array.isArray(v)){PR=v;try{localStorage.setItem(PRKEY,JSON.stringify(PR));}catch(e){}prVer++;cache.key='';return true;}}catch(e){console.warn(e);}return false;}
 const posteExplicit=(poste,k)=>(PR[poste]||{})[k]!==undefined||(DEFAULT_RIGHTS[poste]||DEFAULT_RIGHTS.autre)[k]!==undefined;
 export function posteRights(poste){const b=DEFAULT_RIGHTS[poste]||DEFAULT_RIGHTS.autre;const o=PR[poste]||{};const out={};PERMS.forEach(([k])=>out[k]=o[k]!==undefined?!!o[k]:!!b[k]);
-  Object.keys(DERIV).forEach(k=>{if(!posteExplicit(poste,k))out[k]=DERIV[k].some(x=>out[x]);});return out;}
+  Object.keys(DERIV).forEach(k=>{if(!posteExplicit(poste,k))out[k]=derivVal(k,out,{poste});});return out;}
 export const posteDiff=poste=>Object.keys(PR[poste]||{}).filter(k=>k==='undo.credits'||PERMS.some(p=>p[0]===k)); // droits du poste qui s'écartent des défauts SCR
 export const defaultCredits=poste=>DEFAULT_CREDITS[poste]!==undefined?DEFAULT_CREDITS[poste]:0;
 export function posteCredits(poste){const o=PR[poste]||{};const v=o['undo.credits'];return typeof v==='number'&&isFinite(v)?Math.max(0,Math.round(v)):defaultCredits(poste);}
@@ -174,9 +260,12 @@ export function effectiveCredits(acc){if(!acc||acc.active===false)return 0;if(ac
 export function creditsOrigin(acc){if(!acc)return '';if(acc.admin)return 'illimités (administrateur)';const e=effectiveRights(acc);if(e['weld.admin'])return 'illimités (corrige les fiches)';if(!e['undo.own'])return 'aucune annulation';const pv=acc.rights&&acc.rights['undo.credits'];if(typeof pv==='number')return 'ajustement personnel';if(acc.type==='interim')return 'plafond intérimaire : toujours une demande au chef';return 'par le poste';}
 async function savePR(next){let where='appareil';if(A.state.cloudUser&&A.sync.setSetting){const err=await A.sync.setSetting('poste_rights',next);if(err)return {error:err};where='serveur';}
   PR=next;try{localStorage.setItem(PRKEY,JSON.stringify(PR));}catch(e){}prVer++;cache.key='';return {ok:true,where};}
-export async function setPosteRight(poste,key,val){const o={...(PR[poste]||{})};const b=!!(DEFAULT_RIGHTS[poste]||{})[key];if(val===null||!!val===b)delete o[key];else o[key]=!!val;const next={...PR};if(Object.keys(o).length)next[poste]=o;else delete next[poste];return savePR(next);}
+/* 14/12 : défaut d'un droit pour un poste — pour un droit DÉRIVÉ (pil.*, onglets), la règle d'aujourd'hui sur les autres droits du poste (avant : comparé à « non »,
+   un « Non » sur un dérivé qui vaut « oui » n'était jamais enregistré) */
+const posteDefault=(poste,key)=>DERIVK.has(key)?derivVal(key,posteRights(poste),{poste}):!!(DEFAULT_RIGHTS[poste]||{})[key];
+export async function setPosteRight(poste,key,val){const o={...(PR[poste]||{})};const b=posteDefault(poste,key);if(val===null||!!val===b)delete o[key];else o[key]=!!val;const next={...PR};if(Object.keys(o).length)next[poste]=o;else delete next[poste];return savePR(next);}
 /* 07/12 nuit (lot C) : plusieurs droits d'un poste en un seul enregistrement (accès par fonction : lecture + écriture) */
-export async function setPosteRightsMulti(poste,patch){const o={...(PR[poste]||{})};Object.entries(patch||{}).forEach(([key,val])=>{const b=!!(DEFAULT_RIGHTS[poste]||{})[key];if(val===null||!!val===b)delete o[key];else o[key]=!!val;});const next={...PR};if(Object.keys(o).length)next[poste]=o;else delete next[poste];return savePR(next);}
+export async function setPosteRightsMulti(poste,patch){const o={...(PR[poste]||{})};const B=Object.fromEntries(Object.keys(patch||{}).map(k=>[k,posteDefault(poste,k)]));Object.entries(patch||{}).forEach(([key,val])=>{const b=B[key];if(val===null||!!val===b)delete o[key];else o[key]=!!val;});const next={...PR};if(Object.keys(o).length)next[poste]=o;else delete next[poste];return savePR(next);}
 export async function resetPoste(poste){const next={...PR};delete next[poste];return savePR(next);}
 /* ---------- comptes ---------- */
 function migrateRights(r){if(!r||typeof r!=='object'||Array.isArray(r))return {};const o={...r};if(o['weld.steps']!==undefined){STEP_PERMS.forEach(k=>{if(o[k]===undefined)o[k]=!!o['weld.steps'];});delete o['weld.steps'];}delete o['accounts.manage'];if(o['undo.credits']!==undefined&&!(typeof o['undo.credits']==='number'&&isFinite(o['undo.credits'])))delete o['undo.credits'];return o;}
@@ -188,7 +277,7 @@ export function effectiveRights(acc){const out={};if(!acc||acc.active===false){P
   if(acc.admin){PERMS.forEach(([k])=>out[k]=true);return out;}
   const base=posteRights(acc.poste);const cap=TYPE_CAP[acc.type]||null;
   PERMS.forEach(([k])=>{let v=!!base[k];if(cap&&cap[k]===false)v=false;if(acc.rights&&acc.rights[k]!==undefined)v=!!acc.rights[k];out[k]=v;}); // un ajustement personnel passe au-dessus du plafond : c'est l'administrateur qui décide
-  Object.keys(DERIV).forEach(k=>{if(!(acc.rights&&acc.rights[k]!==undefined)&&!posteExplicit(acc.poste,k))out[k]=DERIV[k].some(x=>out[x]);}); /* 10/12 : dérivé des droits EFFECTIFS (plafond et ajustements compris) */
+  Object.keys(DERIV).forEach(k=>{if(!(acc.rights&&acc.rights[k]!==undefined)&&!posteExplicit(acc.poste,k))out[k]=derivVal(k,out,acc);}); /* 10/12 : dérivé des droits EFFECTIFS (plafond et ajustements compris) */
   return out;}
 // d'où vient un droit : admin · perso+ · perso- · plafond · poste · poste-
 export function rightOrigin(acc,k){if(!acc||acc.active===false)return 'inactif';if(acc.admin)return 'admin';if(acc.rights&&acc.rights[k]!==undefined)return acc.rights[k]?'perso+':'perso-';if(!posteRights(acc.poste)[k])return 'poste-';const cap=TYPE_CAP[acc.type];if(cap&&cap[k]===false)return 'plafond';return 'poste';}
@@ -439,11 +528,13 @@ const FN=[
  {id:'secu',t:'Sécurité : quart d\'heure, contrôles chantier, habilitations',r:null,w:'pil.secu',L:{lecture:'Non',ecriture:'Oui'}},
  {id:'com',t:'Communication interne : publier',r:null,w:'com.publier',L:{lecture:'Lit',ecriture:'Publie'},d:'Tout le monde lit. « Publie » : publie une info (actualités, résultats, événements).'},
 ];
+ONGLETS.forEach(([m,o,lab,,qui])=>FN.push({id:'ong_'+m+'_'+o,t:'Onglet « '+lab+' »',r:null,w:ongKey(m,o),L:{lecture:'Non',ecriture:'Oui'},d:'Sans réglage : '+qui+', comme avant. « Non » masque l\'onglet ; « Oui » l\'affiche (pour qui ouvre le module).'})); /* 14/12 (L37) */
 FN.forEach(f=>{f.g=((PERMS.find(p=>p[0]===(f.w||f.r))||[])[2])||'Autres';});
 /* 09/12 soir (Ethan, L20 : « le principe est vraiment bien mais il faut que ce soit classé par module, un peu mieux rangé ») : les fonctions RANGÉES PAR MODULE
    (l'ordre du menu des modules), et dans Tracé Chantier par thème ; les modules masqués ou non pris n'apparaissent pas. */
 const FN_MOD=[['chantier',[['Plan, dossier, conversation',['chantier','dossier','conv','taches']],['Soudures',['s1','s1for','s2','s3','s4','extra','transfer','corr','undo','undoval']],['Technique',['dh','hydro','stock','phasage','modifs']],['DOE et sécurité',['doe','qse']],['Administration du chantier',['versions','delete']]]],
   ['concepteur',[['',['tracer']]]],['pilotage',[['Planning & objectifs',['equipe','objectifs','agenda']],['Heures & production',['valider','prod','paie','gd','frais']],['Matériel & sécurité',['dem','secu']]]],['compagnon',[['',['pointer']]]],['rh',[['',['rh','abs','nav']]]],['commerce',[['',['affaires','prix']]]],['affaire',[['',['bdc','bdcTous']]]],['equipe',[['',['com']]]],['flotte',[['',['flotte']]]],['magasin',[['',['mag']]]]];
+Object.keys(ONG_MOD).forEach(m=>{const ids=ONGLETS.filter(x=>x[0]===m).map(x=>'ong_'+m+'_'+x[1]);const e=FN_MOD.find(x=>x[0]===m);if(e)e[1].push(['Onglets du module',ids]);else FN_MOD.push([m,[['Onglets du module',ids]]]);}); /* 14/12 (L37) */
 const fnModOf=id=>{for(const [m,G] of FN_MOD)for(const [,ids] of G)if(ids.includes(id))return m;return 'autres';};
 const FN_LAB={rien:'Rien',lecture:'Lecture',ecriture:'Écriture'};
 const fnShared=f=>f.r==='plan.view'&&f.id!=='chantier'; /* la lecture vient de « Voir les chantiers » */

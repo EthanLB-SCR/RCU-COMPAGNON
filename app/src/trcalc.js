@@ -64,8 +64,8 @@ export function trJours(q,ref,eq,v){if(!q||!ref||!Array.isArray(ref.dn))return n
     const d=n/cad;j+=d;if(x.approx)approx=true;lines.push({k:'soud',dn:num(r.dn),n,cad,v:vu,vDem:v,dnRef:x.r.dn,approx:!!x.approx,j:d});});
   Object.keys(q.ext||{}).forEach(t=>{const key=cadPanKey(t);if(!key)return;Object.keys(q.ext[t]||{}).forEach(dn=>{const n=num(q.ext[t][dn]);if(!n)return;const P=cadPan(ref,key,dn);if(!P||!(P.pan>0))return;const h=n*P.pan;const d=h/H;j+=d;if(P.approx)approx=true;lines.push({k:'ext',type:t,dn:num(dn),n,hPan:P.pan,h,t:P.t,approx:!!P.approx,j:d});});});
   return {j:j/eq,j1:j,eq,v,H,lines,approx,miss};}
-/* arrondi au demi-jour supérieur (affichage) */
-export const demiJ=j=>Math.max(0,Math.ceil(num(j)*2-1e-9)/2); /* 10/12 : jamais « -0 j » */
+/* affichage des jours de soudure : au dixième (14/12 : plus d'arrondi au demi-jour) */
+export const demiJ=j=>Math.max(0,Math.round(num(j)*10)/10); /* 14/12 (Ethan, Word du 10/12 L15 / L17 : « pourquoi tu arrondis les jours de soudure ? pas d'arrondi ») : au dixième, plus au demi-jour supérieur ; jamais « -0 j » */
 /* ═════════ 4 · PLANNING ═════════ */
 export const isoOf=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const dOf=s=>{if(!s)return null;const d=new Date(String(s)+'T00:00');return isFinite(d)?d:null;};
