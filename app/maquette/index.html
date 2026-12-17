@@ -112,7 +112,7 @@
   header .seg .btn{height:32px;border-radius:9px}header .seg .btn:hover{background:#fff}
   header .seg .btn.on{background:var(--nuit);color:#fff;box-shadow:var(--sh1)}
   .lbl .lx{display:none}.lbs{display:none}
-  @media (min-width:1640px){.lbl .lx{display:inline}}
+  @media (min-width:1760px){.lbl .lx{display:inline}} /* 17/12/2026 soir : 1640 → 1760 px, pour laisser « Vue 3D » écrit en entier entre 1640 et 1760 px (noms longs au-delà) */
   /* menus « Fond » et « ⋯ » */
   .popw{position:relative}
   header .btn .cnt{min-width:18px;height:18px;border-radius:9px;background:var(--violet);color:#fff;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}
@@ -183,6 +183,8 @@
   @media (max-width:1300px){header .seg{padding:2px}header .seg .btn{flex-direction:column;justify-content:center;gap:1px;height:36px;min-width:50px;width:auto;padding:0 6px;font-size:10px;line-height:11px;font-weight:600}
     header .seg .btn svg{width:17px;height:17px}header .seg .lbl{display:block}header #mOne .lbl{display:none}header #mOne .lbs{display:block}header #bOpenApp{padding:0 9px}}
   @media (max-width:1100px){header{flex-wrap:wrap}header #tbFond .lbl{display:none}}
+  /* 17/12/2026 soir : « Vue 3D » se replie de lui-même quand la barre est pleine (main.js) : « Vue 3D » → « 3D » → icône → caché (le 🧊 de la colonne de zoom reste) */
+  header #tb3d.c1 .lv{display:none}header #tb3d.c2 .lbl{display:none}header #tb3d.c3{display:none}
   /* bandeau étroit (même règle que l'appli, charte : « Tracé Concepteur » entier + logo de 112 px à 360 px, sans débordement) */
   @media (max-width:600px){.tbBand{gap:8px}.tbMod{font-size:clamp(17px,5.2vw,22px)}.tbCo{max-width:min(112px,21vw)}.tbCoImg{max-width:min(112px,21vw)}.tbCoTxt{max-width:min(112px,21vw);font-size:16px}}
   /* téléphone : barre sur plusieurs lignes, menus en feuille en bas de l'écran */
@@ -244,6 +246,8 @@
         <div class="popNote">Tous les plans, leur ordre et leur calage : onglet <button type="button" class="lnk" data-go-tab="fond">Fond</button> du panneau de droite.</div>
       </div>
     </div>
+    <!-- 17/12/2026 soir (Ethan : « franchement je n'arrive pas à trouver la 3D ») : la vue 3D a son bouton écrit en toutes lettres dans la barre, à côté de Fond (le 🧊 de la colonne de zoom reste) -->
+    <button class="btn" id="tb3d" type="button" title="vue 3D : voir et dessiner l'altimétrie (＋ Lyre verticale, ＋ Passage), tourner à la souris" aria-label="vue 3D"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/></svg><span class="lbl"><span class="lv">Vue </span>3D</span></button>
     <span class="sp"></span>
     <button class="btn" id="bOpenApp" title="ouvre l'appli">↗ Tracé</button>
     <button class="btn ico" id="bTuto" title="revoir le guide du traceur" aria-label="revoir le guide du traceur">?</button>

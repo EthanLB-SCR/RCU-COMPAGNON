@@ -64,6 +64,11 @@ export function trJours(q,ref,eq,v){if(!q||!ref||!Array.isArray(ref.dn))return n
     const d=n/cad;j+=d;if(x.approx)approx=true;lines.push({k:'soud',dn:num(r.dn),n,cad,v:vu,vDem:v,dnRef:x.r.dn,approx:!!x.approx,j:d});});
   Object.keys(q.ext||{}).forEach(t=>{const key=cadPanKey(t);if(!key)return;Object.keys(q.ext[t]||{}).forEach(dn=>{const n=num(q.ext[t][dn]);if(!n)return;const P=cadPan(ref,key,dn);if(!P||!(P.pan>0))return;const h=n*P.pan;const d=h/H;j+=d;if(P.approx)approx=true;lines.push({k:'ext',type:t,dn:num(dn),n,hPan:P.pan,h,t:P.t,approx:!!P.approx,j:d});});});
   return {j:j/eq,j1:j,eq,v,H,lines,approx,miss};}
+/* 17/12/2026 soir (Ethan : « pour tronçon, si on peut, avant export choisir d'arrondir au supérieur les nombres de jours de soudure, voire même faire + 1 aussi
+   sur certains tronçons ») — jours RETENUS = jours calculés à 1 équipe, arrondis au jour supérieur si l'option du chantier est cochée (P.jArr), + la marge du
+   tronçon en jours entiers (ph.jPlus). Sans option ni marge : les jours calculés, comme avant (au dixième). Le coefficient, le planning, « Caler la fin »
+   et les exports prennent les jours retenus ; le calcul détaillé garde les jours calculés. */
+export const jRetenu=(j1,arr,plus)=>{const j=Math.max(0,num(j1));const p=Math.max(0,Math.round(num(plus)));return (arr&&j>0?Math.ceil(j-1e-6):j)+p;};
 /* affichage des jours de soudure : au dixième (14/12 : plus d'arrondi au demi-jour) */
 export const demiJ=j=>Math.max(0,Math.round(num(j)*10)/10); /* 14/12 (Ethan, Word du 10/12 L15 / L17 : « pourquoi tu arrondis les jours de soudure ? pas d'arrondi ») : au dixième, plus au demi-jour supérieur ; jamais « -0 j » */
 /* ═════════ 4 · PLANNING ═════════ */

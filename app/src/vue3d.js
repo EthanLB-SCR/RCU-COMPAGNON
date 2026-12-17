@@ -11,6 +11,14 @@
    (90° lyre, 45° / 30° / 15° passage) dans la fiche ; clic sur une soudure ou un coude : sa fiche ; une soudure entre deux tubes se glisse le long du tube ;
    ↶ ↷ (Ctrl+Z / Ctrl+Y), Suppr. Tout passe par le moteur du Concepteur (comptage, soudures) : la vue se recharge après chaque modification.
 
+   17/12 soir (Ethan : « je dois pouvoir monter et descendre en altimétrie et glisser mes angles, réorienter mon coude en face, à gauche, à droite » — choix :
+   « profil en 3D, plan fixe ») — UNE POIGNÉE PAR COUDE : ◆ coudes du haut (glissent le long de la conduite), ● coudes du bas (le long + hauteur), ● central
+   (hauteur, et position si la lyre n'est pas posée sur un coin) ; AIMANT : une jambe de lyre 90° qui passe près d'un coin du plan s'y pose — la conduite
+   descend au coin et le coude part dans la nouvelle direction (moteur) ; « ⇕ Tronçon » : appuyer sur une conduite et tirer vers le bas ou le haut → tout le
+   tronçon entre ses deux coins descend / monte ; clic sur une conduite : fiche du tronçon (↓ Descendre / ↑ Monter) ; SOMMETS : carrés blancs, glissés à
+   l'horizontale (Dessus / Biais), comme au plan (edition.sommet). edition : + troncon(line, m, dir, H), sommet(line, i, x, y) ; lignes[].sommets ;
+   objets[].c1 / c2 (coins) et coins (textes de la fiche).
+
    ouvrirVue3D({titre, lignes:[{id, nom, prof, conds:[{c:'A'|'R', col, casing, p3:[[x,y,z]…], welds:[[x,y,z] | {p,id,txt,glisse}…], coudes:[{p,id,txt,obj}…], pv:[{p:[x,y,z], up}]}]}],
                 reperes:[{x, y, txt, kind, sid?}], objets:[{id, line, nom, A, H, W, m, dir, F, L, axe:[[x,y]…], txt, err:[…]}], focus:{x, y} | null, marque, selection,
                 profDefaut, relief, onClose, edition:{donnees, pick, ajouter, modifier, supprimer, coulisser, annuler, retablir, pk?}})
@@ -56,7 +64,7 @@ export function ouvrirVue3D(o){
   o=o||{};if(!cssOn&&typeof document!=='undefined'){const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);cssOn=true;}
   const ED=o.edition&&typeof o.edition.donnees==='function'?o.edition:null;
   // ---------- données (rechargées après chaque modification) ----------
-  let lignes=[],segs=[],welds=[],coudes=[],pvs=[],names=[],reps=[],objs=[],conds3=[],bb=[0,0,10,10],zmin=-1,zmax=0,hasGround=false,pd=null;
+  let lignes=[],segs=[],welds=[],coudes=[],pvs=[],names=[],reps=[],objs=[],conds3=[],soms=[],bb=[0,0,10,10],zmin=-1,zmax=0,hasGround=false,pd=null;
   const profOf=l=>l&&l.prof!=null&&l.prof!==''&&isFinite(+l.prof)?+l.prof:pd;
   function charger(D){D=D||{};lignes=(D.lignes||[]).filter(l=>l&&l.conds&&l.conds.length);
     pd=D.profDefaut!=null&&D.profDefaut!==''&&isFinite(+D.profDefaut)?+D.profDefaut:(o.profDefaut!=null&&o.profDefaut!==''&&isFinite(+o.profDefaut)?+o.profDefaut:null);
@@ -71,16 +79,19 @@ export function ouvrirVue3D(o){
       if(ci===0&&P.length>1){let Lp=0;for(let i=1;i<P.length;i++)Lp+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);let acc=0,m=P[0];for(let i=1;i<P.length;i++){const d=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);if(acc+d>=Lp/2&&d>0){const t=(Lp/2-acc)/d;m=[P[i-1][0]+(P[i][0]-P[i-1][0])*t,P[i-1][1]+(P[i][1]-P[i-1][1])*t,P[i-1][2]+(P[i][2]-P[i-1][2])*t];break;}acc+=d;}names.push({p:m,txt:l.nom||''});}});}); /* nom au milieu de la ligne (en plan) */
     if(!segs.length){b=[0,0,10,10];z0=-1;z1=0;}bb=b;zmin=z0;zmax=z1;
     reps=(D.reperes||[]).filter(r=>r&&isFinite(+r.x)&&isFinite(+r.y)).map(r=>{const sp=zSpan(+r.x,+r.y);const n=zNear(+r.x,+r.y);return {x:+r.x,y:+r.y,z:sp?(r.kind==='lyreV'||r.kind==='riser'?(sp[0]+sp[1])/2:sp[1]):(n?n.z:0),txt:r.txt||'',kind:r.kind||'',sid:r.sid||null,line:r.line||null};});
-    objs=(D.objets||[]).filter(ob=>ob&&ob.id!=null&&Array.isArray(ob.axe)&&ob.axe.length>1).map(ob=>{const l=lignes.find(x=>x.id===ob.line);return {...ob,dz:-(profOf(l)||0)};});}
+    objs=(D.objets||[]).filter(ob=>ob&&ob.id!=null&&Array.isArray(ob.axe)&&ob.axe.length>1).map(ob=>{const l=lignes.find(x=>x.id===ob.line);return {...ob,dz:-(profOf(l)||0)};});
+    soms=[];lignes.forEach(l=>(l.sommets||[]).forEach(q=>{if(!q||q.fixe||!isFinite(+q.x)||!isFinite(+q.y))return;soms.push({line:l.id,i:+q.i,x:+q.x,y:+q.y,z:zLigne(+q.x,+q.y,l.id),bout:!!q.bout});}));} /* 17/12 soir : sommets glissables */
   // z d'un point du plan : la conduite la plus proche (pour centrer un repère à sa vraie cote) ; jambes verticales ignorées (pas de direction en plan)
   function zNear(x,y){let best=null,d0=Infinity;segs.forEach(s=>{const vx=s.b[0]-s.a[0],vy=s.b[1]-s.a[1];const L2=vx*vx+vy*vy;if(L2<1e-6)return;let t=((x-s.a[0])*vx+(y-s.a[1])*vy)/L2;t=Math.max(0,Math.min(1,t));const px=s.a[0]+vx*t,py=s.a[1]+vy*t;const d=Math.hypot(x-px,y-py);if(d<d0-1e-6){d0=d;best={z:s.a[2]+(s.b[2]-s.a[2])*t,th:Math.atan2(vy,vx),d};}});return best;}
+  // 17/12 soir : cote d'un sommet de la ligne : la plus haute des conduites de CETTE ligne qui passent au plus près (au coin d'une descente : le haut de la jambe)
+  function zLigne(x,y,line){const c=[];segs.forEach(s2=>{if(s2.line!==line)return;const vx=s2.b[0]-s2.a[0],vy=s2.b[1]-s2.a[1];const L2=vx*vx+vy*vy;let t=L2?((x-s2.a[0])*vx+(y-s2.a[1])*vy)/L2:0;t=Math.max(0,Math.min(1,t));c.push({d:Math.hypot(x-(s2.a[0]+vx*t),y-(s2.a[1]+vy*t)),z:s2.a[2]+(s2.b[2]-s2.a[2])*t});});if(!c.length)return 0;const d0=Math.min(...c.map(q=>q.d));return Math.max(...c.filter(q=>q.d<=d0+0.35).map(q=>q.z));}
   // les repères à leur cote : la plus basse / la plus haute des conduites voisines (≤ 3 m), sinon la plus proche
   function zSpan(x,y){let lo=Infinity,hi=-Infinity;segs.forEach(({a,b})=>{const vx=b[0]-a[0],vy=b[1]-a[1];const L2=vx*vx+vy*vy;let t=L2?((x-a[0])*vx+(y-a[1])*vy)/L2:0;t=Math.max(0,Math.min(1,t));const d=Math.hypot(x-(a[0]+vx*t),y-(a[1]+vy*t));if(d<=3){lo=Math.min(lo,a[2],b[2]);hi=Math.max(hi,a[2],b[2]);}});return lo<=hi?[lo,hi]:null;}
   charger(o);
   // ---------- fenêtre ----------
   const el=document.createElement('div');el.className='v3d';el.setAttribute('role','dialog');el.setAttribute('aria-label','Vue 3D de l\'altimétrie');
   el.innerHTML=`<div class="v3h"><span class="v3t">🧊 Vue 3D${o.titre?' — '+esc(o.titre):''}</span>
-    ${ED?`<span class="v3g" role="group" aria-label="dessiner"><button class="add" data-e="lyre" title="poser une lyre verticale : choisis-la, puis clique la conduite à son endroit">＋ Lyre verticale</button><button class="add" data-e="passage" title="poser un passage (la conduite descend ou monte avec des coudes 45°, 30° ou 15°) : choisis-le, puis clique la conduite">＋ Passage</button><button data-e="undo" title="annuler la dernière modification (Ctrl+Z)" aria-label="annuler">↶</button><button data-e="redo" title="rétablir (Ctrl+Y)" aria-label="rétablir">↷</button></span>`:''}
+    ${ED?`<span class="v3g" role="group" aria-label="dessiner"><button class="add" data-e="lyre" title="poser une lyre verticale : choisis-la, puis clique la conduite à son endroit">＋ Lyre verticale</button><button class="add" data-e="passage" title="poser un passage (la conduite descend ou monte avec des coudes 45°, 30° ou 15°) : choisis-le, puis clique la conduite">＋ Passage</button><button class="add" data-e="troncon" title="descendre ou monter tout un tronçon entre deux coins : choisis, puis appuie sur une conduite et tire vers le bas ou le haut (aux coins, les coudes prennent le virage)">⇕ Tronçon</button><button data-e="undo" title="annuler la dernière modification (Ctrl+Z)" aria-label="annuler">↶</button><button data-e="redo" title="rétablir (Ctrl+Y)" aria-label="rétablir">↷</button></span>`:''}
     <span class="v3g" role="group" aria-label="point de vue"><button data-v="dessus" title="vu du dessus (comme le plan)">Dessus</button><button data-v="biais" title="vue de biais">Biais</button><button data-v="cote" title="de profil, perpendiculaire à la ligne au centre de la vue : la lyre verticale se lit comme un profil en long">Côté</button></span>
     <span class="v3g" role="group" aria-label="relief"><span class="cap">relief</span><button data-x="1">×1</button><button data-x="3">×3</button><button data-x="10">×10</button></span>
     <button data-a="centre" title="recentrer sur le point de départ">⌖</button><button class="x" data-a="fermer" title="fermer la vue 3D (Échap)" aria-label="fermer">✕</button></div>
@@ -96,7 +107,7 @@ export function ouvrirVue3D(o){
   const th0=nf&&nf.d<30?nf.th:0;
   let C=C0.slice(),yaw=0,pitch=Math.PI/2,ex=[1,3,10].includes(+o.relief)?+o.relief:3,s=1,pan={x:0,y:0},vue='biais',msg='';
   // édition : sélection, mode « poser », valeurs pendant un glisser, aperçu d'une soudure qui coulisse
-  let sel=o.selection!=null&&objs.some(x=>x.id===o.selection)?{kind:'obj',id:o.selection}:null,mode=null,tmp=null,wPrev=null,drag=null;
+  let sel=o.selection!=null&&objs.some(x=>x.id===o.selection)?{kind:'obj',id:o.selection}:null,mode=null,tmp=null,wPrev=null,drag=null,sPrev=null,trPrev=null;
   const fitS=()=>{if(f0)return Math.max(2,Math.min(W,H)/32);const dx=Math.max(5,bb[2]-bb[0]),dy=Math.max(5,bb[3]-bb[1]);return Math.max(0.05,Math.min(W/dx,H/dy)*0.8);};
   const setVue=v=>{vue=v;if(v==='dessus'){yaw=0;pitch=Math.PI/2;}else if(v==='cote'){const n=zNear(C[0],C[1]);yaw=-(n&&n.d<40?n.th:th0);pitch=6*RAD;}else{const n=zNear(C[0],C[1]);yaw=-(n&&n.d<40?n.th:th0)+35*RAD;pitch=32*RAD;}};
   const recentre=()=>{C=C0.slice();pan={x:0,y:0};s=fitS();};
@@ -115,6 +126,11 @@ export function ouvrirVue3D(o){
   const objSel=()=>sel&&sel.kind==='obj'?objs.find(x=>x.id===sel.id)||null:null;
   const cadrer=ob=>{if(!ob)return;const g=geo(ob);C=[(g.debut[0]+g.fin[0])/2,(g.debut[1]+g.fin[1])/2,(ob.dz||0)+g.zb/2];pan={x:0,y:0};const need=Math.min(W,H)/((+ob.F||+ob.W||3)+Math.abs(g.zb)*ex*0.6+6);if(s<need)s=Math.min(60,need);}; /* une lyre posée / choisie : centrée, assez grosse pour tirer ses poignées */
   const vals=ob=>tmp&&tmp.id===ob.id?tmp:ob;
+  // 17/12 soir : coins (sommets intérieurs) de l'axe d'une lyre, avec leur PK ; tronçon (entre deux sommets) sous un PK ; point du plan sous le doigt à une cote donnée
+  const pkSom=ob=>{const A=ob.axe;const out=[];let d=0;for(let i=1;i<A.length;i++){d+=Math.hypot(A[i][0]-A[i-1][0],A[i][1]-A[i-1][1]);if(i<A.length-1)out.push({i,pk:d,x:A[i][0],y:A[i][1]});}return out;};
+  const tronconDe=(line,m)=>{const l=lignes.find(x=>x.id===line);const S=l&&l.sommets;if(!S||S.length<2)return null;let acc=0;for(let j=1;j<S.length;j++){const d=Math.hypot(S[j].x-S[j-1].x,S[j].y-S[j-1].y);if(acc+d>=m-1e-9||j===S.length-1)return {line,nom:l.nom||'',m,a:j-1,b:j,n:S.length,A:[+S[j-1].x,+S[j-1].y],B:[+S[j].x,+S[j].y],L:d};acc+=d;}return null;};
+  const surPlan=(mx,my,z)=>{prep();if(sp<0.25)return null;const xr=(mx-W/2-pan.x)/s;const yr=((my-H/2-pan.y)/s+(z-C[2])*ex*cp)/sp;return [C[0]+cy*xr+sy*yr,C[1]-sy*xr+cy*yr];};
+  const coinTxt=(ob,k)=>{const c=(ob.coins||[]).find(x=>x.k===k&&x.ancre);return c?c.txt:'';};
   const nomObj=ob=>(+ob.A||90)>89.9?'Lyre verticale':'Passage';
   const weldsVisible=()=>s>=7||(ED&&s>=4);
   function draw(){size();prep();let h='';const k=s;
@@ -144,20 +160,31 @@ export function ouvrirVue3D(o){
     // repères ⇅
     reps.forEach(r=>{if(sel&&sel.kind==='obj'&&r.sid===sel.id)return; /* la lyre qu'on règle a son étiquette à elle */const a=P(r.x,r.y,r.z);if(a[0]<-30||a[0]>W+30||a[1]<-30||a[1]>H+30)return;const f=fog(r.x,r.y);h+=`<g class="v3rep"${f<1?' opacity=".3"':''}><circle cx="${r1(a[0])}" cy="${r1(a[1])}" r="11" fill="${VUE3D_COUL}" stroke="#fff" stroke-width="2"/><text x="${r1(a[0])}" y="${r1(a[1]+4.5)}" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">⇅</text><text x="${r1(a[0]+15)}" y="${r1(a[1]-9)}" font-size="12.5" font-weight="600" fill="${VUE3D_COUL}" stroke="#fff" stroke-width="3.5" paint-order="stroke">${esc(r.txt)}</text></g>`;});
     // édition : poignées des lyres / passages (● fond), gabarit et poignées ◆ de celle qu'on règle
+    // 17/12 soir : tronçon choisi (fiche) ou tiré (⇕ Tronçon) : surligné, gabarit de la descente
+    if(ED&&sel&&sel.kind==='tube'){const t=sel.t;const a=P(t.A[0],t.A[1],sel.z),b=P(t.B[0],t.B[1],sel.z);h+=`<path d="M${r1(a[0])} ${r1(a[1])}L${r1(b[0])} ${r1(b[1])}" stroke="${VUE3D_COUL}" stroke-width="14" stroke-linecap="round" opacity=".28"/>`;}
+    if(trPrev){const t=trPrev;const A0=t.A,B0=t.B;const q=[[A0[0],A0[1],t.z],[A0[0],A0[1],t.z+t.zb],[B0[0],B0[1],t.z+t.zb],[B0[0],B0[1],t.z]].map(x=>P(...x));h+=`<path d="M${q.map(x=>r1(x[0])+' '+r1(x[1])).join('L')}" fill="none" stroke="${VUE3D_COUL}" stroke-width="3.5" stroke-dasharray="8 5"/>`;const c=P((A0[0]+B0[0])/2,(A0[1]+B0[1])/2,t.z+t.zb);h+=`<text x="${r1(c[0])}" y="${r1(c[1]+22)}" font-size="13.5" font-weight="700" text-anchor="middle" fill="${VUE3D_COUL}" stroke="#fff" stroke-width="4" paint-order="stroke">${t.zb<0?'↓':'↑'} ${fmt(Math.abs(t.zb))} m sur ${fmt(t.L)} m</text>`;}
+    // édition : poignées des lyres / passages (● fond) ; celle qu'on règle : gabarit, une poignée par coude (◆ haut, ● bas), ● central, coins
     if(ED)objs.forEach(ob=>{const on=sel&&sel.kind==='obj'&&sel.id===ob.id;const v=vals(ob);const g=geo(ob,v);
       if(on){const pts=g.gab.map(q=>P(...q));h+=`<path d="M${pts.map(q=>r1(q[0])+' '+r1(q[1])).join('L')}" fill="none" stroke="${VUE3D_COUL}" stroke-width="3" stroke-dasharray="7 5" opacity=".9"/>`;
-        [g.debut,g.fin].forEach(q=>{const a=P(...q);h+=`<path class="v3h-bout" d="M${r1(a[0])} ${r1(a[1]-10)}L${r1(a[0]+10)} ${r1(a[1])}L${r1(a[0])} ${r1(a[1]+10)}L${r1(a[0]-10)} ${r1(a[1])}Z" fill="${VUE3D_COUL}" stroke="#fff" stroke-width="2"/>`;});
-        const a=P(...g.bas);h+=`<circle class="v3h-bas" cx="${r1(a[0])}" cy="${r1(a[1])}" r="11" fill="${VUE3D_COUL}" stroke="#fff" stroke-width="2.5"/><text x="${r1(a[0]+16)}" y="${r1(a[1]+22)}" font-size="13" font-weight="700" fill="${VUE3D_COUL}" stroke="#fff" stroke-width="4" paint-order="stroke">${v.dir==='up'?'↑':'↓'} ${fmt(+v.H)} m · W ${fmt(+v.W)} m · ${fmt(+v.A||90)}° · PK ${fmt(+v.m)}</text>`;}
+        if(tmp&&tmp.id===ob.id&&tmp.snap){const a=P(tmp.snap.x,tmp.snap.y,ob.dz||0);h+=`<circle cx="${r1(a[0])}" cy="${r1(a[1])}" r="19" fill="none" stroke="#f0a500" stroke-width="3" stroke-dasharray="5 3"/><text x="${r1(a[0]+22)}" y="${r1(a[1]-14)}" font-size="12.5" font-weight="700" fill="#9a6400" stroke="#fff" stroke-width="3.5" paint-order="stroke">coin du sommet ${tmp.snap.i}</text>`;}
+        [[g.debut,v.c1],[g.fin,v.c2]].forEach(([q,c])=>{const a=P(...q);h+=`<path class="v3h-bout" d="M${r1(a[0])} ${r1(a[1]-10)}L${r1(a[0]+10)} ${r1(a[1])}L${r1(a[0])} ${r1(a[1]+10)}L${r1(a[0]-10)} ${r1(a[1])}Z" fill="${VUE3D_COUL}" stroke="${c?'#f0a500':'#fff'}" stroke-width="${c?3:2}"/>`;});
+        [g.gab[1],g.gab[2]].forEach(q=>{const a=P(...q);h+=`<circle class="v3h-coude" cx="${r1(a[0])}" cy="${r1(a[1])}" r="7.5" fill="${VUE3D_COUL}" stroke="#fff" stroke-width="2"/>`;});
+        const a=P(...g.bas);h+=`<circle class="v3h-bas" cx="${r1(a[0])}" cy="${r1(a[1])}" r="11" fill="#fff" stroke="${VUE3D_COUL}" stroke-width="4"/><text x="${r1(a[0])}" y="${r1(a[1]+(v.dir==='up'?-24:36))}" text-anchor="middle" font-size="13" font-weight="700" fill="${VUE3D_COUL}" stroke="#fff" stroke-width="4" paint-order="stroke">${v.dir==='up'?'↑':'↓'} ${fmt(+v.H)} m · W ${fmt(+v.W)} m · ${fmt(+v.A||90)}° · PK ${fmt(+v.m)}</text>`;} /* 17/12 soir : sous le ○ (à côté, elle cachait le ● du coude de fin) */
       else{const a=P(...g.bas);h+=`<circle cx="${r1(a[0])}" cy="${r1(a[1])}" r="8" fill="#fff" stroke="${VUE3D_COUL}" stroke-width="3"/>`;}});
+    // 17/12 soir : sommets (carrés blancs), glissés à l'horizontale ; aperçu du sommet tiré
+    const obS=objSel(),cachés=obS?[obS.c1,obS.c2].filter(Boolean):[]; /* coin portant une jambe de la lyre choisie : le ◆ de son coude suffit (le sommet se glisse lyre désélectionnée) */
+    if(ED&&s>=2.5&&pitch>0.35)soms.forEach(q=>{if(fog(q.x,q.y)<1||(q.line===(obS&&obS.line)&&cachés.some(c=>Math.hypot(c[0]-q.x,c[1]-q.y)<1e-3)))return;const dg=drag&&drag.kind==='som'&&drag.s===q&&sPrev;const x=dg?sPrev.x:q.x,y=dg?sPrev.y:q.y;const a=P(x,y,q.z);if(a[0]<-10||a[0]>W+10||a[1]<-10||a[1]>H+10)return;
+      if(dg){const l=lignes.find(z=>z.id===q.line);const S=(l&&l.sommets)||[];[S[q.i-1],S[q.i+1]].forEach(nb=>{if(!nb)return;const b=P(+nb.x,+nb.y,q.z);h+=`<path d="M${r1(b[0])} ${r1(b[1])}L${r1(a[0])} ${r1(a[1])}" stroke="${VUE3D_COUL}" stroke-width="2.5" stroke-dasharray="6 4"/>`;});}
+      const on=dg||(sel&&sel.kind==='som'&&sel.line===q.line&&sel.i===q.i);h+=`<rect class="v3som" x="${r1(a[0]-5.5)}" y="${r1(a[1]-5.5)}" width="11" height="11" rx="2" fill="${on?'#f0c76a':'#fff'}" stroke="#2b2e33" stroke-width="1.6"/>`;});
     // point de départ (repère cliqué)
     if(f0&&o.marque&&!sel){const a=P(C0[0],C0[1],C0[2]);h+=`<circle cx="${r1(a[0])}" cy="${r1(a[1])}" r="20" fill="none" stroke="${VUE3D_COUL}" stroke-width="2" stroke-dasharray="5 4" opacity=".75"/>`;}
     if(!segs.length)h+=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="15" fill="#6b6860">Rien à montrer en 3D : aucune conduite.</text>`;
     svg.innerHTML=h;svg.classList.toggle('ajout',!!mode);
     el.querySelectorAll('.v3h [data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===vue));el.querySelectorAll('.v3h [data-x]').forEach(b=>b.classList.toggle('on',+b.dataset.x===ex)); /* seulement les boutons du bandeau (la fiche a ses propres data-v) */
-    el.querySelectorAll('[data-e="lyre"],[data-e="passage"]').forEach(b=>b.classList.toggle('on',b.dataset.e===mode));
+    el.querySelectorAll('[data-e="lyre"],[data-e="passage"],[data-e="troncon"]').forEach(b=>b.classList.toggle('on',b.dataset.e===mode));
     const kg=el.querySelector('.v3kg span');if(kg)kg.textContent=hasGround?'sol (terrain)':'niveau des conduites';
     const prf=[...new Set(lignes.map(profOf).filter(v=>v!=null))];
-    info.innerHTML=(msg?`<b>${esc(msg)}</b><br>`:'')+(mode?`<b>Clique sur la conduite à l'endroit ${mode==='passage'?'du passage':'de la lyre'} (Échap : annuler).</b> `:'')+`Relief <b>×${ex}</b>${ex>1?' (hauteurs exagérées)':''} · ${hasGround?`terrain naturel, conduites à ${prf.length===1?fmt(prf[0])+' m':'leur profondeur de pose'}`:'grille au niveau des conduites'} · glisser : tourner · 2 doigts / molette : zoom · Maj+glisser : déplacer`;}
+    info.innerHTML=(msg?`<b>${esc(msg)}</b><br>`:'')+(mode==='troncon'?`<b>Appuie sur une conduite et tire vers le bas ou le haut : tout le tronçon entre ses deux coins suit (clic simple : 2 m vers le bas ; Échap : annuler).</b> `:mode?`<b>Clique sur la conduite à l'endroit ${mode==='passage'?'du passage':'de la lyre'} (Échap : annuler).</b> `:'')+`Relief <b>×${ex}</b>${ex>1?' (hauteurs exagérées)':''} · ${hasGround?`terrain naturel, conduites à ${prf.length===1?fmt(prf[0])+' m':'leur profondeur de pose'}`:'grille au niveau des conduites'} · glisser : tourner · 2 doigts / molette : zoom · Maj+glisser : déplacer`;}
   let raf=0;const later=()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;draw();});};
   // ---------- fiche (panneau) : lyre / passage, soudure, coude ----------
   function panneau(){if(!ED){pane.classList.remove('show');return;}let h='';
@@ -167,11 +194,17 @@ export function ouvrirVue3D(o){
       <div class="row"><span class="cap">coudes</span>${As.map(a=>`<button data-p="A" data-v="${a}" class="${Math.abs(a-A)<0.05?'on':''}" title="${a===90?'lyre verticale (jambes verticales)':'passage (jambes inclinées)'}">${a}°</button>`).join('')}</div>
       <div class="row"><label>H <input data-p="H" type="number" step="0.05" min="0.2" value="${(+ob.H).toFixed(2)}"> m</label><label>W <input data-p="W" type="number" step="0.05" min="0.3" value="${(+ob.W).toFixed(2)}"> m</label><label>PK <input data-p="m" type="number" step="0.05" min="0" value="${(+ob.m).toFixed(2)}"> m</label></div>
       <div class="row"><button data-p="del" class="danger">🗑 Supprimer</button></div>
+      ${(ob.coins||[]).map(c=>`<div class="row"><span style="flex:1 1 200px;${c.ancre?`color:${VUE3D_COUL};font-weight:600`:''}">${c.ancre?'⟳ ':''}${esc(c.txt)}</span><button data-p="coin" data-k="${c.k}" data-i="${c.ancre?-1:c.i}">${c.ancre?'Décrocher':'Poser sur le coin'}</button></div>`).join('')}
       ${(ob.err||[]).map(t=>`<div class="err">${esc(t)}</div>`).join('')}
-      <div class="note">À la souris : ● le fond (hauteur, et position le long de la ligne) ; ◆ les bouts (largeur). ${A>89.9?'Lyre : 4 coudes 90°, jambes verticales.':'Passage : 4 coudes '+fmt(A)+'°, jambes inclinées ; '+fmt(+ob.F||0)+' m de long en plan.'} H d'axe à axe.</div>`;}
+      <div class="note">À la souris : ◆ coudes du haut (la jambe glisse le long de la conduite), ● coudes du bas (glisse + hauteur), ○ central : hauteur${ob.c1||ob.c2?'':', et position'}. ${A>89.9?'Une jambe qui passe près d\'un coin s\'y pose : la conduite descend au coin et le coude part dans la nouvelle direction. Lyre : 4 coudes 90°, jambes verticales.':'Passage : 4 coudes '+fmt(A)+'°, jambes inclinées ; '+fmt(+ob.F||0)+' m de long en plan.'} H d'axe à axe.</div>`;}
     else if(sel&&sel.kind==='weld'){const w=welds.find(x=>x.id===sel.id);if(w)h=`<div class="t"><b>Soudure ${esc(w.id||'')}</b><button data-p="desel" aria-label="fermer la fiche">✕</button></div><div class="note" style="color:#22252a">${esc(w.txt)}</div><div class="note">${w.glisse?'↔ Entre deux tubes : glisse le rond le long du tube pour la déplacer (soudure coulissée, les barres se recalculent).':'Contre une pièce (coude, té, vanne…) : elle suit la pièce, elle ne coulisse pas.'}</div>`;}
     else if(sel&&sel.kind==='coude'){const c=coudes.find(x=>x.id===sel.id&&x.line===sel.line);if(c){const ob2=c.obj?objs.find(x=>x.id===c.obj):null;h=`<div class="t"><b>Coude ${esc(c.id||'')}</b><button data-p="desel" aria-label="fermer la fiche">✕</button></div><div class="note" style="color:#22252a">${esc(c.txt)}</div>${ob2?`<div class="row"><button data-p="objsel" data-v="${esc(ob2.id)}" class="on">⇅ Régler ${(+ob2.A||90)>89.9?'la lyre':'le passage'} (sens, angle des coudes, H, W)</button></div>`:'<div class="note">Coude en plan : il s\'oriente sur le plan 2D (glisser son sommet).</div>'}`;}}
-    else h=`<div class="note" style="margin-top:0">${mode?`Clique sur la conduite à l'endroit ${mode==='passage'?'du passage':'de la lyre'}.`:'« ＋ Lyre verticale » ou « ＋ Passage », puis clic sur une conduite. Clic sur un ● violet : régler une lyre / un passage. Clic sur une soudure ou un coude (zoome) : sa fiche.'}</div>`;
+    else if(sel&&sel.kind==='tube'){const t=sel.t;h=`<div class="t"><b>Tronçon — ${esc(t.nom)}</b><button data-p="desel" aria-label="fermer la fiche">✕</button></div>
+      <div class="note" style="color:#22252a">${t.a>0?'du sommet '+t.a:'du départ'} ${t.b<t.n-1?'au sommet '+t.b:'à la fin'} · ${fmt(t.L)} m${t.a===0||t.b===t.n-1?' (côté bout de ligne, la jambe se pose un peu avant le bout)':''}</div>
+      <div class="row"><button data-p="tr" data-v="down" class="on">↓ Descendre ce tronçon</button><button data-p="tr" data-v="up">↑ Monter</button><label>de <input data-p="trH" type="number" step="0.05" min="0.2" value="2.00"> m</label></div>
+      <div class="note">Les deux coudes de chaque jambe se créent ; aux coins, le coude du bas prend le virage (pas de coude en plus). Ensuite : glisse les coudes à la souris. Ou « ⇕ Tronçon » puis tire la conduite.</div>`;}
+    else if(sel&&sel.kind==='som'){const l=lignes.find(x=>x.id===sel.line);h=`<div class="t"><b>Sommet ${sel.i} — ${esc(l&&l.nom||'')}</b><button data-p="desel" aria-label="fermer la fiche">✕</button></div><div class="note" style="color:#22252a">Glisse le carré blanc pour déplacer le sommet à l'horizontale (vue Dessus ou Biais) : aimant d'angle comme au plan ; les pièces gardent leur place, une jambe de lyre posée sur ce coin suit.</div>`;}
+    else h=`<div class="note" style="margin-top:0">${mode==='troncon'?'Appuie sur une conduite et tire-la vers le bas ou le haut.':mode?`Clique sur la conduite à l'endroit ${mode==='passage'?'du passage':'de la lyre'}.`:'« ＋ Lyre verticale » ou « ＋ Passage », puis clic sur une conduite. « ⇕ Tronçon » : tire une conduite vers le bas ou le haut, tout le tronçon entre deux coins suit. Clic sur une conduite : son tronçon ; sur un ● violet : régler une lyre / un passage ; les carrés blancs (sommets) se glissent. Clic sur une soudure ou un coude (zoome) : sa fiche.'}</div>`;
     pane.innerHTML=h;pane.classList.add('show');}
   function recharger(){if(!ED)return;let D=null;try{D=ED.donnees();}catch(e){msg='Erreur : '+(e&&e.message||e);}if(D)charger(D);if(sel&&sel.kind==='obj'&&!objs.some(x=>x.id===sel.id))sel=null;if(sel&&sel.kind==='weld'&&!welds.some(x=>x.id===sel.id))sel=null;panneau();later();}
   const res=r=>{if(r&&r.err){msg=r.err;return false;}if(r&&r.msg)msg=r.msg;return true;};
@@ -180,68 +213,100 @@ export function ouvrirVue3D(o){
   const rect=()=>svg.getBoundingClientRect();
   function surConduite(mx,my,k3){prep();let best=null,bd=k3==null?24:1e9;segs.forEach(sg=>{if(k3!=null&&sg.k3!==k3)return;const a=P(...sg.a),b=P(...sg.b);const vx=b[0]-a[0],vy=b[1]-a[1];const L2=vx*vx+vy*vy;let t=L2?((mx-a[0])*vx+(my-a[1])*vy)/L2:0;t=Math.max(0,Math.min(1,t));const d=Math.hypot(mx-(a[0]+vx*t),my-(a[1]+vy*t));if(d<bd){bd=d;best={x:sg.a[0]+(sg.b[0]-sg.a[0])*t,y:sg.a[1]+(sg.b[1]-sg.a[1])*t,z:sg.a[2]+(sg.b[2]-sg.a[2])*t,line:sg.line,k3:sg.k3};}});return best;}
   function sous(mx,my){prep();
-    const ob=objSel();if(ED&&ob){const g=geo(ob,vals(ob));for(const [k,q] of [['bas',g.bas],['debut',g.debut],['fin',g.fin]]){const a=P(...q);if(Math.hypot(a[0]-mx,a[1]-my)<=20)return {kind:'hdl',h:k,ob,g};}}
+    const ob=objSel();if(ED&&ob){const g=geo(ob,vals(ob));let best=null,bd=20;for(const [k,q] of [['k2',g.gab[1]],['k3',g.gab[2]],['bas',g.bas],['debut',g.debut],['fin',g.fin]]){const a=P(...q);const d=Math.hypot(a[0]-mx,a[1]-my);if(d<bd-0.5){bd=d;best=k;}}if(best)return {kind:'hdl',h:best,ob,g};} /* 17/12 soir : une poignée par coude, la plus proche */
     if(ED)for(const o2 of objs){const g=geo(o2);const a=P(...g.bas);if(Math.hypot(a[0]-mx,a[1]-my)<=18)return {kind:'obj',ob:o2,g};}
+    if(ED&&s>=2.5&&pitch>0.35){const obS=objSel(),cachés=obS?[obS.c1,obS.c2].filter(Boolean):[];let best=null,bd=10;soms.forEach(q=>{if(fog(q.x,q.y)<1||(q.line===(obS&&obS.line)&&cachés.some(c=>Math.hypot(c[0]-q.x,c[1]-q.y)<1e-3)))return;const a=P(q.x,q.y,q.z);const d=Math.hypot(a[0]-mx,a[1]-my);if(d<bd){bd=d;best=q;}});if(best)return {kind:'som',s:best};} /* 17/12 soir : sommets */
     if(weldsVisible()){let best=null,bd=13;welds.forEach(w=>{const a=P(...w.p);const d=Math.hypot(a[0]-mx,a[1]-my);if(d<bd){bd=d;best=w;}});if(best)return {kind:'weld',w:best};}
     if(ED&&s>=7){let best=null,bd=12;coudes.forEach(c=>{const a=P(...c.p);const d=Math.hypot(a[0]-mx,a[1]-my);if(d<bd){bd=d;best=c;}});if(best)return {kind:'coude',c:best};}
     {let best=null,bd=26;reps.forEach(r=>{const a=P(r.x,r.y,r.z);const d=Math.hypot(a[0]-mx,a[1]-my);if(d<bd){bd=d;best=r;}});if(best)return {kind:'rep',r:best};}
     return null;}
-  // glisser une poignée : déplacement écran → hauteur (verticale) et PK (le long de la ligne)
-  function majPoignee(ev){const dg=drag;const mx=ev.clientX-dg.x0,my=ev.clientY-dg.y0;prep();const ob=dg.ob,v0=dg.v0;
-    const th=dg.h==='bas'?dg.g.thB:dg.h==='debut'?dg.g.thD:dg.g.thF;const d=[Math.cos(th),Math.sin(th)];
-    const Sd=[(d[0]*cy-d[1]*sy)*s,((d[0]*sy+d[1]*cy)*sp)*s];const Szy=-ex*cp*s;const n2=Sd[0]*Sd[0]+Sd[1]*Sd[1];let dm=0,dz=0;dg.hint='';
-    if(dg.h==='bas'){if(Math.abs(Szy)<0.12*s*ex){dm=n2>1e-6?(mx*Sd[0]+my*Sd[1])/n2:0;dg.hint='Vu de dessus, la hauteur ne se tire pas : passe en Biais ou Côté.';}
-      else if(Math.abs(Sd[0])<0.15*s){dz=my/Szy;}else{dm=mx/Sd[0];dz=(my-dm*Sd[1])/Szy;}}
-    else dm=n2>1e-6?(mx*Sd[0]+my*Sd[1])/n2:0;
-    const sn=(x,q)=>Math.round(x/q)*q;let Hh=+v0.H,Wd=+v0.W,m=+v0.m,dir=v0.dir;const A=+v0.A||90;
-    if(dg.h==='bas'){let zb=(v0.dir==='up'?1:-1)*(+v0.H)+dz;zb=sn(zb,0.05);if(Math.abs(zb)<0.2)zb=zb>0||(zb===0&&v0.dir==='up')?0.2:-0.2;dir=zb>0?'up':'down';Hh=Math.abs(zb);m=sn(+v0.m+dm,0.05);}
-    else if(dg.h==='debut'){const dd=sn(dm,0.05);m=+v0.m+dd;Wd=+v0.W-dd;if(Wd<0.3){m-=0.3-Wd;Wd=0.3;}if(m<0){Wd+=m;m=0;}}
-    else Wd=Math.max(0.3,sn(+v0.W+dm,0.05));
-    const F=Wd+(A>89.9?0:2*Hh/Math.tan(A*RAD));const Lmax=+ob.L||1e9;if(m+F>Lmax){if(dg.h==='fin')Wd=Math.max(0.3,Wd-(m+F-Lmax));else m=Math.max(0,Lmax-F);}m=Math.max(0,m);
-    tmp={id:ob.id,A,H:+Hh.toFixed(3),W:+Wd.toFixed(3),m:+m.toFixed(3),dir};msg=dg.hint||'';}
+  // glisser une poignée — 17/12 soir : la poignée suit le doigt sur le « rideau » vertical de l'axe de sa ligne (projection orthographique : écran = S_A + t·D + Δz·V,
+  // résolu segment par segment) → PK et cote exacts, même passé un coin (avant : une seule direction, fausse dès qu'on tournait). ◆ debut / fin = coudes du haut
+  // (la jambe glisse) ; ● k2 / k3 = coudes du bas (la jambe glisse + hauteur) ; ○ bas = hauteur (+ position si la lyre n'est posée sur aucun coin) ;
+  // aimant : une jambe de lyre 90° à moins de max(0,4 m ; 18 px) d'un coin s'y pose (c1 / c2 = le sommet) ; tirée ailleurs, elle quitte son coin.
+  function surRideau(ob,tx,ty,z0,avecZ,pk0){const A=ob.axe;const v=-ex*cp*s;const cands=[];let acc=0;
+    for(let i=1;i<A.length;i++){const a=A[i-1],b=A[i];const L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1e-6)continue;const Sa=P(a[0],a[1],z0),Sb=P(b[0],b[1],z0);const D=[Sb[0]-Sa[0],Sb[1]-Sa[1]];const R=[tx-Sa[0],ty-Sa[1]];const nD=Math.hypot(D[0],D[1]);
+      let t,dz=0;if(avecZ&&Math.abs(v)>1e-6)t=Math.abs(D[0])>0.2*nD?R[0]/D[0]:(pk0-acc)/L; /* conduite verticale à l'écran : la position reste, la hauteur suit */else t=nD>1e-9?(R[0]*D[0]+R[1]*D[1])/(nD*nD):0;
+      const tc=Math.max(0,Math.min(1,t));if(avecZ&&Math.abs(v)>1e-6)dz=(R[1]-tc*D[1])/v;const ex2=Sa[0]+tc*D[0]-tx,ey2=Sa[1]+tc*D[1]+dz*v-ty;cands.push({pk:acc+tc*L,dz,res:Math.hypot(ex2,ey2)});acc+=L;}
+    if(!cands.length)return null;const r0=Math.min(...cands.map(c=>c.res));const ok=cands.filter(c=>c.res<=r0+2);ok.sort((a,b)=>Math.abs(a.pk-pk0)-Math.abs(b.pk-pk0));return ok[0];}
+  function majPoignee(ev){const dg=drag;prep();const ob=dg.ob,v0=dg.v0;const h=dg.h;const r=rect();const tx=ev.clientX-r.left+dg.off[0],ty=ev.clientY-r.top+dg.off[1];
+    const j1=h==='debut'||h==='k2',j2=h==='fin'||h==='k3',bas=h==='k2'||h==='k3'||h==='bas';dg.hint='';
+    const sn=(x,q)=>Math.round(x/q)*q;const A=+v0.A||90;const vert=A>89.9;let Hh=+v0.H,Wd=+v0.W,m=+v0.m,dir=v0.dir;let c1=v0.c1||null,c2=v0.c2||null,snap=null;
+    const zb0=(v0.dir==='up'?1:-1)*(+v0.H);const dz0=ob.dz||0;const plat=Math.abs(ex*cp*s)<0.12*s*ex;
+    const q=surRideau(ob,tx,ty,bas?dz0+zb0:dz0,bas&&!plat,dg.pk);if(!q)return;dg.pk=q.pk;
+    if(bas){if(plat)dg.hint='Vu de dessus, la hauteur ne se tire pas : passe en Biais ou Côté.';else{let zb=sn(zb0+q.dz,0.05);if(Math.abs(zb)<0.2)zb=zb>0||(zb===0&&v0.dir==='up')?0.2:-0.2;dir=zb>0?'up':'down';Hh=Math.abs(zb);}}
+    const Lp=vert?0:Hh/Math.tan(A*RAD);const tol=Math.max(0.4,18/s);const pk=sn(q.pk,0.05);const coin=x=>vert?pkSom(ob).filter(c=>Math.abs(c.pk-x)<=tol).sort((a,b)=>Math.abs(a.pk-x)-Math.abs(b.pk-x))[0]:null;
+    if(h==='bas'){if(c1||c2){if(Math.abs(q.pk-dg.pk0)>0.5)dg.hint='Posée sur un coin : le ○ central ne règle que la hauteur — glisse ses coudes (◆ ●) pour la déplacer.';}else m=sn(q.pk-Lp-(+v0.W)/2,0.05);}
+    else if(j1){const fin=+v0.m+(+v0.W);m=h==='k2'?pk-Lp:pk;const k=coin(m);if(k&&fin-k.pk>=0.3){m=k.pk;snap=k;c1=[k.x,k.y];}else c1=null;
+      Wd=fin-m;if(Wd<0.3){m-=0.3-Wd;Wd=0.3;c1=null;snap=null;}if(m<0){Wd+=m;m=0;}}
+    else if(j2){let fin=h==='k3'?pk+Lp:pk;const k=coin(fin);if(k&&k.pk-(+v0.m)>=0.3){fin=k.pk;snap=k;c2=[k.x,k.y];}else c2=null;Wd=Math.max(0.3,fin-(+v0.m)-2*Lp);}
+    const F=Wd+2*Lp;const Lmax=+ob.L||1e9;if(m+F>Lmax){if(j2)Wd=Math.max(0.3,Wd-(m+F-Lmax));else m=Math.max(0,Lmax-F);}m=Math.max(0,m);
+    if(snap)dg.hint=`Coin du sommet ${snap.i} : relâche, la jambe s'y pose et son coude prend le virage.`;else if(!vert&&(j1||j2))dg.hint=dg.hint||'Passage : une jambe inclinée ne se pose pas sur un coin (en 90°, si).';
+    tmp={id:ob.id,A,H:+Hh.toFixed(3),W:+Wd.toFixed(3),m:+m.toFixed(3),dir,c1,c2,snap};msg=dg.hint||'';}
+  // 17/12 soir : glisser un sommet (à l'horizontale, à sa cote) ; tirer un tronçon (vertical à l'écran → H)
+  function majSommet(ev){const dg=drag;const r=rect();if(pitch<0.35){sPrev=null;msg='De côté, un sommet ne se glisse pas : passe en Dessus ou en Biais.';return;}const q=surPlan(ev.clientX-r.left,ev.clientY-r.top,dg.s.z);if(!q)return;sPrev={x:q[0]+dg.off[0],y:q[1]+dg.off[1]};msg=`Sommet ${dg.s.i} : relâche pour le poser (aimant d'angle, comme au plan).`;}
+  function majTroncon(ev){const dg=drag;prep();const my=ev.clientY-dg.y0;const Szy=-ex*cp*s;if(Math.abs(Szy)<0.12*s*ex){trPrev=null;msg='Vu de dessus : tire en Biais ou Côté (un clic simple : 2 m vers le bas).';return;}
+    let zb=Math.round(my/Szy/0.05)*0.05;if(Math.abs(zb)<0.2){trPrev=null;msg='Tire plus loin : 0,20 m au moins.';return;}trPrev={...dg.tr,zb};msg=`Tronçon ${zb<0?'↓':'↑'} ${fmt(Math.abs(zb))} m : relâche pour le poser.`;}
+  function finirTroncon(dg,t){let r=null;try{r=ED.troncon(dg.tr.line,dg.tr.m,t?(t.zb>0?'up':'down'):'down',t?Math.abs(t.zb):null);}catch(e){r={err:String(e&&e.message||e)};}mode=null;trPrev=null;
+    if(res(r)&&r&&r.id){recharger();sel={kind:'obj',id:r.id};cadrer(objSel());panneau();later();}else{panneau();later();}}
+  const tronconSous=(q)=>{let pk=null;try{pk=ED.pk?ED.pk(q.line,q.x,q.y):null;}catch(_){}if(pk==null)return null;const t=tronconDe(q.line,pk);if(!t)return null;
+    const u=[t.B[0]-t.A[0],t.B[1]-t.A[1]];const L=Math.hypot(u[0],u[1])||1;const mg=2;const A2=t.a===0?[t.A[0]+u[0]/L*mg,t.A[1]+u[1]/L*mg]:t.A,B2=t.b===t.n-1?[t.B[0]-u[0]/L*mg,t.B[1]-u[1]/L*mg]:t.B;return {...t,A:A2,B:B2,L:Math.hypot(B2[0]-A2[0],B2[1]-A2[1]),z:q.z};};
   // ---------- gestes ----------
   const ptrs=new Map();let moved=false,downAt=null;
   svg.addEventListener('pointerdown',e=>{try{svg.setPointerCapture(e.pointerId);}catch(_){}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;downAt={x:e.clientX,y:e.clientY,n:ptrs.size};e.preventDefault();
-    drag=null;if(ED&&ptrs.size===1&&!mode&&!(e.shiftKey||e.button===2||e.button===1)){const r=rect();const hh=sous(e.clientX-r.left,e.clientY-r.top);
-      if(hh&&hh.kind==='hdl')drag={kind:'hdl',h:hh.h,ob:hh.ob,g:hh.g,v0:{...vals(hh.ob)},x0:e.clientX,y0:e.clientY};
-      else if(hh&&hh.kind==='weld'&&hh.w.glisse&&sel&&sel.kind==='weld'&&sel.id===hh.w.id)drag={kind:'weld',w:hh.w,x0:e.clientX,y0:e.clientY};}});
+    drag=null;if(ED&&ptrs.size===1&&!(e.shiftKey||e.button===2||e.button===1)){const r=rect();const mx=e.clientX-r.left,my=e.clientY-r.top;
+      if(mode==='troncon'){const q=surConduite(mx,my);const t=q?tronconSous(q):null;if(t)drag={kind:'tr',tr:t,x0:e.clientX,y0:e.clientY};} /* 17/12 soir : ⇕ Tronçon — appuyer sur la conduite et tirer */
+      else if(!mode){const hh=sous(mx,my);
+      if(hh&&hh.kind==='hdl'){const v0={...vals(hh.ob)};const A=+v0.A||90;const Lp=A>89.9?0:(+v0.H)/Math.tan(A*RAD);const W0=+v0.W,m0=+v0.m;const hp={debut:hh.g.debut,fin:hh.g.fin,k2:hh.g.gab[1],k3:hh.g.gab[2],bas:hh.g.bas}[hh.h];const sp0=P(...hp);
+        const pk0={debut:m0,k2:m0+Lp,k3:m0+Lp+W0,fin:m0+2*Lp+W0,bas:m0+Lp+W0/2}[hh.h];drag={kind:'hdl',h:hh.h,ob:hh.ob,g:hh.g,v0,x0:e.clientX,y0:e.clientY,off:[sp0[0]-mx,sp0[1]-my],pk:pk0,pk0};}
+      else if(hh&&hh.kind==='som'){const p0=surPlan(mx,my,hh.s.z);drag={kind:'som',s:hh.s,off:p0?[hh.s.x-p0[0],hh.s.y-p0[1]]:[0,0],x0:e.clientX,y0:e.clientY};}
+      else if(hh&&hh.kind==='weld'&&hh.w.glisse&&sel&&sel.kind==='weld'&&sel.id===hh.w.id)drag={kind:'weld',w:hh.w,x0:e.clientX,y0:e.clientY};}}});
   const zoomAt=(mx,my,f)=>{const r=rect();const x=mx-r.left-W/2,y=my-r.top-H/2;const ns=Math.max(0.02,Math.min(600,s*f));const g=ns/s;pan={x:x-(x-pan.x)*g,y:y-(y-pan.y)*g};s=ns;};
   svg.addEventListener('pointermove',e=>{const pv=ptrs.get(e.pointerId);if(!pv)return;
     if(downAt&&Math.hypot(e.clientX-downAt.x,e.clientY-downAt.y)>5)moved=true;
-    if(drag&&ptrs.size===1){if(moved){if(drag.kind==='hdl')majPoignee(e);else{const r=rect();const q=surConduite(e.clientX-r.left,e.clientY-r.top,drag.w.k3);if(q){let pk=null;try{pk=ED.pk?ED.pk(q.line,q.x,q.y):null;}catch(_){}wPrev={...q,txt:pk!=null?'PK '+fmt(pk)+' m':''};}}}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});later();return;}
-    if(ptrs.size>=2){drag=null;tmp=null;wPrev=null;const ids=[...ptrs.keys()];const o2=ptrs.get(ids[0]===e.pointerId?ids[1]:ids[0]);const d0=Math.hypot(pv.x-o2.x,pv.y-o2.y),d1=Math.hypot(e.clientX-o2.x,e.clientY-o2.y);const m0={x:(pv.x+o2.x)/2,y:(pv.y+o2.y)/2},m1={x:(e.clientX+o2.x)/2,y:(e.clientY+o2.y)/2};
+    if(drag&&ptrs.size===1){if(moved){if(drag.kind==='hdl')majPoignee(e);else if(drag.kind==='som')majSommet(e);else if(drag.kind==='tr')majTroncon(e);else{const r=rect();const q=surConduite(e.clientX-r.left,e.clientY-r.top,drag.w.k3);if(q){let pk=null;try{pk=ED.pk?ED.pk(q.line,q.x,q.y):null;}catch(_){}wPrev={...q,txt:pk!=null?'PK '+fmt(pk)+' m':''};}}}ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});later();return;}
+    if(ptrs.size>=2){drag=null;tmp=null;wPrev=null;sPrev=null;trPrev=null;const ids=[...ptrs.keys()];const o2=ptrs.get(ids[0]===e.pointerId?ids[1]:ids[0]);const d0=Math.hypot(pv.x-o2.x,pv.y-o2.y),d1=Math.hypot(e.clientX-o2.x,e.clientY-o2.y);const m0={x:(pv.x+o2.x)/2,y:(pv.y+o2.y)/2},m1={x:(e.clientX+o2.x)/2,y:(e.clientY+o2.y)/2};
       if(d0>4)zoomAt(m0.x,m0.y,d1/d0);pan.x+=m1.x-m0.x;pan.y+=m1.y-m0.y;moved=true;}
     else{const dx=e.clientX-pv.x,dy=e.clientY-pv.y;
       if(e.shiftKey||e.buttons===2||e.buttons===4){pan.x+=dx;pan.y+=dy;}else if(moved){yaw+=dx*0.009;pitch=Math.max(0,Math.min(Math.PI/2,pitch+dy*0.009));vue='';}}
     ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});later();});
   function clic(mx,my){
+    if(ED&&mode==='troncon'){msg='Appuie SUR une conduite (rouge ou bleue), puis tire vers le bas ou le haut.';later();return;}
     if(ED&&mode){const q=surConduite(mx,my);if(!q){msg='Clique SUR une conduite (rouge ou bleue).';later();return;}let pk=null;try{pk=ED.pick(q.x,q.y);}catch(e){pk=null;}if(!pk){msg='Pas de ligne ici.';later();return;}
       let r=null;try{r=ED.ajouter(mode,pk.line,pk.m);}catch(e){r={err:String(e&&e.message||e)};}const mo=mode;mode=null;if(res(r)&&r&&r.id){msg=(mo==='passage'?'Passage posé':'Lyre verticale posée')+' : règle-'+(mo==='passage'?'le':'la')+' à la souris (● fond, ◆ bouts) ou dans la fiche.';recharger();sel={kind:'obj',id:r.id};cadrer(objSel());panneau();later();}else{panneau();later();}return;}
     const hh=sous(mx,my);
     if(hh&&(hh.kind==='hdl'||hh.kind==='obj')){sel={kind:'obj',id:hh.ob.id};msg='';panneau();later();return;}
     if(hh&&hh.kind==='weld'){sel={kind:'weld',id:hh.w.id};msg='';panneau();later();return;}
     if(hh&&hh.kind==='coude'){sel={kind:'coude',id:hh.c.id,line:hh.c.line};msg='';panneau();later();return;}
+    if(hh&&hh.kind==='som'){sel={kind:'som',line:hh.s.line,i:hh.s.i};msg='';panneau();later();return;}
     if(hh&&hh.kind==='rep'){const rp=hh.r;if(ED&&rp.sid&&objs.some(x=>x.id===rp.sid)){sel={kind:'obj',id:rp.sid};msg='';panneau();later();return;}
       msg=rp.txt+(hasGround?` — ${fmt(Math.abs(rp.z))} m sous le terrain`:'');C=[rp.x,rp.y,rp.z];pan={x:0,y:0};later();return;}
+    if(ED){const q=surConduite(mx,my);if(q){let pk=null;try{pk=ED.pk?ED.pk(q.line,q.x,q.y):null;}catch(_){} /* 17/12 soir : clic sur une conduite → la lyre qui y passe, sinon la fiche du tronçon */
+        const o2=pk!=null&&objs.find(x=>x.line===q.line&&pk>=+x.m-0.3&&pk<=+x.m+(+x.F||+x.W)+0.3);if(o2){sel={kind:'obj',id:o2.id};msg='';panneau();later();return;}
+        const t=tronconSous(q);if(t){sel={kind:'tube',line:q.line,t,z:q.z};msg='';panneau();later();return;}}}
     if(ED&&sel){sel=null;panneau();later();}}
   const up=e=>{const was=ptrs.has(e.pointerId);ptrs.delete(e.pointerId);if(!was)return;
     if(drag&&e.type==='pointerup'){const dg=drag;drag=null;
-      if(moved&&dg.kind==='hdl'&&tmp){const t=tmp;tmp=null;modifier(dg.ob.id,{H:t.H,W:t.W,m:t.m,dir:t.dir});return;}
+      if(dg.kind==='tr'){finirTroncon(dg,moved?trPrev:null);return;} /* 17/12 soir : clic simple = 2 m vers le bas */
+      if(moved&&dg.kind==='som'){const q=sPrev;sPrev=null;if(q){let r=null;try{r=ED.sommet(dg.s.line,dg.s.i,q.x,q.y);}catch(err){r={err:String(err&&err.message||err)};}if(res(r)&&!(r&&r.msg))msg='';sel=null;recharger();}else later();return;}
+      if(moved&&dg.kind==='hdl'&&tmp){const t=tmp;tmp=null;modifier(dg.ob.id,{H:t.H,W:t.W,m:t.m,dir:t.dir,c1:t.c1||null,c2:t.c2||null});return;}
       if(moved&&dg.kind==='weld'&&wPrev){const q=wPrev;wPrev=null;let r=null;try{r=ED.coulisser(dg.w.id,q.x,q.y);}catch(err){r=String(err&&err.message||err);}msg=r?String(r):'Soudure coulissée : les barres sont recalculées.';sel=null;recharger();return;}
       tmp=null;wPrev=null;}
     if(!moved&&downAt&&downAt.n===1&&e.type==='pointerup'){const r=rect();clic(e.clientX-r.left,e.clientY-r.top);}
-    if(e.type==='pointercancel'){drag=null;tmp=null;wPrev=null;later();}};
+    if(e.type==='pointercancel'){drag=null;tmp=null;wPrev=null;sPrev=null;trPrev=null;later();}};
   svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);svg.addEventListener('contextmenu',e=>e.preventDefault());
   svg.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,e.deltaY<0?1.15:1/1.15);later();},{passive:false});
   function annuler(redo){if(!ED)return;try{redo?ED.retablir():ED.annuler();}catch(e){}tmp=null;wPrev=null;msg=redo?'Rétabli.':'Annulé.';recharger();}
   el.querySelector('.v3h').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-    if(b.dataset.e==='lyre'||b.dataset.e==='passage'){mode=mode===b.dataset.e?null:b.dataset.e;sel=null;msg='';panneau();later();return;}
+    if(b.dataset.e==='lyre'||b.dataset.e==='passage'||b.dataset.e==='troncon'){mode=mode===b.dataset.e?null:b.dataset.e;sel=null;msg='';panneau();later();return;}
     if(b.dataset.e==='undo'){annuler(false);return;}if(b.dataset.e==='redo'){annuler(true);return;}
     if(b.dataset.v){setVue(b.dataset.v);later();}else if(b.dataset.x){ex=+b.dataset.x;later();}else if(b.dataset.a==='centre'){recentre();msg='';later();}else if(b.dataset.a==='fermer')fermer();});
   pane.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!ED)return;const ob=objSel();const p=b.dataset.p;
     if(p==='desel'){sel=null;panneau();later();return;}
     if(p==='objsel'){sel={kind:'obj',id:b.dataset.v};panneau();later();return;}
+    if(p==='tr'&&sel&&sel.kind==='tube'){const i=pane.querySelector('input[data-p="trH"]');const Hh=i?+String(i.value).replace(',','.'):2;finirTroncon({tr:sel.t},{zb:(b.dataset.v==='up'?1:-1)*(isFinite(Hh)&&Hh>=0.2?Hh:2)});return;} /* 17/12 soir */
     if(!ob)return;
+    if(p==='coin'){const k=+b.dataset.k,i=+b.dataset.i;const l=lignes.find(x=>x.id===ob.line);const q=l&&(l.sommets||[]).find(x=>+x.i===i);modifier(ob.id,{['c'+k]:i>=0&&q?[+q.x,+q.y]:null});if(!msg)msg=i>=0?`Jambe posée sur le coin du sommet ${i} : son coude prend le virage.`:'Jambe décrochée du coin.';panneau();later();return;} /* 17/12 soir */
     if(p==='dir'){modifier(ob.id,{dir:b.dataset.v==='up'?'up':'down'});return;}
     if(p==='A'){modifier(ob.id,{A:+b.dataset.v});return;}
     if(p==='del'){let r=null;try{r=ED.supprimer(ob.id);}catch(err){r={err:String(err)};}res(r);sel=null;if(!(r&&r.err))msg=nomObj(ob)+' supprimé'+(nomObj(ob)==='Passage'?'':'e')+' (↶ pour annuler).';recharger();}});
@@ -256,9 +321,10 @@ export function ouvrirVue3D(o){
   let open=true;function fermer(){if(!open)return;open=false;window.removeEventListener('keydown',onKey,true);window.removeEventListener('resize',onRs);el.remove();if(typeof o.onClose==='function')try{o.onClose();}catch(_){}}
   if(sel){size();cadrer(objSel());}panneau();draw();
   const ecran=(x,y,z)=>{prep();const r=rect();const a=P(x,y,z);return [r.left+a[0],r.top+a[1]];}; // tests : un point du monde → coordonnées écran
-  const api={fermer,el,etat:()=>({yaw,pitch,ex,s,vue,C:C.slice(),mode,sel:sel?{...sel}:null,msg,n:{segs:segs.length,reps:reps.length,welds:welds.length,coudes:coudes.length,objs:objs.length},reps:reps.map(r=>({...r}))}),
+  const api={fermer,el,etat:()=>({yaw,pitch,ex,s,vue,C:C.slice(),mode,sel:sel?{...sel}:null,msg,ptrs:ptrs.size,drag:drag?drag.kind:null,n:{segs:segs.length,reps:reps.length,welds:welds.length,coudes:coudes.length,objs:objs.length},reps:reps.map(r=>({...r}))}),
     objets:()=>objs.map(x=>({id:x.id,line:x.line,A:x.A,H:x.H,W:x.W,m:x.m,dir:x.dir,F:x.F,err:x.err})),
-    poignees:()=>{const ob=objSel();if(!ob)return null;const g=geo(ob,vals(ob));return {bas:ecran(...g.bas),debut:ecran(...g.debut),fin:ecran(...g.fin)};},
+    poignees:()=>{const ob=objSel();if(!ob)return null;const g=geo(ob,vals(ob));return {bas:ecran(...g.bas),debut:ecran(...g.debut),fin:ecran(...g.fin),k2:ecran(...g.gab[1]),k3:ecran(...g.gab[2])};},
+    sommets:()=>soms.map(q=>({line:q.line,i:q.i,x:q.x,y:q.y,z:q.z,ecran:ecran(q.x,q.y,q.z)})),objet:id=>{const x=objs.find(o2=>o2.id===id);return x?JSON.parse(JSON.stringify(x)):null;},
     ecran,soudure:id=>{const w=welds.find(x=>x.id===id);return w?{...w,ecran:ecran(...w.p)}:null;},soudures:()=>welds.map(w=>({id:w.id,glisse:w.glisse,p:w.p,line:w.line})),
     vue:v=>{setVue(v);draw();},zoom:k=>{s=k;draw();},centrer:(x,y,z)=>{C=[x,y,z!=null?z:C[2]];pan={x:0,y:0};draw();}};
   if(typeof window!=='undefined')window.__vue3d=api; // tests
