@@ -29,7 +29,7 @@ const COORD=/^(-?\d+(?:[.,]\d+)?)\s*[,; ]\s*(-?\d+(?:[.,]\d+)?)$/;
 const flash=t=>{if(A)A.flash(t);};
 /* ================= démarrage ================= */
 export function init(api){A=api;css();
-  const world=$('#world'),bg=$('#bg');if(world&&bg){gAer=document.createElementNS(SVGNS,'g');gAer.id='aerial';gAer.setAttribute('style','pointer-events:none');world.insertBefore(gAer,bg); // SOUS les plans importés
+  const world=$('#world'),bg=$('#bg');if(world&&bg){gAer=document.createElementNS(SVGNS,'g');gAer.id='aerial';gAer.setAttribute('style','pointer-events:none');bg.parentNode.insertBefore(gAer,bg); // SOUS les plans importés (18/12 : dans le calque du fond #worldBg)
     gCal=document.createElementNS(SVGNS,'g');gCal.id='t2cal';gCal.setAttribute('style','pointer-events:none');world.appendChild(gCal);
     gAer.addEventListener('error',()=>{if(!tileErr++)showCredit();},true);} // tuile non chargée (hors connexion) : signalé dans la mention © IGN
   const mainEl=$('#main');if(mainEl){credit=document.createElement('div');credit.id='aerCredit';credit.className='t2credit';credit.style.display='none';mainEl.appendChild(credit);

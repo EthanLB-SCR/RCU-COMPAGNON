@@ -130,7 +130,7 @@ export function profStats(name){const sites=A.sites();const refs=refsOf();const 
     else if(!(st[1]&&st[1].done)){const ev=(j.events||[]).find(x=>x.type==='soudee');if(ev&&by(ev.by)){soud++;const d=ev.at?isoD(new Date(ev.at)):null;if(d){perDay[d]=perDay[d]||{soud:0,manch:0};perDay[d].soud++;}}}
     if(st[2]&&st[2].done&&by(st[2].by))fils++;
     if(st[3]&&st[3].done&&by(st[3].by)){manch++;const d=st[3].at?isoD(new Date(st[3].at)):null;if(d){perDay[d]=perDay[d]||{soud:0,manch:0};perDay[d].manch++;}}});}));
-    const q=s.net&&s.net.qse;(q&&q.docs||[]).forEach(d0=>{if((d0.sigs||[]).some(sg=>sameName(sg.name,name)))sigs++;});
+    const q=s.net&&s.net.qse;(q&&q.docs||[]).forEach(d0=>{if(d0&&(d0.type==='tranchee'||d0.type==='tranchee_cfg'))return; /* 17/12 soir : PV de tranchée, pas un émargement QSE */if((d0.sigs||[]).some(sg=>sameName(sg.name,name)))sigs++;});
     const pt=s.net&&s.net.pointage;Object.entries((pt&&pt.days)||{}).forEach(([day,D])=>{const k=Object.keys(D).find(x=>sameName(x,name));if(!k)return;const e=D[k];ptAll++;if(e.status==='valide'||e.status==='chef')ptOk++;const dur=ptDur(e,day);if(dur.pause>=3600e3)pauses++;hours+=dur.work;days.push({day,site:s.name,status:e.status,work:dur.work,pause:dur.pause,corr:e.corr});});});
   // jours CONSÉCUTIFS au-dessus de la cadence de référence (soudeur : soudures/jour ; manchonneur : manchons/jour)
   const role=A.role();const key=role==='manchonneur'?'manch':'soud';const ref=refs[role==='manchonneur'?'manchonneur':'soudeur'];const ds=Object.keys(perDay).sort();let best=0,cur=0,prev=null;

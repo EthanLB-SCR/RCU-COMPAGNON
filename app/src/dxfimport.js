@@ -297,7 +297,8 @@ export function buildBackground(dxf,opts={}){
     B.forEach(b=>{if(b.type==='INSERT')expand(b,tf2,depth+1,layerPrefix,rot,sc,ins);else emit(b,tf2,layerPrefix+'/'+(b.layer||'0'),rot,sc,ins,b.layer||'0');});
     (e.attribs||[]).forEach(at=>{if(at.invisible||!withTexts||hidden(at.layer||lay))return;textOf({...at,type:'TEXT'},tf,layerPrefix+'/'+(at.layer||lay),rot0,sc0,ins,at.layer||lay);});};
   const dimBlock=(e,tf,layer,rot0,sc,ins)=>{const B=e.name&&dxf.blocks[e.name];if(!B)return;B.forEach(b=>{if(b.type==='INSERT')expand(b,tf,2,layer,rot0,sc,ins);else emit(b,tf,layer+'/'+(b.layer||'0'),rot0,sc,ins,b.layer||'0');});};
-  dxf.ents.forEach(e=>{if(e.type==='INSERT')expand(e,p=>p,1,e.layer||'0',0,1,null);else if(e.type==='DIMENSION'){if(!hidden(e.layer||'0'))dimBlock(e,p=>p,e.layer||'0',0,1,null);}else emit(e,p=>p,e.layer||'0',0,1,null,e.layer||'0');});
+  const skip=opts.skipLayers&&opts.skipLayers.length?new Set(opts.skipLayers):null; /* 18/12 : calques décochés à l'import (choix d'Ethan : « choix des calques importés pour alléger ») */
+  dxf.ents.forEach(e=>{if(skip&&skip.has(e.layer||'0'))return;if(e.type==='INSERT')expand(e,p=>p,1,e.layer||'0',0,1,null);else if(e.type==='DIMENSION'){if(!hidden(e.layer||'0'))dimBlock(e,p=>p,e.layer||'0',0,1,null);}else emit(e,p=>p,e.layer||'0',0,1,null,e.layer||'0');});
   // 2) unités : $INSUNITS 4 = mm, 5 = cm ; sinon mètres — vérifié par la taille de la zone (entre 20 m et 50 km)
   let f=opts.units===4?0.001:opts.units===5?0.01:1;
   const len=pts=>{let L=0;for(let i=1;i<pts.length;i++)L+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);return L;};
@@ -329,6 +330,22 @@ export function buildBackground(dxf,opts={}){
   return {drawing:out,bbox:bb,origin,originReset,originFar:originReset?Math.round(Math.hypot(X0-ko.x0,Y1-ko.y1)):0,truncated,units:f,images:imgOut,stats:{traits:out.length-nT-nF,net:out.filter(d=>d.net&&d.pts&&!d.fill).length,texts:nT,fills:nF,total:traits.length,kept:keep.length,cells:zone.cells,points:n},
     report:{...report0,traits:out.length-nT-nF,texts:nT,fills:nF,textsTotal:texts.length,fillsTotal:fills.length,truncated,colors:[...new Set(out.map(d=>d.c||d.fill).filter(Boolean))].length}};
 }
+/* 18/12 (DXF lourds) : poids de chaque calque d'un DXF lu, AVANT de construire le fond — pour la fenêtre « calques à importer ».
+   Par calque du dessin (un bloc compte sur le calque de son insertion) : objets, points estimés (comme la limite de détail : texte = 4, cercle = 25…), répartition
+   par famille (traits, textes, hachures, blocs, points topo), éteint / gelé dans le DWG. */
+export function layerStats(dxf){const LD=dxf.layerDefs||{};const memo={};
+  const w1=e=>{switch(e.type){case 'LWPOLYLINE':return e.pts?e.pts.length*(e.pts.some(p=>p[2])?2:1):0;case 'LINE':case 'POLYLINE':case 'LEADER':return e.pts?e.pts.length:2;case 'CIRCLE':return 25;case 'ARC':return 13;case 'ELLIPSE':return 34;
+      case 'SPLINE':return Math.min(400,((e.ctrl&&e.ctrl.length)||(e.fit&&e.fit.length)||4)*8);case 'HATCH':return e.h&&e.h.loops?e.h.loops.reduce((s,L)=>s+(L.poly?(L.pts||[]).length:((L.edges||[]).length*4)),0):0;case 'SOLID':case 'TRACE':case '3DFACE':return 5;
+      case 'TEXT':case 'MTEXT':case 'ATTRIB':return 4;case 'INSERT':return blockW(e.name,0)+((e.attribs||[]).length*4);case 'DIMENSION':return e.name&&dxf.blocks[e.name]?blockW(e.name,0):20;default:return 0;}};
+  const blockW=(name,depth)=>{if(memo[name]!==undefined)return memo[name];const B=dxf.blocks&&dxf.blocks[name];if(!B||depth>3){memo[name]=0;return 0;}memo[name]=0;let s=0;for(const b of B)s+=b.type==='INSERT'?blockW(b.name,depth+1):w1(b);memo[name]=s;return s;};
+  const fam=t=>t==='TEXT'||t==='MTEXT'?'textes':t==='HATCH'||t==='SOLID'||t==='TRACE'||t==='3DFACE'?'hachures':t==='INSERT'?'blocs':t==='POINT'?'points':t==='DIMENSION'?'cotes':KEEP.has(t)?'traits':'autres';
+  const L={};let total=0;for(const e of dxf.ents){const lay=e.layer||'0';const o=L[lay]||(L[lay]={layer:lay,n:0,pts:0,fam:{}});o.n++;const w=w1(e);o.pts+=w;total+=w;const f=fam(e.type);o.fam[f]=(o.fam[f]||0)+1;}
+  const rows=Object.values(L).map(o=>{const D=LD[o.layer];o.off=!!(D&&(D.off||D.frozen));if(o.off){total-=o.pts;o.pts=0;}o.main=Object.entries(o.fam).sort((a,b)=>b[1]-a[1])[0][0];return o;}).sort((a,b)=>b.pts-a.pts||b.n-a.n);
+  return {rows,total,ents:dxf.ents.length};}
+export const topLayer=l=>{l=l||'';const i=l.indexOf('/');return i<0?l:l.slice(0,i);};
+/* calques (1er niveau) d'un fond déjà construit, avec leur poids — fenêtre « calques affichés » */
+export function drawingLayers(drawing){const L={};for(const d of drawing||[]){const k=topLayer(d.layer);const o=L[k]||(L[k]={layer:k,n:0,pts:0,texts:0,fills:0});o.n++;if(d.text){o.texts++;o.pts+=4;}else if(d.loops){o.fills++;o.pts+=d.loops.reduce((s,q)=>s+q.length,0);}else if(d.pts)o.pts+=d.pts.length;}
+  return Object.values(L).sort((a,b)=>b.pts-a.pts||b.n-a.n);}
 // ---------- rendu SVG d'un fond de plan (traceur et appli) : hachures dessous, traits groupés par (couleur, épaisseur, type), textes dessus ----------
 export function drawingBBoxes(drawing){return drawing.map(d=>{if(d.text){const w=d.h*0.6*(d.text.length||1);return [d.x-w,d.y-d.h*1.2*(d.n||1),d.x+w,d.y+d.h*1.2*(d.n||1)];}let x0=1e12,y0=1e12,x1=-1e12,y1=-1e12;const src=d.loops?d.loops:[d.pts];src.forEach(pl=>pl.forEach(p=>{if(p[0]<x0)x0=p[0];if(p[0]>x1)x1=p[0];if(p[1]<y0)y0=p[1];if(p[1]>y1)y1=p[1];}));return [x0,y0,x1,y1];});}
 const ESC=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -338,10 +355,10 @@ export function textSVG(d,col){const fs=d.h*1.38;const n=d.n||1;const lh=fs*1.2*
   if(n===1)return `<text x="${d.x}" y="${y0}" font-size="${fs}" font-family="Arial,Helvetica,sans-serif" fill="${col}" text-anchor="${anchor}"${tr}${d.tl?` textLength="${d.tl}" lengthAdjust="spacingAndGlyphs"`:''}>${ESC(d.text)}</text>`;
   const lines=String(d.text).split('\n');return `<text x="${d.x}" y="${y0}" font-size="${fs}" font-family="Arial,Helvetica,sans-serif" fill="${col}" text-anchor="${anchor}"${tr}>${lines.map((l,i)=>`<tspan x="${d.x}"${i?` dy="${lh}"`:''}>${ESC(l)||' '}</tspan>`).join('')}</text>`;}
 /* drawingSVG(drawing, o) → {svg, n} ; o : {k (px/m, pour la taille mini/maxi des textes), box:[x0,y0,x1,y1] fenêtre (null = tout), bb: boîtes (drawingBBoxes) si box, texts:true, colors:true (couleurs du fichier ; false = gris réseau foncé / contexte clair), op:1 opacité des traits/textes, fillOp:1 facteur sur les hachures} */
-export function drawingSVG(drawing,o={}){const k=o.k||1,box=o.box||null,bb=o.bb||null,colors=o.colors!==false,withT=o.texts!==false,op=o.op===undefined?1:o.op,fillOp=o.fillOp===undefined?1:o.fillOp;
+export function drawingSVG(drawing,o={}){const k=o.k||1,box=o.box||null,bb=o.bb||null,colors=o.colors!==false,withT=o.texts!==false,op=o.op===undefined?1:o.op,fillOp=o.fillOp===undefined?1:o.fillOp,hide=o.hide&&o.hide.size?o.hide:null; /* 18/12 : hide = Set de calques (1er niveau) masqués */
   const groups={};let fills='',txt='';let n=0;
   const lineStyle=d=>{const c=colors?(d.c||(d.net?'#3f3d39':'#8f8c86')):(d.net?'#3f3d39':'#b5b2a9');const w=d.w?Math.min(4,0.6+d.w/45):(d.net?1:0.8);return c+'|'+w+'|'+(d.lt||'');};
-  for(let i=0;i<drawing.length;i++){const d=drawing[i];if(box&&bb){const b=bb[i];if(b[2]<box[0]||b[0]>box[2]||b[3]<box[1]||b[1]>box[3])continue;}
+  for(let i=0;i<drawing.length;i++){const d=drawing[i];if(box&&bb){const b=bb[i];if(b[2]<box[0]||b[0]>box[2]||b[3]<box[1]||b[1]>box[3])continue;}if(hide&&hide.has(topLayer(d.layer)))continue;
     if(d.text){if(!withT||d.h*k<4||d.h*k>60)continue;txt+=textSVG(d,colors?(d.c||(d.net?'#3f3d39':'#8b887f')):(d.net?'#3f3d39':'#8b887f'));n++;continue;}
     if(d.fill){const c=colors?d.fill:'#c9c6bd';fills+=`<path d="${d.loops.map(lp=>'M'+lp.map(p=>p[0].toFixed(2)+' '+p[1].toFixed(2)).join('L')+'Z').join('')}" fill="${c}" fill-rule="evenodd" opacity="${((d.op||.3)*fillOp).toFixed(2)}" stroke="none"/>`;n++;continue;}
     if(!d.pts||d.pts.length<2)continue;const key=lineStyle(d);(groups[key]=groups[key]||[]).push('M'+d.pts.map(p=>p[0].toFixed(2)+' '+p[1].toFixed(2)).join('L'));n++;}

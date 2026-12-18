@@ -28,7 +28,20 @@ Règles générales :
 - Le « ? » en haut d'un écran lance le tutoriel de cet écran.
 - Rien n'est jamais effacé : une saisie annulée reste dans l'historique avec qui, quand et pourquoi.`;
 
-export const NOUVEAUTES = `## Nouveautés du 17/12 au soir (la 3D dessine le profil : descentes sur les coins, chaque coude se glisse)
+export const NOUVEAUTES = `## Nouveautés du 18/12 (Tracé Concepteur fluide avec les DXF lourds)
+- Import d'un DXF lourd : fenêtre « calques à importer » — chaque calque avec ce qu'il contient (traits, textes, hachures, blocs) et son poids ; décocher ce qui ne sert pas à tracer (points topo, altitudes, cadastre, hachures, végétation…) ; boutons Tout / Rien / Sans textes / Sans hachures / Sans blocs ; le choix est repris à la version suivante du même plan. Réimporter le DXF pour reprendre un calque.
+- Après l'import : « ◧ Calques » (menu Fond, onglet Fond) pour masquer / remontrer un calque à l'écran sans réimporter.
+- Le fond est dans son propre calque : glisser et zoomer ne le redessinent plus à chaque image (il est remis net à l'arrêt) ; le tracé ne le repeint plus ; la molette ne redessine le réseau qu'à l'arrêt.
+
+## Nouveautés du 17/12 tard (onglet 🚧 Tranchées : réception et livraison avec le terrassier)
+- Onglet « 🚧 Tranchées » (Technique, après Tronçons) : ① RÉCEPTION (le terrassier, lot séparé, remet la tranchée à SCR) puis ② LIVRAISON (SCR la rend pour le remblai) ; chaque étape a son PV signé au doigt par le terrassier ET par SCR.
+- « ＋ Réceptionner une tranchée » (ou ＋ du plan → 🚧) → toucher la conduite au début puis à la fin (antennes comme une phase) → « Valider la tranchée » → fiche : terrassier, adresse, équipe ; 4 points Conforme / Non conforme (« ✓ Tout est conforme » en un geste ; non conforme = réserve écrite) ; photos ; date ; signatures du terrassier (nom + trait) et de SCR.
+- Signature manquante : tranchée « à signer » (bouton ✍, pastille sur l'onglet). Étape signée par l'un des deux = figée (seule la signature manquante s'ajoute) ; pour corriger : ⋯ → Supprimer, refaire.
+- « 🔧 Lever les réserves » : cocher, ce qui a été fait, photo, signature SCR. « 📦 Livrer pour remblai » : soudure, manchonnage, autocontrôles, pose conforme aux plans EXE, avec l'avancement du tronçon affiché (« 12 / 12 soudées », ⚠ s'il en manque), recopié dans le PV.
+- En tête : mètres réceptionnés, livrés, ouverts chez SCR (jours : orange > 7, rouge > 14), réserves ; filtres ; « 📋 Registre » (toutes les tranchées, une page). « 📄 PV » : la fiche de suivi (cadre bleu, plan de repérage, signatures, photos en annexe) ; logos choisis au moment du PV : SCR au centre, client à gauche, terrassier à droite. « ⚙ En-tête des PV » : chantier, maîtrises d'ouvrage et d'œuvre, terrassier, logos.
+- Plan : bande de couleur le long de la tranchée (bleu, rouge réserves, vert livrée, pointillés orange à signer), case 👁 « Tranchées », 🗺 pour la cadrer. DOE : PV dans 05_Dossier_administratif/Tranchees. Droit : onglet « Tranchées » (d'office chefs, conducteurs, responsables).
+
+## Nouveautés du 17/12 au soir (la 3D dessine le profil : descentes sur les coins, chaque coude se glisse)
 - Une jambe de lyre verticale peut être posée SUR un coin du plan : la conduite descend (ou monte) au coin et le coude du bas part dans la nouvelle direction, à gauche ou à droite. Il prend le virage : pas de coude de plan en plus. La fiche de la lyre le dit (« jambe de départ sur le coin du sommet 3 : le coude du bas part à droite (virage de 35°) ») ; « Décrocher » / « Poser sur le coin », dans la 3D comme dans la fiche du plan.
 - Dans la 3D, une poignée par coude : ◆ coudes du haut (la jambe glisse le long de la conduite), ● coudes du bas (glisse + hauteur), ○ central (hauteur). La poignée suit la souris même passé un coin ; une jambe qui passe près d'un coin s'y pose (aimant, cercle orange).
 - « ⇕ Tronçon » : appuyer sur une conduite et tirer vers le bas ou le haut : tout le tronçon entre ses deux coins descend (ou monte), jambes posées sur les coins. Ou clic sur une conduite → fiche « Tronçon » → « ↓ Descendre ce tronçon » / « ↑ Monter ».

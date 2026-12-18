@@ -127,6 +127,7 @@ export const ONGLETS=[
  ['chantier','stock','Stockage',anyR('stock.edit'),'qui gère le stock du chantier'],
  ['chantier','fourniture','Fournitures',anyR('stock.edit','phasage.edit'),'stock ou tronçons'],
  ['chantier','troncons','Tronçons',anyR('phasage.edit'),'qui découpe les tronçons'],
+ ['chantier','tranchees','Tranchées',anyR('phasage.edit'),'chefs de chantier, conducteurs, responsables (réception et livraison des tranchées avec le terrassier)'], // 17/12 soir : onglet Tranchées
  ['chantier','ts','Modifications',anyR('ts.qualify'),'qui qualifie les modifications'],
  ['chantier','points','Points de contrôle',T_,'tout le monde'],
  ['chantier','recap','Récapitulatif',T_,'tout le monde'],
