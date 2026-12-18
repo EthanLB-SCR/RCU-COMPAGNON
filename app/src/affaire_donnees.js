@@ -9,7 +9,7 @@ import AFD from './affaire/afd.js';
 import './affaire/kit.js'; import './affaire/calc.js'; import './affaire/ui_base.js'; import './affaire/ui_reporting.js'; import './affaire/ui_fiche.js'; import './affaire/ui_reglages.js'; import './affaire/ui_facturation.js'; import './affaire/ui_agence.js'; import './affaire/ui_achats.js'; /* 10/12 (lot F) : factures fournisseurs (import de la compta, rapprochement) */ /* 10/12 : + facturation du mois et compte d'agence (maquette validée) */
 import {cssAffaire} from './affaire/affaire_css.js';
 import {regAll,regGet,regSet,regLoad,regLoaded} from './reg.js';
-import {affAll,SECTEURS_AFF,SECT_LETTER} from './affaires.js';
+import {affAll,SECTEURS_AFF,sectOfNum} from './affaires.js';
 import {heuresAffaire,tvaOf,lignesOf,bonMontant,BC_COMPTE} from './debours.js';
 import {cmdAll,dbAll,dbTodo,cmdTotal,BC_ETATS,NATURES as NDF_NATURES,bdcPlafonds,bdcPlafSave,bdcPlafInfo,BDC_PLAF_DEF} from './commandes.js';
 import {POSTES_DEF,POSTE_FAM,feat} from './acces.js';
@@ -146,7 +146,7 @@ export function rafraichir(ctx){
     const cs=sites.map(s=>chIdx.get(s)).filter(Boolean);const conds=[...new Set(cs.map(c=>c.conducteur).filter(Boolean))];const chefs=[...new Set(cs.map(c=>c.chef).filter(Boolean))]; /* 10/12 (lot F) : le chef voit le compte de ses chantiers */
     const fait=cs.reduce((s,c)=>s+(c.faites!=null?+c.faites:(((ctx.stat&&ctx.stat(c.id))||{}).done||0)),0),total=cs.reduce((s,c)=>s+(+c.soudures||0),0);
     const lots=Array.isArray(p.lots)&&p.lots.length?p.lots.map(l=>({id:l.id,nom:l.nom,marche:+l.marche||0})):[{id:'L',nom:'Lot unique',marche:+a.montant||0}];
-    return {code:a.num,nom:a.nom||a.num,client:a.client||'—',type:p.type||'marche',agence:a.secteur||SECT_LETTER[String(a.num)[0]]||'ouest',ca:byName.get(norm(a.charge))||null,cond:byName.get(norm(a.cdtx))||conds[0]||null,conds,chefs,
+    return {code:a.num,nom:a.nom||a.num,client:a.client||'—',type:p.type||'marche',agence:a.secteur||sectOfNum(a.num)||'ouest',ca:byName.get(norm(a.charge))||null,cond:byName.get(norm(a.cdtx))||conds[0]||null,conds,chefs,
       statut:p.statut||(a.etat==='termine'?'termine':'en_cours'),travauxFinis:p.travauxFinis||null,termineLe:p.termineLe||null,pctAcompte:+p.pctAcompte||0,pctRG:+p.pctRG||0,caution:!!p.caution,avenants:+p.avenants||0,lots,
       avancement:total?{fait,total}:null,envoi:Object.assign({mode:'',dest:'',cedee:false},p.envoi||{}), /* 10/12 (lot F, Ethan : « l'envoi ne doit pas être mail par défaut ») : à choisir */sites,tva:tvaOf(a),_a:a};});
   /* heures = la navette (debours.js → heuresAffaire : pointages des chantiers de l'affaire, lundi → samedi), par personne et mois ; nv = dont non validées */

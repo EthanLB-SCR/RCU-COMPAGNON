@@ -23,9 +23,9 @@ const plur=(n,s,p)=>n>1?(p||s+'s'):s;
 
 /* ═════════ 1 · CHIFFRAGE → FAITS ═════════ */
 export const POSTE_LAB=Object.fromEntries(POSTES.filter(p=>!p[3]).map(p=>[p[0],p[1]]));
-const SECT={O:'ouest',I:'idf',S:'sud',W:'sudouest',E:'est'};
+const SECT={O:'ouest',I:'idf',S:'sud',SO:'sudouest',W:'sudouest',E:'est'}; /* 18/12 : Sud-Ouest = SO */
 export const SECT_LAB={ouest:'Ouest',idf:'Île-de-France',sudouest:'Sud-Ouest',sud:'Sud',sudest:'Sud-Est',est:'Est'};
-export const affSecteur=a=>(a&&a.secteur)||SECT[String((a&&a.num)||'')[0]]||'';
+export const affSecteur=a=>{const s=String((a&&a.num)||'').trim().toUpperCase();return (a&&a.secteur)||SECT[s.slice(0,2)]||SECT[s[0]]||'';};
 const sameSect=(p,s)=>!!p&&!!s&&(p===s||(['sud','sudest'].includes(p)&&['sud','sudest'].includes(s)));
 /* délai écrit (« 22 semaines », « 6 mois », « 90 jours ») → jours ouvrés (repli quand les zones n'ont pas de dates) */
 export function delaiOuvres(t){const m=/(\d+(?:[.,]\d+)?)\s*(semaines?|sem\.?|mois|jours?|j\b)/i.exec(String(t||''));if(!m)return 0;const v=+m[1].replace(',','.');const u=m[2].toLowerCase();

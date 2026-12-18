@@ -31,6 +31,7 @@ Règles générales :
 export const NOUVEAUTES = `## Nouveautés du 18/12 soir (Concepteur plus fluide, calques cochés plus vite, purges / vidanges déportées)
 - Gros réseaux (ex. une zone d'étude de 10 km) : zoomé, seules les lignes autour de l'écran sont dessinées (les autres arrivent en glissant) ; glisser une pièce, une soudure ou un sommet ne recalcule plus que la ligne touchée (et ses antennes) ; dézoomé, les ronds de soudure disparaissent sous 0,8 px par mètre (zones de prise sous 1,5). Molette et glisser de pièces bien plus fluides.
 - Listes de calques (import d'un DXF, ◧ Calques, ⚙ calques du réseau, 🪄 dessin auto) : clic n'importe où sur la ligne, Maj + clic = toute une plage, appuyer et glisser = plusieurs d'un geste ; « Tout cocher / Tout décocher / Inverser » (◧ : « Tout afficher / Tout masquer / Inverser »). Le fond n'est redessiné qu'une fois après une série de cases.
+- Numéro d'affaire Sud-Ouest : préfixe SO (ex. SO2612-01) au lieu de W ; les filtres par secteur, le reporting et le module Affaire lisent les codes à 1 ou 2 lettres (un ancien numéro en W reste rangé en Sud-Ouest).
 - Fiche de la ligne → Extrémités : deux fins de ligne en plus, « Purge déportée » et « Vidange déportée » = kit fin de ligne + té de purge (branche vers le haut) ou de vidange (vers le bas) collé au kit sur chaque conduite, renvoyé vers un regard (posé d'office, symbole sur le plan). Comptées en purges / vidanges « dont déportées » et en extrémités ; au chiffrage, « déporté » se coche tout seul si toutes les purges (ou vidanges) de la zone sont déportées, sinon c'est signalé ; sur le chantier : point de bout de ligne « kit + purge déportée ».
 
 ## Nouveautés du 18/12 après-midi (🪄 dessin automatique depuis le DXF, à contrôler)
@@ -319,7 +320,7 @@ export const PLAN = `## Chantier (un chantier ouvert)
 ## Compagnon
 - Accueil, Documents (à lire / signer), Planning (où je suis cette semaine), Productions (ce que j'ai fait sur le plan, carte « ⚡ Cadence »), Notes de frais, Heures (mes semaines, ma navette), Passeport (mes habilitations), Mes demandes (matériel au dépôt), 🧰 Outils, Avatar.
 ## Commerce
-- 📊 Reporting, 📝 Devis & chiffrage, 🏗 Dossiers en cours, ✓ Terminés · perdus, ⚙ Base de prix SCR ; « ➕ Affaire ». Numéro d'affaire : lettre du secteur (O Ouest, I Île-de-France, S Sud, W Sud-Ouest) + année-mois + rang (ex. O2512-04) ; une sous-affaire (TS, BDC, avenant, OS) = numéro parent + suffixe. Cycle : préconsultation → devis → perdu / à débuter → en cours → terminé.
+- 📊 Reporting, 📝 Devis & chiffrage, 🏗 Dossiers en cours, ✓ Terminés · perdus, ⚙ Base de prix SCR ; « ➕ Affaire ». Numéro d'affaire : code secteur (O Ouest, I Île-de-France, S Sud, SO Sud-Ouest) + année-mois + rang (ex. O2512-04, SO2512-04) ; une sous-affaire (TS, BDC, avenant, OS) = numéro parent + suffixe. Cycle : préconsultation → devis → perdu / à débuter → en cours → terminé.
 ## Magasin
 - Magasin (demandes à préparer, en préparation, prêtes à remettre, reliquats), 🔧 Matériel, 📋 Demandes, 🧰 Fiches type, 📦 Stock, 🛒 À commander, ↕ Mouvements, ⚙ Catalogue. Les demandes arrivent des téléphones (Compagnon → Mes demandes) ; la remise enregistre la sortie de stock.
 ## Équipe
