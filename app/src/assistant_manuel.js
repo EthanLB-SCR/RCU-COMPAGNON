@@ -28,7 +28,13 @@ Règles générales :
 - Le « ? » en haut d'un écran lance le tutoriel de cet écran.
 - Rien n'est jamais effacé : une saisie annulée reste dans l'historique avec qui, quand et pourquoi.`;
 
-export const NOUVEAUTES = `## Nouveautés du 18/12 (Tracé Concepteur fluide avec les DXF lourds)
+export const NOUVEAUTES = `## Nouveautés du 18/12 après-midi (🪄 dessin automatique depuis le DXF, à contrôler)
+- Tracé Concepteur → Fond ▾ → plan DXF actif → « 🪄 Dessin auto » (aussi sur la carte du plan, onglet Fond, et proposé à l'import d'un DXF où un réseau est repéré) : calques du réseau (aller / retour / axe), DN quand rien n'est lu, « seulement ce qui est à l'écran » → « Lancer l'essai ».
+- Les lignes arrivent comme des lignes NORMALES (sommets, DN, coupes, antennes, pièces : tout se modifie comme à la main). Aller et retour dessinés à part → une ligne entre les deux, côté aller repris du plan ; arc du plan → courbe cintrée si le rayon le permet ; réductions et vannes des blocs posées.
+- Encadré « 🪄 Essai de dessin auto » (en haut à droite du dessin) : chaque ligne, son DN (modifiable), ce qui a été lu, ⚠ ce qui est douteux (pas d'étiquette, étiquettes contradictoires, DN hors catalogue, étiquette partagée, réduction non dessinée…) — en ORANGE sur le plan (« ⚠ DN… ? ») ; 🔍 voir, ✓ garder, ✕ enlever.
+- « ✓ Tout garder » : des lignes comme les autres. « 🗑 Tout enlever » (2 clics, Ctrl+Z les remet) : retour au dessin manuel ; les lignes dessinées à la main ne bougent jamais (une antenne tracée à la main sur une ligne enlevée reste, départ libre). « ↻ Relancer » remplace l'essai sans refaire ce qui est déjà dessiné. Enregistrer avec des lignes pas gardées : avertissement. Après F5 : 🪄 redemande le fichier DXF.
+
+## Nouveautés du 18/12 (Tracé Concepteur fluide avec les DXF lourds)
 - Import d'un DXF lourd : fenêtre « calques à importer » — chaque calque avec ce qu'il contient (traits, textes, hachures, blocs) et son poids ; décocher ce qui ne sert pas à tracer (points topo, altitudes, cadastre, hachures, végétation…) ; boutons Tout / Rien / Sans textes / Sans hachures / Sans blocs ; le choix est repris à la version suivante du même plan. Réimporter le DXF pour reprendre un calque.
 - Après l'import : « ◧ Calques » (menu Fond, onglet Fond) pour masquer / remontrer un calque à l'écran sans réimporter.
 - Le fond est dans son propre calque : glisser et zoomer ne le redessinent plus à chaque image (il est remis net à l'arrêt) ; le tracé ne le repeint plus ; la molette ne redessine le réseau qu'à l'arrêt.
