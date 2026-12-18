@@ -11,7 +11,7 @@
 //   byTranche?, byZone?, pcs (27/10 soir : les pièces variante par variante [{kind, dn, dn2?, angle?, pv?, sub?, n}] pour le comparatif fournisseur — qcompare.js)} — purges / vidanges : 1 par té vertical (= une PAIRE aller + retour, l'unité des paniers PURGE / VIDANGE), au DN de la BRANCHE (dnb : le
 //   DN du panier PURGE de la zone, z.purges = {dn, paires}) ; ext = extrémités {type:{dn:nombre}} au DN de la conduite à ce bout.
 export const END_TYPES=[['pec','PEC (piquage en charge)','racc'],['insertion','Insertion de tés','racc'],['attente','Sur attente existante','racc'],
-  ['kit','Kit fin de ligne','fin'],['bypass_extrusion','By-pass extrusion','fin'],['bypass_regard','By-pass nu en regard','fin'],['fondbombe_regard','Fond bombé nu en regard','fin'],['provisoire','Fin provisoire à reprendre','fin'],
+  ['kit','Kit fin de ligne','fin'],['bypass_extrusion','By-pass extrusion','fin'],['bypass_regard','By-pass nu en regard','fin'],['fondbombe_regard','Fond bombé nu en regard','fin'],['purge_dep','Purge déportée','fin'],['vidange_dep','Vidange déportée','fin'],['provisoire','Fin provisoire à reprendre','fin'],
   ['chaufferie','Raccordement en chaufferie','chauff'],['attente_chaufferie','Attente en chaufferie','chauff'],['sousstation','Sous-station','sst']];
 export const END_GROUPS={racc:'Raccordement sur existant',fin:'Fin de ligne',chauff:'Chaufferie',sst:'Sous-station'};
 export const endLabel=t=>(END_TYPES.find(x=>x[0]===t)||[t,t])[1];
@@ -35,11 +35,11 @@ function norm(l,sess,m){let els=Array.isArray(l.els)?l.els:[];let cond=null,jc=f
     ['A','R'].forEach(c=>{const cd=l.cond[c];if(!cd)return;const E=Array.isArray(cd.els)?cd.els:[];cond[c]={els:E,joints:(cd.welds||[]).map((w,k)=>{const idx=w.idx!==undefined?w.idx:k;return {idx,dn:w.dn,sst:isEndWeld(w,E,idx)?true:undefined,nu:w.nu?true:undefined};}).filter(j=>j.idx>=0&&j.idx<E.length)};});jc=true;}
   const meta=m||l;return {id:l.id,l,els,cond,jc,nC:l.single?1:2,meta,tr:trancheOf(meta)};}
 /* les quantités d'un ensemble de lignes (ids = toutes les lignes du chantier : un piquage compte si l'antenne part d'une ligne du chantier) */
-function qtyLines(L,ids){let nPen=0;const by={};const g=dn=>by[dn]||(by[dn]={dn,soud:0,mlTr:0,mlTube:0,mlPipe:0,coudes:0,tes:0,piq:0,red:0,vannes:0,kits:0,purges:0,vidanges:0,runs:[],mlNu:0,coudesNu:0,soudNu:0,pcNu:0,runsNu:[]});const ext={};
+function qtyLines(L,ids){let nPen=0;const by={};const g=dn=>by[dn]||(by[dn]={dn,soud:0,mlTr:0,mlTube:0,mlPipe:0,coudes:0,tes:0,piq:0,red:0,vannes:0,kits:0,purges:0,vidanges:0,purgesDep:0,vidangesDep:0,runs:[],mlNu:0,coudesNu:0,soudNu:0,pcNu:0,runsNu:[]});const ext={};
   /* 27/10 soir (lot 2710i, Ethan : « toutes les pièces en face d'un quantitatif fournisseur ») : LES PIÈCES variante par variante — coude / courbe acier (angle), té (DN de la branche,
      purge / vidange), réduction (DN 2), vanne, by-pass, kit fin de ligne (fin provisoire signalée) — × 2 conduites (1 si simple) ; coude nu / vanne nue d'une remontée SST : pas une pièce pré-isolée */
-  const pc={};const addPc=(o,n)=>{const key=[o.kind,o.dn,o.dn2||'',o.angle||'',o.pv||'',o.sub||''].join(':');(pc[key]=pc[key]||Object.assign({n:0},o)).n+=n;};
-  const pcOf=(e,dn)=>{if(!e||e.nu)return null;const k=e.kind;if(k==='bend'||k==='steelbend')return {kind:k,dn,angle:Math.abs(+e.angle||90)};if(k==='tee')return {kind:'tee',dn,dn2:+e.dnb||undefined,pv:e.vert?(e.pvKind||(e.vert==='down'?'vidange':'purge')):undefined};
+  const pc={};const addPc=(o,n)=>{const key=[o.kind,o.dn,o.dn2||'',o.angle||'',o.pv||'',o.sub||'',o.dep||''].join(':');(pc[key]=pc[key]||Object.assign({n:0},o)).n+=n;};
+  const pcOf=(e,dn)=>{if(!e||e.nu)return null;const k=e.kind;if(k==='bend'||k==='steelbend')return {kind:k,dn,angle:Math.abs(+e.angle||90)};if(k==='tee')return {kind:'tee',dn,dn2:+e.dnb||undefined,pv:e.vert?(e.pvKind||(e.vert==='down'?'vidange':'purge')):undefined,dep:e.vert&&e.dep?1:undefined};
     if(k==='reducer')return {kind:'reducer',dn,dn2:+e.dn2||undefined};if(k==='valve')return {kind:'valve',dn};if(k==='bypass')return {kind:'bypass',dn};if(k==='endcap')return {kind:'kit',dn,sub:e.sub==='provisoire'?'provisoire':undefined};return null;};
   /* 14/10 (Ethan : « le nombre doit être environ le ml/12, des barres ENTAMÉES, sans rajouter de soudure : on ne prend pas 6 chutes de 2 m pour faire un tube ») :
      les barres se comptent par TRONÇON CONTINU de tube (une pièce — coude, té, vanne, réduction — ou un changement de DN coupe le tronçon) : barres pleines + UNE chute
@@ -53,7 +53,7 @@ function qtyLines(L,ids){let nPen=0;const by={};const g=dn=>by[dn]||(by[dn]={dn,
       /* 10/12 (Ethan, recette L22) : ACIER NU derrière une pénétration (dans le bâtiment) — ni tranchée, ni tube / pièce pré-isolés : à part (« acier nu à calorifuger ») */
       if(e.nu){if(e.kind==='pipe')r.mlNu+=len*nC;else if(e.kind==='bend'||e.kind==='steelbend')r.coudesNu+=nC;else if(e.kind==='tee'||e.kind==='valve'||e.kind==='reducer')r.pcNu+=nC;return;}
       if(!e.riser)r.mlTr+=len;r.mlTube+=len*nC;{const o=pcOf(e,dn);if(o)addPc(o,nC);} /* 27/10 : coude de remontée SST = pièce pré-isolée (tube) mais pas de tranchée */if(e.kind==='pipe')r.mlPipe+=len*nC;else if(e.kind==='bend'||e.kind==='steelbend')r.coudes+=nC;else if(e.kind==='tee')r.tes+=nC;else if(e.kind==='reducer')r.red+=nC;else if(e.kind==='valve')r.vannes+=nC;else if(e.kind==='endcap')r.kits+=nC;
-      if(e.kind==='tee'&&e.vert){const pv=e.pvKind||(e.vert==='down'?'vidange':'purge');g(+e.dnb||dn)[pv==='vidange'?'vidanges':'purges']++;}}); /* C8 : té vertical = purge / vidange (nature : pvKind, sinon vert), au DN de sa branche */
+      if(e.kind==='tee'&&e.vert){const pv=e.pvKind||(e.vert==='down'?'vidange':'purge');const G=g(+e.dnb||dn);G[pv==='vidange'?'vidanges':'purges']++;if(e.dep)G[pv==='vidange'?'vidangesDep':'purgesDep']++;}}); /* 18/12 : dont déportées (terminaison « purge / vidange déportée ») */ /* C8 : té vertical = purge / vidange (nature : pvKind, sinon vert), au DN de sa branche */
     {let run=null;const endRun=()=>{if(run){addRun(run.dn,run.len,l.bar,nC);run=null;}};
       els.forEach((e,i)=>{if(!e)return;const dn=dnOf(i);const len=+e.len||0;
         if(e.kind==='pipe'&&dn&&!e.nu){if(run&&run.dn===dn)run.len+=len;else{endRun();run={dn,len};}}else endRun();});endRun();} /* tronçons continus de tube (barres entamées) */
@@ -68,7 +68,7 @@ function qtyLines(L,ids){let nPen=0;const by={};const g=dn=>by[dn]||(by[dn]={dn,
     const m=x.meta||{};const last=Math.max(0,els.length-1);if(Array.isArray(m.pens))nPen+=m.pens.length; /* 08/12 (lot C) : pénétrations dessinées */
     if(m.ends&&typeof m.ends==='object'){const s=m.ends.start,e=m.ends.end;if(s&&s.type)addExt(s.type,+s.dn||dnOf(0));if(e&&e.type)addExt(e.type,+e.dn||dnOf(last));}
     else{if(m.startType&&!m.parent)addExt(m.startType,dnOf(0));if(m.endType)addExt(m.endType,dnOf(last));}});
-  const rows=Object.values(by).filter(r=>r.soud||r.mlTr||r.purges||r.vidanges||r.mlNu).sort((x,y)=>y.dn-x.dn).map(r=>Object.assign({dn:r.dn,barres:r.runs.length?barresOf(r.runs):Math.ceil(r.mlPipe/12-1e-9),mlTube:r1(r.mlTube),mlTr:r1(r.mlTr),soud:r.soud,coudes:r.coudes,tes:r.tes,piq:r.piq,red:r.red,vannes:r.vannes,kits:r.kits,purges:r.purges,vidanges:r.vidanges,src:'tracé'},
+  const rows=Object.values(by).filter(r=>r.soud||r.mlTr||r.purges||r.vidanges||r.mlNu).sort((x,y)=>y.dn-x.dn).map(r=>Object.assign({dn:r.dn,barres:r.runs.length?barresOf(r.runs):Math.ceil(r.mlPipe/12-1e-9),mlTube:r1(r.mlTube),mlTr:r1(r.mlTr),soud:r.soud,coudes:r.coudes,tes:r.tes,piq:r.piq,red:r.red,vannes:r.vannes,kits:r.kits,purges:r.purges,vidanges:r.vidanges,purgesDep:r.purgesDep,vidangesDep:r.vidangesDep,src:'tracé'},
     r.mlNu>0.01||r.soudNu||r.coudesNu?{mlNu:r1(r.mlNu),barresNu:r.runsNu.length?barresOf(r.runsNu):Math.ceil(r.mlNu/BAR_NU-1e-9),coudesNu:r.coudesNu,soudNu:r.soudNu,pcNu:r.pcNu}:{})); /* 10/12 (L22) : acier nu à calorifuger, à part */
   const T=k=>rows.reduce((s,r)=>s+(r[k]||0),0);const KO={bend:1,steelbend:2,tee:3,reducer:4,valve:5,kit:6,bypass:7};
   const pcs=Object.values(pc).sort((a,b)=>(b.dn-a.dn)||((KO[a.kind]||9)-(KO[b.kind]||9))||((a.dn2||a.angle||0)-(b.dn2||b.angle||0))||String(a.pv||'').localeCompare(String(b.pv||'')));

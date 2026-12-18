@@ -14,7 +14,8 @@ const nbf=x=>(+x||0).toLocaleString('fr-FR',{maximumFractionDigits:1});
 const dnList=D=>Object.keys(D||{}).map(Number).filter(d=>num(D[d])>0).sort((a,b)=>b-a);
 const dnTxt=D=>dnList(D).map(d=>'DN '+d+' × '+nbf(D[d])).join(', ');
 /* les quantités d'un tracé (traceQty, ou une de ses tranches / zones) → quantités à poser dans une zone */
-export function qOfTrace(q){q=q||{};const R=q.rows||[];return {rows:R.filter(r=>num(r.dn)&&(num(r.soud)||num(r.mlTr))).map(r=>({dn:num(r.dn),soud:num(r.soud),ml:num(r.mlTr)})),pv:{purges:pvOf(R,'purges'),vidanges:pvOf(R,'vidanges')},ext:extAdd(q.ext||{},{}),kits:num((q.tot||{}).kits)};}
+export function qOfTrace(q){q=q||{};const R=q.rows||[];const o={rows:R.filter(r=>num(r.dn)&&(num(r.soud)||num(r.mlTr))).map(r=>({dn:num(r.dn),soud:num(r.soud),ml:num(r.mlTr)})),pv:{purges:pvOf(R,'purges'),vidanges:pvOf(R,'vidanges')},ext:extAdd(q.ext||{},{}),kits:num((q.tot||{}).kits)};
+  const pd={purges:pvOf(R,'purgesDep'),vidanges:pvOf(R,'vidangesDep')};if(Object.keys(pd.purges).length||Object.keys(pd.vidanges).length)o.pvDep=pd; /* 18/12 : dont déportées (terminaisons) */return o;}
 /* les quantités de référence d'une affaire (a.quantites) → idem ; pv / ext / kits seulement si la référence vient d'un tracé */
 export function qOfRef(qr){qr=qr||{};const o={rows:(qr.rows||[]).filter(r=>num(r.dn)&&(num(r.soud)||num(r.ml))).map(r=>Object.assign({dn:num(r.dn),soud:num(r.soud),ml:num(r.ml)},has(r.nAnt)?{nAnt:num(r.nAnt)}:{}))};
   if(qr.pv&&typeof qr.pv==='object')o.pv={purges:Object.assign({},qr.pv.purges||{}),vidanges:Object.assign({},qr.pv.vidanges||{})};if(qr.ext&&typeof qr.ext==='object')o.ext=extAdd(qr.ext,{});if(has(qr.kits))o.kits=num(qr.kits);return o;}
@@ -41,7 +42,13 @@ export function fillZone(z,Q,base,opts){opts=opts||{};const notes=[],warn=[];Q=Q
     notes.push(z.dn.length+' DN · '+nbf(z.dn.reduce((s,r)=>s+r.soud,0))+' soudures · '+nbf(z.dn.reduce((s,r)=>s+r.ml,0))+' ml');}
   if(Q.pv){info.pv={};[['purges','purge','purges','de purges'],['vidanges',(z.vidanges||{}).type==='aspiration'?'vid_asp':'vid_grav','vidanges','de vidanges']].forEach(([k,pid,lab,unit])=>{const D=Q.pv[k]||{};const L=dnList(D);const tot=L.reduce((s,d)=>s+num(D[d]),0);info.pv[k]=tot;
       const cur=Object.assign({},z[k]||{});if(!tot){if(num(cur.paires)&&num(cur.paires)===num(prevPv[k])){cur.paires=0;z[k]=cur;}return;} /* plus rien au tracé : on retire ce que le tracé avait mis, pas une saisie à la main */
-      const main=L.slice().sort((a,b)=>num(D[b])-num(D[a])||b-a)[0];const dn=snapDn(base,pid,main);cur.dn=dn;cur.paires=tot;z[k]=cur;
+      const main=L.slice().sort((a,b)=>num(D[b])-num(D[a])||b-a)[0];const dn=snapDn(base,pid,main);cur.dn=dn;cur.paires=tot;
+      /* 18/12 (terminaisons « purge / vidange déportée ») : toutes déportées → « déporté » coché ; une partie seulement → signalé (une zone n'a qu'un réglage) ; plus aucune → décoché si c'est le tracé qui l'avait coché */
+      {const dD=(Q.pvDep||{})[k]||{};const nDep=dnList(dD).reduce((s,d)=>s+num(dD[d]),0);const prevDep=num((((z.qtInfo||{}).pvDep)||{})[k]);(info.pvDep=info.pvDep||{})[k]=nDep;
+        if(nDep&&nDep>=tot){cur.deporte=true;notes.push((k==='purges'?'purges':'vidanges')+' toutes déportées : « déporté » coché');}
+        else if(nDep){warn.push(nDep+' '+(k==='purges'?'purge'+(nDep>1?'s':'')+' déportée'+(nDep>1?'s':''):'vidange'+(nDep>1?'s':'')+' déportée'+(nDep>1?'s':''))+' sur '+tot+' : une zone n\'a qu\'un réglage « déporté » — à régler (ou une zone pour les déportées)');}
+        else if(prevDep&&cur.deporte)cur.deporte=false;}
+      z[k]=cur;
       notes.push(tot+' paire'+(tot>1?'s ':' ')+unit+' DN '+dn);if(L.length>1)warn.push(lab+' à plusieurs DN ('+dnTxt(D)+') : comptées au DN '+dn+' (une zone n\'a qu\'un DN de '+(k==='purges'?'purge':'vidange')+')');
       if(dn!==main)warn.push(lab+' DN '+main+' : pas de panier à ce DN dans la base → DN '+dn);});}
   if(Q.ext){const E=Q.ext;const iso=(z.chantier||{}).iso||'Iso 1';const prev={sst:z.sst||[],racc:z.racc||[],extrusion:z.extrusion||[]};const gen={sst:[],racc:[],extrusion:[]};
@@ -71,6 +78,7 @@ export function splitQ(Q,keys,opts){opts=opts||{};keys=keys||{mode:'pct',pct:[50
   const share=n=>opts.others==='z1'?out.map((o,i)=>i===0?num(n):0):splitLR(n,wAll);
   const splitD=D=>{const R=out.map(()=>({}));Object.keys(D||{}).forEach(dn=>{share(D[dn]).forEach((v,i)=>{if(v)R[i][dn]=v;});});return R;};
   if(Q.pv){const P=splitD(Q.pv.purges),V=splitD(Q.pv.vidanges);out.forEach((o,i)=>{o.pv={purges:P[i],vidanges:V[i]};});}
+  if(Q.pvDep){const P=splitD(Q.pvDep.purges),V=splitD(Q.pvDep.vidanges);out.forEach((o,i)=>{o.pvDep={purges:P[i],vidanges:V[i]};});}
   if(Q.ext){const X=out.map(()=>({}));Object.keys(Q.ext).forEach(t=>{splitD(Q.ext[t]).forEach((D,i)=>{if(Object.keys(D).length)X[i][t]=D;});});out.forEach((o,i)=>{o.ext=X[i];});}
   if(has(Q.kits)){const K=share(Q.kits);out.forEach((o,i)=>{o.kits=K[i];});}
   return out;}

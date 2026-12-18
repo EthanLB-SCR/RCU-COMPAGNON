@@ -67,7 +67,7 @@ export function cadDn(ref,dn){const d=num(parseFloat(dn));if(!ref||!Array.isArra
 /* une soudure : f = part du temps avec tuyauteur (0 = seul → cadence S ; 1 = cadence S+T, ou S+T+P quand p : un chauffeur d'engin est dans l'équipe) */
 export function cadSoud(ref,dn,f,p){const x=cadDn(ref,dn);if(!x)return null;const H=num(ref.H)||10;const cS=num(x.r.s[0]),c1=num(x.r.s[1]),c2=num(x.r.s[2]);const stp=!!p&&c2>0;const cST=stp?c2:(c1||c2);const a=cST>0?H/cST:(cS>0?H/cS:0),b=cS>0?H/cS:a;f=c01(f);
   return {h:f*a+(1-f)*b,hS:b,hST:a,cS,cST,stp,f,dn:x.r.dn,approx:x.approx,po:num(x.r.po)};}
-const END_PAN={sousstation:'sst',chaufferie:'sst',attente_chaufferie:'sst',endpoint:'sst',pec:'pec',insertion:'insertion',attente:'attente',kit:'fonds',endcap:'fonds',provisoire:'fonds',fondbombe_regard:'fonds',bypass:'bypass',bypass_regard:'bypass',bypass_extrusion:'bypass',bypassEnd:'bypass'};
+const END_PAN={sousstation:'sst',chaufferie:'sst',attente_chaufferie:'sst',endpoint:'sst',pec:'pec',insertion:'insertion',attente:'attente',kit:'fonds',endcap:'fonds',provisoire:'fonds',fondbombe_regard:'fonds',purge_dep:'fonds',vidange_dep:'fonds',bypass:'bypass',bypass_regard:'bypass',bypass_extrusion:'bypass',bypassEnd:'bypass'};
 export const cadPanKey=(end,k)=>END_PAN[end]||(k==='sst'?'sst':null);
 const key0=o=>cadPanKey(o.end,o.k);
 /* un point de bout de ligne : heures du soudeur (hS) et heures-personne des manchonneurs (phM), pour UN point (le panier vaut u points : 2 = aller + retour) */

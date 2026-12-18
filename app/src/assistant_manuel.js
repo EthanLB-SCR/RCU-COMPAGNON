@@ -28,7 +28,12 @@ Règles générales :
 - Le « ? » en haut d'un écran lance le tutoriel de cet écran.
 - Rien n'est jamais effacé : une saisie annulée reste dans l'historique avec qui, quand et pourquoi.`;
 
-export const NOUVEAUTES = `## Nouveautés du 18/12 après-midi (🪄 dessin automatique depuis le DXF, à contrôler)
+export const NOUVEAUTES = `## Nouveautés du 18/12 soir (Concepteur plus fluide, calques cochés plus vite, purges / vidanges déportées)
+- Gros réseaux (ex. une zone d'étude de 10 km) : zoomé, seules les lignes autour de l'écran sont dessinées (les autres arrivent en glissant) ; glisser une pièce, une soudure ou un sommet ne recalcule plus que la ligne touchée (et ses antennes) ; dézoomé, les ronds de soudure disparaissent sous 0,8 px par mètre (zones de prise sous 1,5). Molette et glisser de pièces bien plus fluides.
+- Listes de calques (import d'un DXF, ◧ Calques, ⚙ calques du réseau, 🪄 dessin auto) : clic n'importe où sur la ligne, Maj + clic = toute une plage, appuyer et glisser = plusieurs d'un geste ; « Tout cocher / Tout décocher / Inverser » (◧ : « Tout afficher / Tout masquer / Inverser »). Le fond n'est redessiné qu'une fois après une série de cases.
+- Fiche de la ligne → Extrémités : deux fins de ligne en plus, « Purge déportée » et « Vidange déportée » = kit fin de ligne + té de purge (branche vers le haut) ou de vidange (vers le bas) collé au kit sur chaque conduite, renvoyé vers un regard (posé d'office, symbole sur le plan). Comptées en purges / vidanges « dont déportées » et en extrémités ; au chiffrage, « déporté » se coche tout seul si toutes les purges (ou vidanges) de la zone sont déportées, sinon c'est signalé ; sur le chantier : point de bout de ligne « kit + purge déportée ».
+
+## Nouveautés du 18/12 après-midi (🪄 dessin automatique depuis le DXF, à contrôler)
 - Tracé Concepteur → Fond ▾ → plan DXF actif → « 🪄 Dessin auto » (aussi sur la carte du plan, onglet Fond, et proposé à l'import d'un DXF où un réseau est repéré) : calques du réseau (aller / retour / axe), DN quand rien n'est lu, « seulement ce qui est à l'écran » → « Lancer l'essai ».
 - Les lignes arrivent comme des lignes NORMALES (sommets, DN, coupes, antennes, pièces : tout se modifie comme à la main). Aller et retour dessinés à part → une ligne entre les deux, côté aller repris du plan ; arc du plan → courbe cintrée si le rayon le permet ; réductions et vannes des blocs posées.
 - Encadré « 🪄 Essai de dessin auto » (en haut à droite du dessin) : chaque ligne, son DN (modifiable), ce qui a été lu, ⚠ ce qui est douteux (pas d'étiquette, étiquettes contradictoires, DN hors catalogue, étiquette partagée, réduction non dessinée…) — en ORANGE sur le plan (« ⚠ DN… ? ») ; 🔍 voir, ✓ garder, ✕ enlever.

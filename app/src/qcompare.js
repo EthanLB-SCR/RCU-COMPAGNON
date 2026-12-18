@@ -23,7 +23,7 @@ export function supplierPieces(S){const by={};const add=(o,q)=>{const key=[o.kin
 function varKey(k,p){if(k==='coudes')return (p.kind==='steelbend'?'acier':'coude')+':'+(p.angle||90);if(k==='tes'||k==='red')return String(p.dn2||'?');if(k==='kits')return p.sub||'kit';return '';}
 function varLabel(k,p){if(k==='coudes')return (p.kind==='steelbend'?'Courbe acier ':'Coude ')+(p.angle||90)+'°';if(k==='tes')return 'Té → DN '+(p.dn2||'?');if(k==='red')return 'Réduction → DN '+(p.dn2||'?');
   if(k==='kits')return p.sub==='provisoire'?'Fin provisoire à reprendre':p.sub==='manchon'?'Manchon fin de ligne':'Kit fin de ligne';return '';}
-const detT=p=>p.pv?(p.pv==='vidange'?'vidange':'purge'):'';const detF=p=>p.sub==='place'?'fait sur place':p.sub==='manchon'&&p.kind==='reducer'?'dans un manchon':'';
+const detT=p=>p.pv?(p.pv==='vidange'?'vidange':'purge')+(p.dep?' déportée':''):'';const detF=p=>p.sub==='place'?'fait sur place':p.sub==='manchon'&&p.kind==='reducer'?'dans un manchon':'';
 function tol(k,t,f){return TOL5.has(k)?Math.max(1,0.05*Math.max(num(t),num(f))):0.5;}
 function mkRow(k,lab,unit,t,f,o){const d=t!==null&&f!==null?r1(num(f)-num(t)):null;const pct=d!==null&&num(t)>0?Math.round(d*100/num(t)):null;const off=d!==null&&Math.abs(d)>tol(k,t,f);
   return Object.assign({k,lab,unit,t:t===null?null:(unit==='ml'?r1(t):num(t)),f:f===null?null:(unit==='ml'?r1(f):num(f)),d,pct,off,sub:[]},o||{});}

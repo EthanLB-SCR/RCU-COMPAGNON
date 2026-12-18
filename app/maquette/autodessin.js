@@ -11,6 +11,7 @@
 //    départ libre), et se raccroche à la ligne du nouvel essai qui passe sous son départ.
 import {autoTrace,autoCandidates} from './autotrace.js';
 import {polyLen,ptAt,RAYON_CINTRAGE} from './traceur.js';
+import {casesRapides,barreCases} from './cases.js';
 let A=null;let focusId=null;let lastSel=null;let boxFold=null;const armT={};
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=n=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:1});
@@ -51,7 +52,7 @@ function optionsModal(plan,ctx){const M=$('#modal');const cd=autoCandidates(ctx)
     ${nA?`<div class="note warn" style="margin-top:6px">L'essai précédent (${nA} ligne${nA>1?'s':''} pas encore gardée${nA>1?'s':''}) sera remplacé.</div>`:''}
     ${nM?`<div class="muted" style="margin-top:6px">Tes ${nM} ligne${nM>1?'s':''} déjà là ne bougent pas : ce qui est déjà dessiné n'est pas refait, et une antenne qui part d'une de tes lignes s'y accroche.</div>`:''}
     <div class="actions"><button class="btn" id="autoCancel">Annuler</button><button class="btn on" id="autoGo">🪄 Lancer l'essai</button></div>`;
-  M.classList.add('show');$('#autoCancel').onclick=()=>M.classList.remove('show');
+  M.classList.add('show');$('#autoCancel').onclick=()=>M.classList.remove('show');{const T=document.querySelector('#modalBody .autoLays');if(T){barreCases(T);casesRapides(T);}} /* tout cocher / décocher, Maj + clic, glisser */
   $('#autoGo').onclick=()=>{const layers=cd.jbtp?[]:[...document.querySelectorAll('#modalBody .autoLay')].filter(c=>c.checked).map(c=>{const i=+c.dataset.i;const sel=document.querySelector(`#modalBody .autoRole[data-i="${i}"]`);return {layer:cd.rows[i].layer,role:sel?sel.value:cd.rows[i].role};});
     if(!cd.jbtp&&!layers.length){A.flash('Coche au moins un calque du réseau');return;}M.classList.remove('show');run(plan,ctx,{layers,jbtp:cd.jbtp,defaultDn:+$('#autoDn').value,onlyView:$('#autoView').checked});};}
 
