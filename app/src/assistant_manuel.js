@@ -28,7 +28,13 @@ Règles générales :
 - Le « ? » en haut d'un écran lance le tutoriel de cet écran.
 - Rien n'est jamais effacé : une saisie annulée reste dans l'historique avec qui, quand et pourquoi.`;
 
-export const NOUVEAUTES = `## Nouveautés du 19/12 (lyres verticales redessinées sur le plan)
+export const NOUVEAUTES = `## Nouveautés du 23/12 (bons de commande : chef de chantier et magasin)
+- Chef de chantier : Pilotage → « Bons de commande » s'ouvre (le bouton ne faisait rien depuis le 10/12). Référent magasin : ses bons de commande s'ouvrent depuis Magasin → « Bons de commande ». Conducteur, bureau, direction : toujours dans Tracé Affaire (ou la ligne de Pilotage).
+- Bon imprimé pour le fournisseur : quantités exactes (2,5 j ne devient plus 3), adresse de livraison, contact sur place (chef de chantier, sinon conducteur) et son téléphone, n° du bon à rappeler sur le bon de livraison et la facture ; le type de dépense du chiffrage n'y est plus.
+- « 📤 Envoyer au fournisseur » marque le bon comme envoyé (il compte au débours du chantier) : le document, lui, se sort avec « 🖨 Bon de commande » et part par mail comme d'habitude.
+- 🧪 Bac à sable : les bons de commande faits par un personnage de démo restent sur l'appareil (avant, ils partaient au serveur et tout le monde les voyait) ; « Retirer le bac à sable » efface aussi ses bons, ses demandes de matériel et ses notes de frais.
+
+## Nouveautés du 19/12 (lyres verticales redessinées sur le plan)
 - Plan 2D (Concepteur et Tracé Chantier) : une lyre verticale ou un passage restent SUR le tracé, vus de dessus — fini le dessin « rabattu » où l'aller et le retour s'écartaient sur toute la lyre (on croyait la conduite déviée, ou une lyre horizontale). Pour la repérer : bande violette sur son emprise, ▼ là où la conduite descend, ▲ là où elle remonte (l'inverse pour une lyre vers le haut), fond en tirets, pastille ⇅ au milieu (clic : vue 3D).
 - Soudures d'une jambe verticale : elles sont au même point du plan (la jambe est verticale) ; elles s'affichent en échelle vers l'extérieur de la conduite, la plus haute sur la conduite, un trait violet figure la jambe. Dans l'appli, leurs pastilles s'écartent pareil (un toucher entre deux pastilles propose toujours « Quelle soudure ? »).
 - Chantier déjà envoyé dans Tracé : ouvre-le dans le Concepteur et « Enregistrer » pour mettre à jour le plan de l'appli (avant, l'ancien dessin reste ; la bande violette, elle, se cale déjà sur le vrai plan).
@@ -264,7 +270,7 @@ export const NOUVEAUTES = `## Nouveautés du 19/12 (lyres verticales redessinée
 - 🐞 Un bug / 💡 Une idée : écrire ce qui se passe ou ce qui est proposé ; l'écran, l'onglet, le chantier et la version sont notés tout seuls. « Mes envois » : nouveau → vu → fait, avec la réponse. « ⇥ » range la bulle en languette.
 
 ## Bac à sable (administrateur)
-- Équipe → ⚙ Administration → 🧪 Bac à sable : un chantier de démonstration et des personnages de démo (Karim B., Julien R., Ethan L., Sophie M.) pour s'entraîner ; rien ne part au serveur ; « 🗑 Retirer le bac à sable » efface tout.
+- Équipe → ⚙ Administration → 🧪 Bac à sable : un chantier de démonstration et des personnages de démo (Karim B., Julien R., Ethan L., Sophie M.) pour s'entraîner, bons de commande et demandes de matériel compris ; rien ne part au serveur ; « 🗑 Retirer le bac à sable » efface tout.
 
 ## ⚡ Cadence — heures débloquées par la production (soudeur, tuyauteur, manchonneur)
 - Où : Compagnon → Productions → carte « ⚡ Cadence » (elle n'existe que si l'administrateur a publié les cadences « aux équipes » ; pendant l'essai « encadrement seulement » les compagnons ne l'ont pas ; chauffeur, chef et bureau n'en ont jamais).

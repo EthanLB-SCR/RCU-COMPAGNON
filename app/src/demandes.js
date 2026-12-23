@@ -15,7 +15,7 @@
 // décision de l'encadrement, une relecture INCRÉMENTALE (regRefresh : seulement les lignes changées depuis la dernière) pour ne pas écraser une annulation.
 import {regAll,regGet,regSet,regLoad,regLoaded,regPending,regRefresh} from './reg.js';
 import {espaceToday,espacePlanning,espacePlannedSites} from './espace.js';
-import {cmdAll,cmdNextNum,cmdState,cmdTotal,BC_ETATS} from './commandes.js'; /* 10/12 : + réceptions des bons au magasin */
+import {cmdAll,cmdNextNum,cmdState,cmdTotal,bcSet,BC_ETATS} from './commandes.js'; /* 10/12 : + réceptions des bons au magasin */
 import {affAll} from './affaires.js';
 /* ── outils ── */
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -274,7 +274,7 @@ function vFile(me,ctx,inMoi,mag){if(S.gcur){const d=regGet('magdem',S.gcur);if(d
     ${sites.length>1||S.fsite?`<select class="f" data-xin="dem|fsite" aria-label="Chantier"><option value="">Tous les chantiers</option>${sites.map(([k,l])=>`<option value="${esc(k)}"${S.fsite===k?' selected':''}>${esc(l)}</option>`).join('')}</select>`:''}
     ${sec('À traiter',env,'Rien de nouveau.')}${sec('Commandées · en attente de livraison',cmd,'Aucune.')}${pret.length?sec('📥 Prêtes au magasin · à remettre',pret,''):''}${part.length?sec('Reliquats · livrées en partie, le reste à venir',part,''):''}
     ${fin.length?`<button class="dm-fold" data-act="x" data-v="dem|fini|"><span>${S.fini?'▾':'▸'} Livrées · refusées · annulées</span><span class="hint">${fin.length}</span></button>${S.fini?fin.slice(0,40).map(d=>rowDem(d,true)).join(''):''}`:''}
-    <p class="hint">Les demandes arrivent des téléphones (Compagnon → Mes demandes). « Commandé » : fournisseur, date prévue et, si tu veux, un bon de commande pré-rempli (Achats → Bons de commande). « 📥 Prête au magasin » : reçue au dépôt, le demandeur est prévenu (automatique quand son bon de commande est reçu en entier). « Livré / remis » : date, à qui, en partie si tout n'est pas là (reliquat). Aucun stock n'est tenu ici.</p>`;}
+    <p class="hint">Les demandes arrivent des téléphones (Compagnon → Mes demandes). « Commandé » : fournisseur, date prévue et, si tu veux, un bon de commande pré-rempli (rubrique « Bons de commande »). « 📥 Prête au magasin » : reçue au dépôt, le demandeur est prévenu (automatique quand son bon de commande est reçu en entier). « Livré / remis » : date, à qui, en partie si tout n'est pas là (reliquat). Aucun stock n'est tenu ici.</p>`;}
 const bcEtat=c=>((BC_ETATS.find(e=>e[0]===c.etat)||[])[1])||c.etat||'';
 function vGest(me,ctx,d,inMoi){const c=d.commande||{};const bc=c.bc?regGet('commande',c.bc):null;const st=d.statut;
   const rows=(d.lignes||[]).map(l=>`<tr><td class="txt">${esc(l.label||l.ref)}${l.ref&&!/^X-/.test(l.ref)?`<div class="dim">${esc(l.ref)}</div>`:''}</td><td class="num">${nf(l.qte)}${l.unite?' '+esc(l.unite):''}</td><td class="num">${servi(l)?nf(servi(l)):'—'}</td><td class="num"><b>${reste(l)?nf(reste(l)):'✓'}</b></td></tr>`).join('');
@@ -319,9 +319,9 @@ const gone=(d,ctx,ok)=>{if(ok.includes(d.statut))return false;ctx.toast(d.statut
 function commander(id,me,ctx){readForm();const F=S.form||{};const four=String(F.four||'').trim();if(!four){ctx.toast('Le fournisseur');return;}const prevue=/^\d{4}-\d{2}-\d{2}$/.test(String(F.prevue||''))?F.prevue:null;const note=String(F.note||'').trim();const mkBC=!!F.bc&&canBC(ctx);
   majDem(id,d=>{if(gone(d,ctx,['envoyee','remise']))return null;let bcNum=null;
     if(mkBC){bcNum=cmdNextNum();const sid=siteId(d);const affs=affAll().filter(a=>a&&!a.deleted&&(a.sites||[]).includes(sid));const L=(d.lignes||[]).filter(l=>reste(l)>0);
-      regSet('commande',bcNum,{num:bcNum,etat:'brouillon',site:sid||null,affaire:affs.length===1?affs[0].num:null,fournisseur:four,objet:'Demande de matériel · '+(d.byName||'')+' · '+fDate(d.at),livraison:prevue,
+      bcSet(bcNum,{num:bcNum,etat:'brouillon',demo:isLocal(d.byKey)||undefined,byId:me.id,site:sid||null,affaire:affs.length===1?affs[0].num:null,fournisseur:four,objet:'Demande de matériel · '+(d.byName||'')+' · '+fDate(d.at),livraison:prevue,
         lignes:L.length?L.map(l=>({designation:l.label||l.ref||'',qte:reste(l),unite:l.unite||'u',pu:''})):[{designation:String(d.note||'Demande de matériel').slice(0,140),qte:1,unite:'u',pu:''}],
-        notes:[d.note?'Note du demandeur : '+d.note:'',d.urgent?'⚡ urgent':''].filter(Boolean).join(' — ')||null,demande:d.id,by:(ctx.api&&ctx.api.userName?ctx.api.userName():nom(me,ctx)),at:isoNow()},{local:isLocal(d.byKey)});}
+        notes:[d.note?'Note du demandeur : '+d.note:'',d.urgent?'⚡ urgent':''].filter(Boolean).join(' — ')||null,demande:d.id,by:(ctx.api&&ctx.api.userName?ctx.api.userName():nom(me,ctx)),at:isoNow()});} /* 23/12 : + byId (compté dans « Bons de commande » du magasin) ; bac à sable : bcSet le garde sur l'appareil */
     return {patch:{statut:'commandee',commande:{fournisseur:four,prevue,note:note||null,bc:bcNum||((d.commande||{}).bc)||null,at:isoNow(),by:nom(me,ctx)}},histo:[{statut:'commandee',note:'chez '+four+(prevue?' · prévue le '+fDate(prevue):'')+(bcNum?' · '+bcNum:'')+(note?' — '+note:'')}],
       toast:'Commandée chez '+four+(bcNum?' · bon '+bcNum+' créé (brouillon : complète les prix)':'')+' — le demandeur est prévenu'};},ctx,me);}
 function livrer(id,me,ctx){readForm();const F=S.form||{};const date=/^\d{4}-\d{2}-\d{2}$/.test(String(F.date||''))?F.date:auj();const qk=F.qui||'';const note=String(F.note||'').trim();
@@ -406,7 +406,10 @@ function vMagLite(me,ctx){cssLotCC();S.recOn=(()=>{try{return localStorage.getIt
   const bar=segs.length<2?'':`<div class="eq-filtres">${segs.map(([k,t,n])=>`<button class="chip${seg===k?' active':''}" data-act="x" data-v="dem|mseg|${k}">${t}${n?` <span class="eq-badge">${n}</span>`:''}</button>`).join('')}</div>`;
   const head=`<h2 class="vt">Magasin <span class="hint">· les demandes de matériel des chantiers : à préparer, prêtes à venir chercher, reliquats — sans stock</span></h2>`;
   if(ctx.can&&!ctx.can('ong.magasin.dem'))return wrap(head+'<div class="card"><div class="eq-s">Rubrique « Demandes » du magasin fermée pour toi (Administration → Accès par fonction).</div></div>'); /* 14/12 (L37) : une rubrique = son droit */
-  return wrap(head+bar+(seg==='rec'?vRec(me,ctx):vFile(me,ctx,false,true)));}
+  /* 23/12 : le référent magasin fait des bons de commande (droit « achats.bdc », 10/12) mais n'a ni Pilotage ni Affaire → ils s'ouvrent d'ici */
+  const nB=(()=>{try{return cmdAll().filter(c=>c&&!c.deleted&&['brouillon','a_valider','validee'].includes(c.etat)&&c.byId===me.id).length;}catch(e){return 0;}})();
+  const bdc=ctx.row&&ctx.can&&ctx.can('achats.bdc')?`<div class="dm-bdc" style="margin:0 0 10px">${ctx.row('Bons de commande','Commander chez un fournisseur : tes bons, ceux à envoyer, ceux en attente de validation','🧾','#fdebe3','cmd',nB||null)}</div>`:'';
+  return wrap(head+bar+bdc+(seg==='rec'?vRec(me,ctx):vFile(me,ctx,false,true)));}
 function vRec(me,ctx){if(S.rcur){const c=regGet('commande',S.rcur);if(c&&recEtats.includes(c.etat))return vRecFiche(me,ctx,c);S.rcur=null;}
   const R=recAll();const env=c=>String(c.envoyeLe||c.at||'');const att=R.filter(c=>c.etat==='envoyee').sort((a,b)=>String(a.livraison||a.prevue||'9').localeCompare(String(b.livraison||b.prevue||'9'))||env(a).localeCompare(env(b)));
   const part=R.filter(c=>c.etat==='partielle').sort((a,b)=>env(a).localeCompare(env(b)));const fin=R.filter(c=>c.etat==='recue').sort((a,b)=>String(b.recuLe||'').localeCompare(String(a.recuLe||'')));
@@ -432,7 +435,7 @@ function recevoir(bnum,tout,me,ctx){const c=regGet('commande',bnum); /* bnum : l
   if(!tout&&L.length&&!out.length){ctx.toast('Mets au moins une quantité reçue (ou « Tout reçu »).');return;}
   const reste=lignes.some(l=>relQ(l)>0);const at=isoNow();const by=nom(me,ctx);const etat=reste?'partielle':'recue';
   const patch={lignes,etat,receptions:(c.receptions||[]).concat([{at,by,tout:!!tout||undefined,lignes:out}])};if(!reste){patch.recuLe=at;patch.recuPar=by;}
-  regSet('commande',bnum,patch);
+  bcSet(bnum,patch);
   let nd=0;if(!reste)demAll().filter(d=>d.commande&&d.commande.bc===bnum&&d.statut==='commandee').forEach(d=>{regSet('magdem',d.id,{statut:'prete',preteLe:at,pretePar:by,histo:(d.histo||[]).concat([{at,by,statut:'prete',note:'reçue au magasin (bon '+bnum+')'}])});nd++;});
   S.rq=null;if(!reste)S.rcur=null;ctx.toast(reste?'Réception enregistrée : '+lignes.filter(l=>relQ(l)>0).length+' ligne(s) en reliquat':'Bon '+bnum+' reçu en entier'+(nd?' · '+nd+' demande'+(nd>1?'s':'')+' prête'+(nd>1?'s':'')+' au magasin (demandeur prévenu)':''));ctx.render();}
 /* ══════════ « À faire » / « À savoir » ══════════ */
