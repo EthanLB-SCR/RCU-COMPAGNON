@@ -54,7 +54,7 @@ out.bureau=await page.evaluate(()=>{const T=window.TRACE;if(T.net&&!T.net.id)T.n
 console.log('1) annuaire + bureau du chantier :',JSON.stringify(out));
 C.c1=out.acc&&out.acc.name==='Albert TESTCHEF'&&out.acc.invite&&out.acc.rights===0&&out.rpc>=1&&out.bureau.chef==='Albert'&&!out.bureau.adresse&&out.bureau.present&&!out.bureau.nobody;
 // ── 2) paramètres DH : les réglages SCR du serveur (15 Ω/km, 500 MΩ, 3 %, 1,5 m), en lecture pour Sofiane
-out=await page.evaluate(()=>{const T=window.TRACE;T.state.tab='bouclage';T.renderAll();const g=id=>{const e=document.getElementById(id);return e?{v:e.value,dis:e.disabled}:null;};return {dh:{rkm:T.state.dh.rkm,iso:T.state.dh.isoMin,tol:T.state.dh.tol,piq:T.state.dh.piqL},rkm:g('dh-rkm'),iso:g('dh-iso'),tol:g('dh-tol'),piql:g('dh-piql'),note:(document.querySelector('#bouclageView .hyChip[title^="Réglage commun"]')||document.querySelector('.hyChip[title^="Réglage commun"]')||{}).textContent||'',pub:!!document.getElementById('dh-pub')};});
+out=await page.evaluate(()=>{const T=window.TRACE;T.state.tab='bouclage';T.state.dhReg=true;T.renderAll(); /* 23/12 : les réglages s'ouvrent avec ⚙ */ const g=id=>{const e=document.getElementById(id);return e?{v:e.value,dis:e.disabled}:null;};return {dh:{rkm:T.state.dh.rkm,iso:T.state.dh.isoMin,tol:T.state.dh.tol,piq:T.state.dh.piqL},rkm:g('dh-rkm'),iso:g('dh-iso'),tol:g('dh-tol'),piql:g('dh-piql'),note:(document.querySelector('#bouclageView .hyChip[title^="Réglage commun"]')||document.querySelector('.hyChip[title^="Réglage commun"]')||{}).textContent||'',pub:!!document.getElementById('dh-pub')};});
 console.log('2) paramètres DH (Sofiane) :',JSON.stringify(out));
 C.c2=out.dh.rkm===15&&out.dh.iso===500&&out.dh.tol===3&&out.dh.piq===1.5&&out.rkm&&out.rkm.v==='15'&&out.rkm.dis&&out.iso.dis&&out.tol.dis&&out.piql.dis&&/réglages SCR communs/.test(out.note)&&/administrateur/.test(out.note)&&!out.pub;
 // ── 3) écriture refusée par le serveur (droits) : pastille ⚠️ ; depuis le menu du compte → « Abandonner » → plus rien en attente, plus de message
@@ -79,7 +79,7 @@ await ctx.close();SOF_ROLE='bureau';
 // ── 5) l'administrateur : réglages pas encore publiés → « 📤 Appliquer ces réglages à tout le monde » ; ensuite chaque changement vaut pour tous
 SETTINGS={};rpcs.length=0;({ctx,page}=await mkCtx());page.on('pageerror',e=>logs.push('PAGEERROR: '+e.message.slice(0,300)));
 CUR=ETHAN;await login(page,ETHAN.email);await page.evaluate(async()=>{await window.TRACE.go('bain');});await page.waitForTimeout(2500);
-out={before:await page.evaluate(()=>{const T=window.TRACE;T.state.tab='bouclage';T.renderAll();return {pub:!!document.getElementById('dh-pub'),dis:document.getElementById('dh-rkm').disabled};})};
+out={before:await page.evaluate(()=>{const T=window.TRACE;T.state.tab='bouclage';T.state.dhReg=true;T.renderAll(); /* 23/12 : les réglages s'ouvrent avec ⚙ */ return {pub:!!document.getElementById('dh-pub'),dis:document.getElementById('dh-rkm').disabled};})};
 await page.evaluate(()=>document.getElementById('dh-pub').click());await page.waitForTimeout(800);
 out.pub={set:rpcs.filter(x=>x==='set dh_params').length,val:SETTINGS.dh_params&&[SETTINGS.dh_params.rkm,SETTINGS.dh_params.isoMin,SETTINGS.dh_params.tol,SETTINGS.dh_params.piqL],by:SETTINGS.dh_params&&SETTINGS.dh_params.by,note:await page.evaluate(()=>(document.querySelector('.hyChip[title^="Réglage commun"]')||{}).textContent||'')};
 await page.evaluate(()=>{const e=document.getElementById('dh-rkm');e.value='13.2';e.dispatchEvent(new Event('change'));});await page.waitForTimeout(800);

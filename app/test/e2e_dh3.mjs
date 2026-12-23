@@ -20,7 +20,7 @@ const ids=await page.evaluate(()=>{const T=window.TRACE;const L=Object.values(T.
   d.temps[J[1].weldId]={by:'test',at:new Date().toISOString()};d.temps[J[5].weldId]={by:'test',at:new Date().toISOString()};
   T.renderAll();return {line:L.id,w1:J[1].weldId,w2:J[2].weldId,w5:J[5].weldId,idx2:J[2].idx,pk:L.cond.A.els[J[2].idx].m1};});
 console.log('réseau prêt:',JSON.stringify(ids));
-await page.evaluate(()=>document.querySelector('#tabbar [data-tab=bouclage]').click());await page.waitForTimeout(600);
+await page.evaluate(()=>document.querySelector('#tabbar [data-tab=bouclage]').click());await page.waitForTimeout(600);await page.evaluate(()=>window.TRACE.bp.sub('suivi'));await page.waitForTimeout(350); /* 23/12 : la liste des manchons est dans « Suivre » ; un toucher ouvre « Mesurer » */
 // 1) choisir le point de mesure joints[2] → deux directions FERMÉES, deux R différents
 await page.evaluate(({line,idx2})=>{const tr=document.querySelector(`#dh-rows tr[data-line="${line}"][data-idx="${idx2}"]`);tr.click();},{line:ids.line,idx2:ids.idx2});
 await page.waitForTimeout(500);
@@ -43,13 +43,13 @@ const c2b=/Correspond à la boucle aval/.test(out||'');
 // 2c) enregistrer la mesure → gardée AVEC le bouclage de l'instant t (direction, fermeture, longueurs, attendu, ponts posés)
 await page.click('#dh-save-mesure');await page.waitForTimeout(400);
 out=await page.evaluate(()=>{const m=window.TRACE.net.dhData.mesures[0];const hist=document.querySelector('#bouclage').textContent;
-  return {dir:m.dir,closure:m.closure,expected:m.expected,dE:m.dE,okLoop:m.okLoop,temps:(m.temps||[]).length,histCtx:/Bouclage à l'instant t/.test(hist)&&/aval · pont ⟲/.test(hist)};});
+  return {dir:m.dir,closure:m.closure,expected:m.expected,dE:m.dE,okLoop:m.okLoop,temps:(m.temps||[]).length,histCtx:/Mesures enregistrées/.test(hist)&&/boucle aval · pont ⟲/.test(hist)};});
 console.log('2c) mesure gardée avec le bouclage du moment:',JSON.stringify(out));
 const c2c=out.dir==='aval'&&/pont ⟲/.test(out.closure||'')&&out.expected>0&&out.okLoop===true&&out.temps===2&&out.histCtx;
 // 3) retirer le pont amont → amont OUVERTE (fils non raccordés), aval toujours fermée
 await page.evaluate(({w1})=>{delete window.TRACE.net.dhData.temps[w1];window.TRACE.renderAll();},{w1:ids.w1});
 await page.waitForTimeout(400);
-await page.evaluate(({line,idx2})=>{document.querySelector(`#dh-rows tr[data-line="${line}"][data-idx="${idx2}"]`).click();},{line:ids.line,idx2:ids.idx2});
+await page.evaluate(()=>window.TRACE.bp.sub('suivi'));await page.waitForTimeout(350);await page.evaluate(({line,idx2})=>{document.querySelector(`#dh-rows tr[data-line="${line}"][data-idx="${idx2}"]`).click();},{line:ids.line,idx2:ids.idx2});
 await page.waitForTimeout(400);
 out=await page.evaluate(()=>{const cards=[...document.querySelectorAll('#dh-mesure .dhdir')].map(c=>c.textContent.replace(/\s+/g,' ').trim());return {amont:cards[0].slice(0,80),avalFermee:/fermée au pont ⟲/.test(cards[1]),amontOff:!!document.querySelector('#dh-mesure .dhdir.off')};});
 console.log('3) pont amont retiré → carte amont ouverte, aval fermée:',JSON.stringify(out));
@@ -58,7 +58,7 @@ const c3=/ouverte/.test(out.amont)&&out.avalFermee&&out.amontOff;
 await page.evaluate(({w1})=>{window.TRACE.net.dhData.temps[w1]={by:'test',at:new Date().toISOString()};window.TRACE.renderAll();},{w1:ids.w1});
 await page.waitForTimeout(300);
 // 3b) réflectomètre branché AU MANCHON CHOISI : 5 m vers l'aval sur l'étamé → localisé + mention « depuis S-xxxx »
-await page.evaluate(()=>{document.querySelector('#loc-d').value='5';});
+await page.evaluate(()=>window.TRACE.bp.sub('loc'));await page.waitForTimeout(350);await page.evaluate(()=>{document.querySelector('#loc-d').value='5';});
 await page.click('#loc-go');await page.waitForTimeout(400);
 out=await page.evaluate(()=>{const el=document.querySelector('#bouclage');const ok=[...el.querySelectorAll('.okbox')].map(b=>b.textContent.replace(/\s+/g,' ')).find(t=>/depuis S-/.test(t));
   return {fromSel:!!document.querySelector('#loc-from'),dirSel:!!document.querySelector('#loc-dir'),res:ok?ok.slice(0,150):null};});

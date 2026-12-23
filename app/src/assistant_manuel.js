@@ -28,7 +28,12 @@ Règles générales :
 - Le « ? » en haut d'un écran lance le tutoriel de cet écran.
 - Rien n'est jamais effacé : une saisie annulée reste dans l'historique avec qui, quand et pourquoi.`;
 
-export const NOUVEAUTES = `## Nouveautés du 23/12 (bons de commande : chef de chantier et magasin)
+export const NOUVEAUTES = `## Nouveautés du 23/12 après-midi (détection d'humidité)
+- L'onglet 💧 Détection d'humidité est rangé en quatre parties, une seule à l'écran : 🗺️ Préparer (le plan de bouclage : chaque antenne « Isolée » ou « En série », ✂ coupures, ▣ boîtier, boucles obtenues, validation), 🔌 Suivre (manchons raccordés, prochain à faire, ponts ⟲, antennes prévues et faites, détail manchon par manchon), Ω Mesurer (toucher le manchon où on est branché, choisir la boucle, taper Ω et MΩ, « Comparer », « Enregistrer » ; les mesures déjà faites dessous), 🎯 Localiser (distance annoncée par l'appareil → endroit sur le plan). ⚙ Réglages en haut à droite : résistance du fil, isolement mini, tolérance.
+- Statut d'une antenne : on choisit directement « Isolée » ou « En série », dans la liste ou en touchant le té sur la carte ; un seul toucher suffit. Avant, le statut pouvait revenir en arrière quand on cliquait pendant un enregistrement. En haut de l'onglet : « enregistrement… » puis « ✓ enregistré ».
+- Deux personnes sur la détection d'humidité du même chantier (le chef règle le plan, un manchonneur enregistre une mesure) : les deux saisies sont gardées.
+
+## Nouveautés du 23/12 (bons de commande : chef de chantier et magasin)
 - Chef de chantier : Pilotage → « Bons de commande » s'ouvre (le bouton ne faisait rien depuis le 10/12). Référent magasin : ses bons de commande s'ouvrent depuis Magasin → « Bons de commande ». Conducteur, bureau, direction : toujours dans Tracé Affaire (ou la ligne de Pilotage).
 - Bon imprimé pour le fournisseur : quantités exactes (2,5 j ne devient plus 3), adresse de livraison, contact sur place (chef de chantier, sinon conducteur) et son téléphone, n° du bon à rappeler sur le bon de livraison et la facture ; le type de dépense du chiffrage n'y est plus.
 - « 📤 Envoyer au fournisseur » marque le bon comme envoyé (il compte au débours du chantier) : le document, lui, se sort avec « 🖨 Bon de commande » et part par mail comme d'habitude.

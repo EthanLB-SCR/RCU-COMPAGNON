@@ -26,15 +26,13 @@ export const NOMS={
 };
 export default {
  /* ── 💧 Détection d'humidité (droit « DH : mesures » : soudeurs, manchonneurs, encadrement) ── */
- 'chantier:bouclage':[ /* 01/11 (Ethan) : plan de bouclage en tête (le prévu), puis le réel ; schéma filaire retiré, liste des manchons repliée */
-  {sel:'#tabbar [data-tab="bouclage"]',titre:'Détection d\'humidité',texte:'En haut, le plan de bouclage : ce qui est prévu. En dessous, le bouclage fait sur le chantier : la boucle réelle, ta mesure, l\'endroit d\'un défaut.'},
-  {sel:'#bpCard',titre:'Le plan de bouclage',texte:'Antennes isolées (I) ou en série (S), coupures du feeder (✂), boîtier de détection (▣) : chaque boucle a sa couleur et sa longueur de fil.'},
-  {sel:'#bpCard .bpModes',titre:'Préparer le plan',texte:'Chef ou bureau : « Tés I / S », « ✂ Couper » à un manchon (on boucle de part et d\'autre), « ▣ Boîtier », puis « ✓ Valider le plan ». Les équipes voient la consigne aux tés.'},
-  {sel:'#bpCard [data-bpmode="at"]',titre:'Je me place',texte:'Touche un manchon ou le boîtier sur le petit plan : l\'appli dit dans quelle boucle tu es et ce que tu dois lire en théorie.'},
-  {sel:'#bl-line',titre:'Le bouclage réel',texte:'Choisis la ligne, puis Aller ou Retour : chaque conduite a sa boucle, calculée depuis le départ. Les paramètres (Ω/km, isolement mini) sont juste en dessous.'},
-  {sel:'#bouclage .card:has(#dh-rows)',titre:'La boucle réelle',texte:'Fermée ou non, raccordés, à faire, dont étamé → cuivré. Le détail manchon par manchon est replié : ouvre-le si besoin (pour chercher un défaut sur un manchon rouvert).'} /* 01/11 soir : un manchon moussé n\'est pas un point de mesure courant */,
-  {sel:'#dh-mesure',titre:'Mesure en un point',texte:'Saisis la boucle (Ω) et l\'isolement (MΩ), puis « Comparer » : vert = conforme, jaune = à vérifier. « 💾 Enregistrer » garde la mesure et le bouclage du moment.'},
-  {sel:'#loc-from',titre:'Localiser un défaut',texte:'Dis où l\'appareil est branché, sur quel fil et la distance annoncée, puis « Localiser ». « Voir sur le plan » montre l\'endroit.'}
+ 'chantier:bouclage':[ /* 23/12 (Ethan : « quelle partie sert à quoi ») : l'onglet en quatre parties, une étape par partie */
+  {sel:'#tabbar [data-tab="bouclage"]',titre:'Détection d\'humidité',texte:'Quatre parties, dans l\'ordre où elles servent : préparer le bouclage, suivre les fils sur le chantier, mesurer une boucle, localiser un défaut.'},
+  {sel:'#dhNav [data-dhgo="plan"]',titre:'🗺️ Préparer',texte:'Avant de raccorder, le chef ou le bureau choisit chaque antenne « Isolée » ou « En série », les coupures ✂ et le boîtier ▣, puis « ✓ Valider le plan ». L\'équipe voit la consigne au té.'},
+  {sel:'#dhNav [data-dhgo="suivi"]',titre:'🔌 Suivre',texte:'Pendant le chantier : manchons raccordés, prochain à faire, ponts ⟲ posés, et si chaque antenne est faite comme prévu. Touche un manchon sur la carte pour ouvrir sa fiche.'},
+  {sel:'#dhNav [data-dhgo="mesure"]',titre:'Ω Mesurer',texte:'Touche le manchon où tu es branché, choisis la boucle, tape les ohms et l\'isolement, puis « Comparer » : vert = conforme, jaune = à vérifier. « 💾 Enregistrer » garde la mesure et le bouclage du moment.'},
+  {sel:'#dhNav [data-dhgo="loc"]',titre:'🎯 Localiser',texte:'Si l\'isolement est mauvais, dis où l\'appareil est branché, sur quel fil et la distance annoncée. « 📍 Voir sur le plan » montre l\'endroit.'},
+  {sel:'.dhTete [data-dhreg]',titre:'⚙ Réglages',texte:'Résistance du fil, isolement mini, tolérance : les mêmes pour tout SCR, tenus par l\'administrateur.'}
  ],
  /* ── 🌊 Hydraulique (droit « Hydro » : chef, bureau) ── */
  'chantier:hydro':[

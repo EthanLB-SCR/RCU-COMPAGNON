@@ -20,7 +20,7 @@ const ids=await page.evaluate(()=>{const T=window.TRACE;const L1=Object.values(T
 console.log('réseau prêt (antenne en série au té):',JSON.stringify(ids));
 // 1) branché au départ sur le NU (celui qui plonge dans l'antenne), 120 m : le défaut est APRÈS l'antenne, sur L1
 await page.evaluate(()=>document.querySelector('#tabbar [data-tab=bouclage]').click());await page.waitForTimeout(500);
-await page.evaluate(()=>{document.querySelector('#loc-d').value='120';document.querySelector('#loc-wire').value='N';});
+await page.evaluate(()=>window.TRACE.bp.sub('loc'));await page.waitForTimeout(350);await page.evaluate(()=>{document.querySelector('#loc-d').value='120';document.querySelector('#loc-wire').value='N';});
 await page.click('#loc-go');await page.waitForTimeout(500);
 let out=await page.evaluate(({l1})=>{const r=window.TRACE.state.loc;return {ok:r&&r.ok,line:r&&r.line,w:r&&r.seg&&r.seg.w,total:r&&r.total};},ids);
 console.log('1) localisé après l\'antenne (le fil a fait l\'aller-retour dedans):',JSON.stringify(out));
@@ -35,7 +35,7 @@ console.log('2) plongée visible dans l\'antenne + jonctions:',JSON.stringify(ou
 const c2=out.tab==='plan'&&out.rouge&&out.surL2>=2&&out.surL1>=2&&out.joints>=2&&out.cote; // aller + retour dans L2, L1 des deux côtés, ≥2 jonctions visibles au té (le bout d'antenne est hors vue à ce zoom → il suit l'axe, pas de jonction à dessiner)
 // 3) défaut DANS l'antenne (70 m = 20 m après l'entrée) : le point est posé sur L2, trajet tronqué à l'aller
 await page.evaluate(()=>document.querySelector('#tabbar [data-tab=bouclage]').click());await page.waitForTimeout(400);
-await page.evaluate(()=>{document.querySelector('#loc-d').value='70';document.querySelector('#loc-wire').value='N';});
+await page.evaluate(()=>window.TRACE.bp.sub('loc'));await page.waitForTimeout(350);await page.evaluate(()=>{document.querySelector('#loc-d').value='70';document.querySelector('#loc-wire').value='N';});
 await page.click('#loc-go');await page.waitForTimeout(400);
 out=await page.evaluate(({l2})=>{const r=window.TRACE.state.loc;return {line:r&&r.line,kind:r&&r.seg&&r.seg.kind,ant:/antenne/.test((r&&r.where)||'')};},ids);
 console.log('3) défaut localisé DANS l\'antenne:',JSON.stringify(out));

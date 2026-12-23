@@ -243,12 +243,12 @@ console.log('c8) hydraulique :',JSON.stringify(out));
 C.c8=Array.isArray(out.h26)&&out.h26.length>0&&out.h26.every(id=>ids26.includes(id))&&Array.isArray(out.h25)&&out.h25.length>0&&out.h25.every(id=>ids25.includes(id))&&out.modal&&out.ex26&&!out.ex25&&out.data.aff.join()==='0'&&!out.data.exec.includes('0')&&out.tag===' · affaire 2026';
 // ── c9 · DH : mesure sur une soudure 2026
 out={};await tab(page,'bouclage');await pick(page,'bouclage',A26);await wait(300);
-await page.evaluate(L=>{const T=window.TRACE;T.state.locate.line=L;T.state.locate.cond='A';T.state.dh.at={line:L,idx:1};T.state.dh.iso='550';T.state.tab='bouclage';T.renderAll();},L26id);await wait(400);
+await page.evaluate(L=>{const T=window.TRACE;T.state.locate.line=L;T.state.locate.cond='A';T.state.dh.at={line:L,idx:1};T.state.dh.iso='550';T.state.tab='bouclage';T.state.dhSub='mesure';T.renderAll();},L26id);await wait(400);
 out.btn=await T(()=>!!document.getElementById('dh-save-mesure'));await page.evaluate(()=>{const i=document.getElementById('dh-iso2');if(i)i.value='550';const c=document.getElementById('dh-check');if(c)c.click();});await wait(300);
 await page.evaluate(()=>{const b=document.getElementById('dh-save-mesure');if(b)b.click();});await wait(500);
-out.mes=await T(()=>((window.TRACE.net.dhData||{}).mesures||[]).map(m=>({aff:m.aff,w:m.weldId})));out.list26=await T(()=>{const c=[...document.querySelectorAll('#bouclage .card')].find(x=>/Dernières mesures/.test(x.textContent));return c?c.querySelectorAll('tr').length-1:0;});
+out.mes=await T(()=>((window.TRACE.net.dhData||{}).mesures||[]).map(m=>({aff:m.aff,w:m.weldId})));out.list26=await T(()=>{const c=[...document.querySelectorAll('#bouclage .card')].find(x=>/Mesures enregistrées/.test(x.textContent));return c?c.querySelectorAll('.dhMes').length:0;});
 out.main26=await T(()=>window.TRACE.state.locate.line);await shot(page,'pc_12_dh_affaire_2026');
-await pick(page,'bouclage',A25);await wait(300);out.list25=await T(()=>{const c=[...document.querySelectorAll('#bouclage .card')].find(x=>/Dernières mesures/.test(x.textContent));return c?c.querySelectorAll('tr').length-1:0;});out.main25=await T(()=>window.TRACE.state.locate.line);
+await pick(page,'bouclage',A25);await wait(300);out.list25=await T(()=>{const c=[...document.querySelectorAll('#bouclage .card')].find(x=>/Mesures enregistrées/.test(x.textContent));return c?c.querySelectorAll('.dhMes').length:0;});out.main25=await T(()=>window.TRACE.state.locate.line);
 console.log('c9) DH :',JSON.stringify(out));
 C.c9=out.btn&&out.mes.length===1&&out.mes[0].aff===A26&&out.list26===1&&out.list25===0&&ids26.includes(out.main26)&&ids25.includes(out.main25);
 // ── c10 · liste / récap / DOE (dossiers séparés)
@@ -341,3 +341,4 @@ console.log('durée : '+Math.round((Date.now()-t0)/1000)+' s');
 console.log(JSON.stringify(C));
 console.log(Object.values(C).every(Boolean)?'RESULTAT: TOUT VERT':'RESULTAT: ÉCHEC '+Object.entries(C).filter(([k,v])=>!v).map(([k])=>k).join(','));
 await browser.close();
+process.exit(Object.values(C).every(Boolean)?0:1); /* 23/12 : le lanceur voyait « vert » même en échec */
