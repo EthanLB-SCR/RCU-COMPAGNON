@@ -34,7 +34,7 @@ export function dxfOf(o){o=o||{};const opts=Object.assign({soudures:true,pieces:
   /* angle lisible (−90° < a ≤ 90°) d'une direction du plan, dans le repère du fichier */
   const angOf=(a,b)=>{const p=TF.f(a.x,a.y),q=TF.f(b.x,b.y);let d=Math.atan2(q[1]-p[1],q[0]-p[0])*180/Math.PI;if(d>90)d-=180;if(d<=-90)d+=180;return d;};
   const lines=(o.lines||[]).filter(l=>l&&l.cond);const stat={lines:0,welds:0,pieces:0,troncons:0,kind:TF.kind,raccords:0,serres:0};
-  /* 16/12 (lot H) : conduite avec une lyre verticale (dessinée « rabattue » dans l'appli) → le DXF prend son vrai plan (polyligne 3D projetée : la lyre est sur l'axe) */
+  /* 16/12 (lot H) : conduite avec une lyre verticale → le DXF prend son vrai plan (polyligne 3D projetée : la lyre est sur l'axe) ; 19/12 : l'appli la dessine aussi sur l'axe (un chantier enregistré avant garde l'ancien dessin rabattu jusqu'au prochain enregistrement du Concepteur) */
   const lvOf=cd=>!!(cd&&Array.isArray(cd.p3)&&cd.p3.length>1&&(cd.els||[]).some(e=>e&&(e.lyreV||e.lv)));
   const condPts=cd=>{if(lvOf(cd)){const pts=[];cd.p3.forEach(q=>{const L=pts[pts.length-1];if(L&&Math.hypot(L.x-q[0],L.y-q[1])<0.001)return;pts.push({x:+q[0],y:+q[1]});});return pts;}const pts=[];(cd.els||[]).forEach(e=>{const pl=e&&e.axis&&e.axis[0];if(!pl||!pl.length)return;pl.forEach(p=>{const L=pts[pts.length-1];if(L&&Math.hypot(L.x-p.x,L.y-p.y)<0.001)return;pts.push({x:+p.x,y:+p.y});});});return pts;};
   const endOf=e=>{const pl=e&&e.axis&&e.axis[0];return pl&&pl.length?pl[pl.length-1]:null;};

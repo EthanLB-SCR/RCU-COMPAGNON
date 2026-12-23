@@ -56,7 +56,7 @@ export function buildConduit(o){
   const BS=hS?cat.bend(dnAt(0)):null,BE=hE?cat.bend(dnAt(Ltot)):null;const sh=hS?BS.legs[0]+BS.legs[1]:0;
   /* 16/12 (lot H, Ethan : « voir les altimétries en 3D… pour des lyres verticales ») — LYRE VERTICALE (spécial type 'lyreV' : m = PK du début en plan, W = largeur en plan,
      H = hauteur, dir 'down' (défaut) | 'up') : 4 coudes 90° en élévation — la ligne reste DROITE en plan, le chaînage développé s'allonge de 2H par lyre (les deux jambes
-     verticales). En plan, la lyre est dessinée « rabattue » côté extérieur de la conduite (o.outSide), jambes ramenées à 1,5 m au plus : ses soudures ne se superposent pas.
+     verticales). En plan (19/12) : vue de DESSUS — la conduite reste sur son tracé, une jambe verticale n'est qu'un point (ses soudures s'y empilent : les dessins les écartent).
      PK rendus : en plan (une jambe verticale = PK de son pied). Sans lyre verticale : LV vide, tout est strictement comme avant. */
   /* 17/12 (Ethan : « mettre lyre verticale ou en passage sur la vue 3D… orienter mes coudes ») — PASSAGE = même pièce avec des coudes de A° < 90 (45, 30, 15) :
      jambes INCLINÉES (longueur développée Ld = H / sin A, emprise en plan Lp = H / tan A), palier de W au fond ; emprise totale en plan F = W + 2 Lp ;
@@ -80,16 +80,13 @@ export function buildConduit(o){
   const planOfU=u=>{const v=u-sh;for(const L of LV){if(v<=L.U1+1e-9)return {m:v-L.off,z:0};if(v<L.U2-1e-9){const t=v-L.U1;return {m:L.mA+t*L.cs,z:L.dir*t*L.sn,leg:1,L,t};} // u → PK en plan, cote relative, jambe / dos
       if(v<=L.U3+1e-9)return {m:L.mA+L.Lp+(v-L.U2),z:L.dir*L.H,dos:true,L};if(v<L.U4-1e-9){const s2=v-L.U3;return {m:L.mA+L.Lp+L.W+s2*L.cs,z:L.dir*(L.H-s2*L.sn),leg:2,L,t:L.Ld-s2};}}return {m:v-LVoff,z:0};};
   const toPK=LV.length?u=>planOfU(u).m:u=>u-sh;lvErr.forEach(([mm,t])=>notes.push({kind:'err',m:uOf(mm),txt:t}));
-  /* 17/12 soir (Ethan : « ma lyre verticale dessinée en 2D… corrige ça ») — dessin RABATTU d'une lyre verticale : un PARALLÈLE du tracé à r côté extérieur
-     (offsetPoly : sommets à l'intersection des tronçons décalés), même fraction du même tronçon ; les jambes vont du tracé au parallèle (au coin : le long de la
-     bissectrice). Avant : normale point par point et sommets du TRACÉ insérés dans les coudes → pointes et triangles dès qu'une lyre touchait un coin. */
+  /* 17/12 soir : dessin rabattu sur un PARALLÈLE du tracé — abandonné le 19/12 (ci-dessous). cumV : PK des sommets (barres cintrées). */
   const cumV=[0];for(let i=1;i<pts.length;i++)cumV.push(cumV[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
-  const parOf=L=>L.par||(L.par=offsetPoly(pts,(o.outSide||1)*L.r));
-  const vDraw=i=>{const mi=cumV[i];for(const L of LV){if(L.vert&&mi>=L.mA-1e-6&&mi<=L.mA+L.F+1e-6)return parOf(L)[i].slice();}return pts[i].slice();}; // sommet tel qu'on le dessine (dans une lyre rabattue : celui du parallèle)
+  /* 19/12 (Ethan, capture : « il faut absolument revoir le dessin des lyres verticales ») — plus de dessin RABATTU : les deux conduites s'écartaient sur toute la
+     lyre (on croyait la conduite déviée, ou une lyre horizontale). En plan = vue de dessus : la lyre est SUR le tracé (comme le passage) ; les dessins la signalent
+     (bande violette, ▼ ▲ aux jambes, tirets au fond, repère ⇅). */
+  const vDraw=i=>pts[i].slice();
   const pAt=u=>{const q=LV.length?planOfU(u):null;const m=q?q.m:u-sh;
-    if(q&&(q.leg||q.dos)&&q.L.vert){const P=ptAt(pts,m);const par=parOf(q.L);const i=Math.max(1,Math.min(pts.length-1,P.i||1));const a=pts[i-1],b=pts[i];const sl=Math.hypot(b[0]-a[0],b[1]-a[1]);const t=sl>1e-9?Math.max(0,Math.min(1,Math.hypot(P.x-a[0],P.y-a[1])/sl)):0;
-      const Q=[par[i-1][0]+(par[i][0]-par[i-1][0])*t,par[i-1][1]+(par[i][1]-par[i-1][1])*t];const f=q.dos?1:q.t/q.L.H;
-      return {x:P.x+(Q[0]-P.x)*f,y:P.y+(Q[1]-P.y)*f,th:q.dos?P.th:q.leg===1?Math.atan2(Q[1]-P.y,Q[0]-P.x):Math.atan2(P.y-Q[1],P.x-Q[0]),i:P.i};}
     if(m<-1e-9&&hS){const a=pts[0],b=pts[1]||pts[0];const th=Math.atan2(b[1]-a[1],b[0]-a[0]);return {x:a[0]+Math.cos(th)*m,y:a[1]+Math.sin(th)*m,th,i:1};}
     if(m>Ltot+1e-9&&hE){const a=pts[pts.length-2]||pts[0],b=pts[pts.length-1];const th=Math.atan2(b[1]-a[1],b[0]-a[0]);const d=m-Ltot;return {x:b[0]+Math.cos(th)*d,y:b[1]+Math.sin(th)*d,th,i:pts.length-1};}
     return ptAt(pts,m);};
@@ -209,7 +206,7 @@ export function buildConduit(o){
   const pushPiece=p=>{pieces.push(p);return p;};
   const place=(m0,m1)=>{const a=pAt(m0),b=pAt(m1);return {x:a.x,y:a.y,th:a.th,x1:b.x,y1:b.y};};
   for(let k=0;k<rigid.length;k++){const nd=rigid[k];
-    if(nd.kind==='bend'&&nd.plane){const m0=nd.m-nd.legIn,m1=nd.m+nd.legOut;const path=[];const a=pAt(Math.max(0,m0));const bq=pAt(Math.min(Lu,m1));path.push([a.x,a.y]);if(nd.lyreV){const c=pAt(nd.m);for(let i=a.i;i<c.i;i++)path.push(vDraw(i));path.push([c.x,c.y]);for(let i=c.i;i<bq.i;i++)path.push(vDraw(i));}else for(let i=a.i;i<bq.i;i++)path.push(vDraw(i));path.push([bq.x,bq.y]); /* 16/12 (lot H) : coude de lyre verticale — dessiné en équerre (rabattu) */ // coude hors du plan (altimétrie, remontée) : suit l'axe en plan
+    if(nd.kind==='bend'&&nd.plane){const m0=nd.m-nd.legIn,m1=nd.m+nd.legOut;const path=[];const a=pAt(Math.max(0,m0));const bq=pAt(Math.min(Lu,m1));path.push([a.x,a.y]);if(nd.lyreV){const c=pAt(nd.m);for(let i=a.i;i<c.i;i++)path.push(vDraw(i));path.push([c.x,c.y]);for(let i=c.i;i<bq.i;i++)path.push(vDraw(i));}else for(let i=a.i;i<bq.i;i++)path.push(vDraw(i));path.push([bq.x,bq.y]); /* 16/12 (lot H) ; 19/12 : coude de lyre verticale = vue de dessus (jambe horizontale sur le tracé, la verticale réduite à un point) */ // coude hors du plan (altimétrie, remontée) : suit l'axe en plan
       const Bl=nd.B||B,dl=nd.dn||dn;const ref=nd.lyreV?Bl.ref.replace(/90/,String(nd.angle))+(nd.cut?' · jambes recoupées':''):nd.riser?Bl.ref+(nd.cut?' · jambes recoupées':''):Bl.ref.replace(/90/,String(nd.angle))+' · en altimétrie (jeu de coudes'+(nd.dz?(nd.dz>0?', monte':', descend'):'')+')'+(nd.cut?' · jambes recoupées':''); // remontée : même référence qu'un coude 90° ordinaire (nomenclature, fourniture : une paire de coudes du DN) ; le rôle est dans riserTxt
       pushPiece({kind:'bend',plane:nd.plane,jeu:nd.jeu,dz:nd.dz||undefined,lyreV:nd.lyreV||undefined,lyreTxt:nd.lyreV?`coude ${nd.lyreV.k}/4 ${nd.lyreV.A<89.9?"d'un passage":"d'une lyre verticale"} ${nd.lyreV.dir==='up'?'↑':'↓'} ${fmt(nd.lyreV.H)} m${nd.lyreV.A<89.9?' (coudes '+fmt(nd.lyreV.A)+'°)':''} (${nd.lyreV.k===1||nd.lyreV.k===4?'au niveau de la ligne':nd.lyreV.dir==='up'?(nd.lyreV.A<89.9?'en haut du passage':'en haut de la lyre'):(nd.lyreV.A<89.9?'au fond du passage':'en bas de la lyre')})${nd.lyreV.coin?` — au coin du sommet ${nd.lyreV.coin.vertex} : part ${nd.lyreV.coin.t>=0?'à droite':'à gauche'} (virage de ${fmt(Math.abs(nd.lyreV.coin.t))}°)`:''}`:undefined, /* 16/12 : même référence qu'un coude 90° (nomenclature, fourniture) ; le rôle est ici */riser:nd.riser||undefined,riserTxt:nd.riser?'coude de remontée (la conduite monte dans le local ; au bout de la jambe : le point SST, à photographier, sans soudure ni manchon comptées)':undefined,id:idOf('C'),m0,m1,mc:nd.m,angle:nd.angle,angleReal:nd.angle,resid:0,turn:nd.turn,legIn:nd.legIn,legOut:nd.legOut,cut:!!nd.cut,R:Bl.R,path,x:a.x,y:a.y,th:a.th,dn:dl,casing:cat.casing(dl),ref,std:Bl.std.includes(nd.angle),vertex:null,L:nd.legIn+nd.legOut,sid:nd.sid});carry=null;}
     else if(nd.kind==='bend'){const m0=nd.m-nd.legIn,m1=nd.m+nd.legOut;const a=pAt(Math.max(0,m0)),c=pAt(nd.m);const B=nd.B||cat.bend(dn),dl=nd.dn||dn;

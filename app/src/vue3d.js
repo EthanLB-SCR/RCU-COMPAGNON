@@ -332,7 +332,7 @@ export function ouvrirVue3D(o){
 
 /* repères ⇅ d'une ligne de l'APPLI (données exportées par le Concepteur : els des conduites) — lyre verticale, passage, remontée, drapeau (coudes de jeu), purge / vidange.
    Les deux conduites portent la même chose : un repère par endroit (≤ 2,5 m), sur l'axe de la ligne si on l'a. → [{x, y, txt, kind, m}] */
-export function reperesAltiLigne(ligne){const out=[];const cond=(ligne&&ligne.cond)||{};const add=(x,y,txt,kind,m)=>{if(!isFinite(x)||!isFinite(y))return;if(out.some(r=>r.kind===kind&&Math.hypot(r.x-x,r.y-y)<2.5))return;out.push({x,y,txt,kind,m});};
+export function reperesAltiLigne(ligne){const out=[];const cond=(ligne&&ligne.cond)||{};const add=(x,y,txt,kind,m,ext)=>{if(!isFinite(x)||!isFinite(y))return;if(out.some(r=>r.kind===kind&&Math.hypot(r.x-x,r.y-y)<2.5))return;out.push(Object.assign({x,y,txt,kind,m},ext||{}));};
   const xy=q=>!q?null:q.x!=null?[+q.x,+q.y]:[+q[0],+q[1]]; // appli : {x, y} ; export du Concepteur : [x, y]
   const mid=e=>{const a=(e.axis&&e.axis[0])||[];if(!a.length)return null;return xy(a[Math.floor(a.length/2)]);};
   ['A','R'].forEach(c=>{const cd=cond[c];if(!cd||!Array.isArray(cd.els))return;const lv={};
@@ -341,8 +341,10 @@ export function reperesAltiLigne(ligne){const out=[];const cond=(ligne&&ligne.co
       if(e.riser&&e.kind==='bend'){const q=mid(e);if(q)add(q[0],q[1],'remontée ↑','riser',+e.m0);return;}
       if(e.plane==='3D'&&e.kind==='bend'){const q=mid(e);if(q)add(q[0],q[1],'drapeau (jeu de coudes)','drap',+e.m0);return;}
       if(e.kind==='tee'&&e.vert){const f=xy(e.from),t=xy(e.to);const q=f&&t?[(f[0]+t[0])/2,(f[1]+t[1])/2]:mid(e);if(q)add(q[0],q[1],e.vert==='up'?'purge ▲':'vidange ▼','pv',+e.m0);}});
-    Object.values(lv).forEach(g=>{const c3=g.els.filter(e=>Array.isArray(e.c3)).map(e=>[+e.c3[0],+e.c3[1]]);const pts=c3.length?c3:g.els.map(mid).filter(Boolean);if(!pts.length)return; /* vrai plan (c3) : la lyre est sur la conduite, pas sur son dessin rabattu */
-      const x=pts.reduce((s,q)=>s+q[0],0)/pts.length,y=pts.reduce((s,q)=>s+q[1],0)/pts.length;const A=+g.lv.A||90;add(x,y,`${A>89.9?'lyre verticale':'passage'} ${g.lv.dir==='up'?'↑':'↓'} ${fmt(g.lv.H)} m${A>89.9?'':' ('+fmt(A)+'°)'}`,'lyreV',+g.els[0].m0);});});
+    Object.values(lv).forEach(g=>{const c3=g.els.filter(e=>Array.isArray(e.c3)).map(e=>[+e.c3[0],+e.c3[1]]);const pts=c3.length?c3:g.els.map(mid).filter(Boolean);if(!pts.length)return; /* vrai plan (c3) : la lyre est sur la conduite */
+      const x=pts.reduce((s,q)=>s+q[0],0)/pts.length,y=pts.reduce((s,q)=>s+q[1],0)/pts.length;const A=+g.lv.A||90;
+      /* 19/12 : les deux jambes (coin des coudes 1/4 et 4/4, vrai plan) → bande violette et ▼ ▲ sur le plan de l'appli */const leg=n=>{const e=g.els.find(z=>z.lyreV&&+z.lyreV.k===n);if(!e)return null;if(Array.isArray(e.c3))return [+e.c3[0],+e.c3[1]];const a=(e.axis&&e.axis[0])||[];return xy(n===1?a[a.length-1]:a[0]);};
+      add(x,y,`${A>89.9?'lyre verticale':'passage'} ${g.lv.dir==='up'?'↑':'↓'} ${fmt(g.lv.H)} m${A>89.9?'':' ('+fmt(A)+'°)'}`,'lyreV',+g.els[0].m0,{p1:leg(1),p2:leg(4),up:g.lv.dir==='up',vert:A>89.9,H:+g.lv.H||0});});});
   return out;}
 
 /* données de la vue 3D pour une ligne de l'APPLI : polyligne 3D exportée (p3) si la conduite monte / descend, sinon les axes des pièces à plat (z = 0) ;

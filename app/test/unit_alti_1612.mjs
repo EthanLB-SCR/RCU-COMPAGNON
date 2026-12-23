@@ -23,12 +23,12 @@ const sumL = r => r.pieces.reduce((s, p) => s + (p.L || 0), 0);
   ok(JSON.stringify(r.p3) === JSON.stringify([[0, 0, 0], [40, 0, 0], [40, 0, -2], [43, 0, -2], [43, 0, 0], [100, 0, 0]]), 'u1e polyligne 3D ' + JSON.stringify(r.p3));
   ok(r.pieces.filter(p => p.lv).map(p => p.lv.part).join(',') === 'dos' && r.lyresV && r.lyresV[0].H === 2 && !r.notes.some(x => x.kind === 'err'), 'u1f tube du dos repéré, lyre listée, aucune erreur');
   const cAll = r.pieces.filter(p => p.kind !== 'tube'); ok(cAll.every(p => Array.isArray(p.c3)) && near(lv[1].c3[2], -2) && near(lv[0].c3[2], 0), 'u1g centre 3D des pièces (coude du bas à −2 m)'); }
-// u2 : vers le haut, 3 × 4 m (tube sur les jambes), côté extérieur à droite ; le dessin en plan est rabattu (≤ 1,5 m)
+// u2 : vers le haut, 3 × 4 m (tube sur les jambes) ; 19/12 : en plan = vue de dessus (la lyre reste sur la conduite, une jambe verticale = un point)
 { const r = run({ specials: [{ id: 'lv1', type: 'lyreV', m: 40, W: 4, H: 3, dir: 'up' }], outSide: -1 }); const legs = r.pieces.filter(p => p.lv && p.lv.part === 'jambe');
   ok(legs.length === 2 && legs.every(p => near(p.L, 1) && near(p.m0, p.m1)), 'u2a une barre de 1 m par jambe verticale, PK de son pied');
   ok(JSON.stringify(r.welds.filter(w => w.z != null).map(w => w.z)) === '[1,2,3,3,2,1]', 'u2b soudures 1 / 2 / 3 m au-dessus');
-  const ys = r.pieces.filter(p => p.lv || p.lyreV).flatMap(p => p.path.map(q => q[1])); ok(Math.max(...ys) <= 1.5 + 1e-9 && Math.max(...ys) > 1.4 && Math.min(...ys) >= -1e-9, 'u2c rabattue côté extérieur (y > 0), 1,5 m au plus');
-  const xy = r.welds.map(w => w.x.toFixed(2) + ',' + w.y.toFixed(2)); ok(new Set(xy).size === xy.length, 'u2d aucune soudure au même endroit du plan'); }
+  const ys = r.pieces.flatMap(p => p.path.map(q => q[1])); ok(ys.every(y => Math.abs(y) < 1e-9), 'u2c en plan, la lyre reste sur la conduite (plus de dessin rabattu)');
+  const inLeg = r.welds.filter(w => w.z != null && w.z > 1e-6 && w.z < 3 - 1e-6); ok(inLeg.length === 4 && inLeg.every(w => (near(w.x, 40) || near(w.x, 44)) && Math.abs(w.y) < 1e-9), 'u2d soudures des jambes verticales au pied de la jambe (vue de dessus : empilées)'); }
 // u3 : trop basse / trop large / qui chevauche / trop près du bout
 { const r = run({ specials: [{ id: 'lv1', type: 'lyreV', m: 40, W: 3, H: 0.8 }] }); ok(r.notes.filter(x => x.kind === 'err').length === 2 && r.notes.some(x => /lyre verticale : hauteur de 0,8 m trop courte pour deux coudes 90° DN100/.test(x.txt)), 'u3a hauteur trop courte : erreur claire');
   const r2 = run({ specials: [{ id: 'a', type: 'lyreV', m: 0, W: 120, H: 2 }] }); ok(r2.notes.some(x => /120 m de long en plan, la ligne n'en fait que 100/.test(x.txt)) && !r2.p3, 'u3b plus large que la ligne : refusée');
