@@ -124,7 +124,7 @@ C.a3=/Nina/.test(a3.annu)&&/Chloé/.test(a3.annu)&&a3.tel==='tel:0600000002'&&!/
 /* ── a6 : pointage, position ≈ 100 m ── */
 await P.ctx.grantPermissions(['geolocation']);await P.ctx.setGeolocation({latitude:48.123456,longitude:-1.654321,accuracy:6});
 const a6=await P.page.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));const T=window.TRACE;if(T.state.screen!=='home'){const b=document.getElementById('btnHome');if(b)b.click();await w(300);}
-  const h=document.getElementById('htEspace');if(h)h.click();await w(700);const b=document.querySelector('#eq-app .ptc [data-act=pointer][data-v=start]');if(!b)return 'pas de bouton';b.click();await w(2500);return 'ok';});
+  const h=document.getElementById('htHome');if(h)h.click();await w(700);const o=document.querySelector('[data-act=ptopen]');if(o)o.click();await w(300);const b=document.querySelector('#pt-hors .ptc [data-act=pointer][data-v=start]');if(!b)return 'pas de bouton';b.click();await w(2500);return 'ok';});
 await W(P.page,2500);const sent=POSTED.filter(r=>r.p===HUGO.email&&r.d===TODAY).pop();const ev=sent&&(sent.events||[]).find(e=>e.t==='start');
 console.log('a6) pointage :',a6,'| position reçue par le serveur :',J(ev&&ev.pos));
 C.a6=a6==='ok'&&!!ev&&J(ev.pos)===J([48.123,-1.654]);

@@ -21,7 +21,7 @@ const BASE=process.env.BASE||'http://localhost:8765';const SHOTS=process.env.SHO
 const C={};const logs=[];const J=x=>JSON.stringify(x);
 /* ── s1 : textes ── */
 {const pb=[];const phr=t=>(t.replace(/«\s\?\s»/g,'').match(/[.!?](?=\s|$)/g)||[]).length+(t.match(/…(?=\s+[A-ZÀ-ÝÉ«])/g)||[]).length;
-  const KEYS=['accueil','compagnon','compagnon:docs','compagnon:planning','compagnon:chantiers','compagnon:prod','compagnon:frais','compagnon:heures','compagnon:habs','compagnon:avatar','compagnon:dem','compagnon:mag','compagnon:vlaisse','compagnon:vx','compagnon:outils' /* 24/11 nuit : outils de tuyauterie — déroulé par e2e_tuto_nv_2411 */,
+  const KEYS=['accueil','compagnon','compagnon:docs','compagnon:planning','compagnon:chantiers','compagnon:prod','compagnon:frais','compagnon:heures','compagnon:habs','compagnon:avatar','compagnon:mag','compagnon:vlaisse','compagnon:vx','compagnon:outils' /* 24/11 nuit : outils de tuyauterie — déroulé par e2e_tuto_nv_2411 */,
     'equipe','equipe:annu','equipe:docs','equipe:info','equipe:x:acc','equipe:x:dob','equipe:x:pack','reglages'];
   KEYS.forEach(k=>{if(!Array.isArray(DEF[k])||!DEF[k].length)pb.push(k+' : absent');});Object.keys(DEF).forEach(k=>{if(!KEYS.includes(k))pb.push(k+' : clé en trop');});
   Object.entries(DEF).forEach(([k,L])=>{if(k.includes(':')&&!NOMS[k])pb.push(k+' : pas de nom');const T=new Set();
@@ -51,7 +51,7 @@ const sub=async v=>{const ok=await page.evaluate(v=>{const b=document.querySelec
 const xgo=async v=>{const ok=await page.evaluate(v=>{const b=document.querySelector('#eq-app [data-act="xgo"][data-v="'+v+'"]');if(b)b.click();return !!b;},v);await wait(550);return ok;};
 const where=()=>page.evaluate(()=>window.TRACE.tuto.where()||'');
 /* le 28/10, Karim commence sa journée et oublie de pointer la fin → le 29/10, « Tes derniers pointages » montre « ⚠ fin manquante » */
-await as('karim');await tab('htEspace');await page.evaluate(()=>{const b=document.querySelector('#eq-app [data-act="pointer"][data-v="start"]');if(b)b.click();});await wait(500);
+await as('karim');await tab('htHome');await page.evaluate(()=>{const o=document.querySelector('[data-act="ptopen"]');if(o)o.click();const b=document.querySelector('#pt-hors [data-act="pointer"][data-v="start"]');if(b)b.click();const f=document.querySelector('#pt-hors [data-act="ptclose"]');if(f)f.click();});await wait(500); /* 23/12 : le pointage en plein écran */await tab('htEspace');
 await page.evaluate(()=>localStorage.setItem('trace:testToday','2026-10-29'));await page.reload();await wait(1300);await skipLogin();
 await as('ethan');const sbx=await page.evaluate(async()=>{try{await window.TRACE.sandbox.act('on');return window.TRACE.sandbox.on();}catch(e){return 'ERR '+e.message;}});await wait(1200);
 console.log('données : bac à sable',J(sbx));
@@ -101,7 +101,7 @@ ok2=await run('compagnon:frais','karim',()=>espace('frais'))&&ok2;
 ok2=await run('compagnon:heures','karim',()=>espace('heures'),{shot:'tuto_co_heures_390.png',shotAt:2,avec:['Tes derniers pointages']})&&ok2;
 ok2=await run('compagnon:habs','karim',()=>espace('habs'))&&ok2;
 ok2=await run('compagnon:mag','karim',()=>espace('mag'))&&ok2;
-await page.evaluate(()=>window.TRACE.band.setModules(['magasin']));ok2=await run('compagnon:dem','karim',()=>espace('dem'),{sans:['📋 Demandes à traiter']})&&ok2;await page.evaluate(()=>window.TRACE.band.setModules([])); /* 31/10 : « Mes demandes » sans magasin = module Magasin non pris */
+/* 23/12 : « Mes demandes » est dans le module Magasin (tutoriel « magasin », e2e_tuto_cm_3110) */
 ok2=await run('compagnon:avatar','karim',()=>espace('avatar'))&&ok2;
 ok2=await run('compagnon:vlaisse','karim',()=>espace('vlaisse'))&&ok2;
 ok2=await run('compagnon:vx','karim',async()=>{if(!await espace('vlaisse'))return false;return await page.evaluate(()=>{const b=document.querySelector('#eq-app .veh2-card .veh-big');if(b)b.click();return !!b;});})&&ok2;
@@ -142,12 +142,11 @@ await page.evaluate(()=>{const b=document.querySelector('#modal [data-close]');i
 console.log('s4) premier passage, ?, catalogue :',J(o));
 const catC=o.cat['Tracé Compagnon']||[],catE=o.cat['Tracé Équipe']||[],catR=o.cat['Réglages']||[];
 C.s4=o.first&&o.first.k==='compagnon'&&o.docs&&o.docs.k==='compagnon:docs'&&/^Tracé Compagnon · Documents · 1 \//.test(o.docsCard||'')&&!o.again&&o.help&&o.help.k==='compagnon:docs'
-  &&['Documents','Planning','Productions','Notes de frais','Heures','Passeport','Avatar','Mes demandes · commande','Mes demandes · dépôt','Véhicule laissé','Véhicule','Chantiers'].every(x=>catC.includes(x))&&catC[0]==="Vue d'ensemble du module"
+  &&['Documents','Planning','Productions','Notes de frais','Heures','Passeport','Avatar','Mes demandes · dépôt','Véhicule laissé','Véhicule','Chantiers'].every(x=>catC.includes(x))&&catC[0]==="Vue d'ensemble du module"
   &&['Annuaire',"Documents d'entreprise",'Communication interne','Accueil RH','Documents administratifs','Pack SCR'].every(x=>catE.includes(x))&&catR.length===1&&(o.cat['Tracé']||[]).length===1;
 /* ── s5 : 360 px ── */
 console.log('s5) 360 px :');await page.setViewportSize({width:360,height:740});await wait(300);let ok5=true;
 ok5=await run('accueil','karim',async()=>true,{tag:'360',shot:'tuto_co_accueil_360.png',shotAt:4})&&ok5;
-await page.evaluate(()=>window.TRACE.band.setModules(['magasin']));ok5=await run('compagnon:dem','karim',()=>espace('dem'),{tag:'360'})&&ok5;await page.evaluate(()=>window.TRACE.band.setModules([]));
 ok5=await run('equipe:annu','ethan',()=>ent('annu'),{tag:'360'})&&ok5;
 await page.setViewportSize({width:390,height:844});C.s5=ok5;
 C.s6=!logs.length;if(logs.length)console.log('console :',logs);

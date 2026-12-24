@@ -32,7 +32,7 @@ const st = await page.evaluate(() => { const T = window.TRACE; const L = Object.
 let dern = 0; const muta = () => page.evaluate(() => window.TRACE.planDessins()).then(n => { const d = n - dern; dern = n; return d; });
 const onglet = async t => { await page.evaluate(t => document.querySelector(`[data-tab="${t}"]`).click(), t); await page.waitForTimeout(400); };
 await onglet('plan'); await muta();
-await onglet('liste'); const mListe = await muta(); await onglet('recap'); const mRecap = await muta(); await onglet('stock'); const mStock = await muta();
+await onglet('bouclage'); const mListe = await muta(); await onglet('recap'); const mRecap = await muta(); await onglet('fourniture'); const mStock = await muta(); /* 23/12 : liste dans le Récap, Stockage dans Fournitures et stock */
 await onglet('plan'); const mPlan = await muta();
 console.log('v1) plan caché pas redessiné :', J({ info, st, mListe, mRecap, mStock, mPlan }));
 C.v1 = st.joints > 50 && mListe === 0 && mRecap === 0 && mStock === 0 && mPlan > 0;

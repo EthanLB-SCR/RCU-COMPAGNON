@@ -14,7 +14,7 @@ await page.click('#bSave');await page.waitForTimeout(200);await page.fill('#svNa
 await page.click('#svGo');await page.waitForTimeout(1500);await page.selectOption('#roleSel','ethan');await page.waitForTimeout(300);
 const L=await page.evaluate(()=>Object.values(window.TRACE.lines).find(l=>!l.parent).id);
 // ── 1) catalogue : un manchon DN100 → la mousse DN100 suit toute seule, Ø gaine affiché, DATE saisie conservée après re-render
-await page.evaluate(()=>document.querySelector('#tabbar [data-tab=stock]').click());await page.waitForTimeout(400);
+await page.evaluate(()=>{document.querySelector('#tabbar [data-tab=fourniture]').click();window.TRACE.matos.go('liv');});await page.waitForTimeout(400); /* 23/12 : un seul onglet « Fournitures et stock », partie Recevoir */
 await page.click('#stk-new');await page.waitForTimeout(300);
 await page.fill('#stk-date','2026-08-28');
 await page.click('#modal [data-iqm="cat"]');await page.waitForTimeout(200); // 13/10 soir : écran d'import commun — la date saisie doit tenir aussi au changement d'onglet
@@ -39,6 +39,7 @@ out=await page.evaluate(()=>{const s=window.TRACE.net.stock;const lv=s.livs[0];r
 console.log('1c) livraison validée — la date du 28/08 a tenu:',JSON.stringify(out));
 const c1c=out.date==='2026-08-28'&&out.status==='ok'&&out.lots.join(',')==='pipe:100:::12:,pu:100::200::,sleeve:100::200::';
 // ── 2) scission : 2 manchons + 2 mousses → « Base vie » ; les moves portent clé + camions
+await page.evaluate(()=>window.TRACE.matos.go('stock'));await page.waitForTimeout(300); /* 23/12 : les zones sont dans Stocker */
 await page.evaluate(()=>{[...document.querySelectorAll('#stock details')].forEach(d=>d.open=true);});
 await page.click('[data-stksplit]');await page.waitForTimeout(300);
 await page.evaluate(()=>{document.querySelectorAll('#modal [data-stksel]').forEach(cb=>{const tr=cb.closest('tr');cb.checked=/Manchon|Mousse/.test(tr.textContent);if(cb.checked)document.querySelector('#modal [data-stksq="'+cb.dataset.stksel+'"]').value='2';});
@@ -68,7 +69,7 @@ await page.evaluate(()=>{const m=document.querySelector('#modal [data-close]');i
 // ── 5) besoin par DN dans le récap (Mousse PU DN100), et moussage étape 4 : mousse du DN + repli générique
 await page.evaluate(()=>{const s=window.TRACE.net.stock; // un vieux stock de mousse SANS DN quelque part : il doit dépanner
   s.lots.push({id:'OLD1',liv:null,zone:s.zones[0].id,key:'pu:',label:'Mousse PU (A+B)',kind:'pu',qty:3});window.TRACE.renderAll();});
-await page.evaluate(()=>document.querySelector('#tabbar [data-tab=stock]').click());await page.waitForTimeout(400);
+await page.evaluate(()=>{document.querySelector('#tabbar [data-tab=fourniture]').click();window.TRACE.matos.go('stock');});await page.waitForTimeout(400);
 await page.evaluate(()=>{[...document.querySelectorAll('#stock details')].forEach(d=>d.open=true);});
 out=await page.evaluate(()=>{const t=document.querySelector('#stock').textContent;return {dn:/Mousse PU \(A\+B\) DN100/.test(t),gen:/Mousse PU \(A\+B\)(?! DN)/.test(t)};});
 console.log('5a) récap : mousse par DN + ligne générique à part:',JSON.stringify(out));

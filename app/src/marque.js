@@ -19,7 +19,7 @@ export const MODULES = {
   affaire: { label: 'Affaire', desc: 'Suivi financier des chantiers : bons de commande, notes de frais, comptes chantier' }, /* 31/10 (Ethan) : module à part — le financier n\'est pas dans le suivi opérationnel (Pilotage) */
   pilotage: { label: 'Pilotage', desc: 'Planning, pointages à valider, heures, production, sécurité, matériel et véhicules des équipes' },
   flotte: { label: 'Flotte', desc: 'Véhicules : remise, états des lieux, cartes, mouvements' },
-  magasin: { label: 'Magasin', desc: 'Demandes de matériel, stock du dépôt, réception, inventaire, matériel' },
+  magasin: { label: 'Magasin', desc: 'Demandes de matériel : à préparer, prêtes, reliquats' },
   compagnon: { label: 'Compagnon', desc: 'Mon pointage, mes documents à signer, mes demandes, mon véhicule, mon avatar' },
   equipe: { label: 'Équipe', desc: 'Personnes, accueil RH, fiches de poste, droits' },
   rh: { label: 'Ressources humaines', desc: 'Navettes, grands déplacements, compteurs d\'heures, absences et congés, habilitations, formation' } /* 09/12 soir : contraventions, mutuelle et accidents masqués */ /* 10/11 soir (Ethan) : Tracé Ressources humaines, module à part entière */

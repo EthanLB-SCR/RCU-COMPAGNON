@@ -92,11 +92,14 @@ out=await page.evaluate(()=>{const ST=window.TRACE.espace.state();const x=d=>ST.
 console.log('6) débours (réel) :',J(out));C.c6=J(out)==='[11,9.75]';
 // ── 7) pointage de Julien ce matin : il vient de Bayeux (hier), planifié à Caen → la question du trajet ; « 45 min » → payé à part
 out=await page.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));const T=window.TRACE;T.state.userId='julien';T.renderHome();await w(400);const home=document.getElementById('htHome')||document.getElementById('htAccueil');if(home){home.click();await w(400);}
-  const st=document.querySelector('[data-act=pointer][data-v=start]');if(!st)return {start:false,txt:(document.getElementById('eq-app')||document.body).textContent.replace(/\s+/g,' ').slice(0,300)};st.click();await w(600);
-  const q=document.querySelector('.pt-route');const r={start:true,q:q?q.textContent.replace(/\s+/g,' ').trim():''};const b=[...document.querySelectorAll('[data-act=ptroute]')].find(x=>/^45 min$/.test(x.textContent.trim()));if(b){b.click();await w(500);}
-  const ST=T.espace.state();const x=ST.pointages.find(p=>p.p==='l:julien'&&p.d==='2026-12-01');r.ev=x?(x.events||[]).map(e=>e.t+(e.min?':'+e.min:'')).join():'';r.ok=(document.querySelector('.pt-route-ok')||{}).textContent||'';return r;});
+  /* 23/12 : la bande « Pointage » ouvre le plein écran ; la route de la veille se déclare avec « Oui, je la déclare », puis sa durée */
+  const bd=document.querySelector('#eq-app [data-act=ptopen]');if(!bd)return {start:false,txt:(document.getElementById('eq-app')||document.body).textContent.replace(/\s+/g,' ').slice(0,300)};bd.click();await w(500);
+  const st=document.querySelector('#pt-hors [data-act=pointer][data-v=start]');if(!st)return {start:false,txt:'pas de bouton Commencer'};st.click();await w(1300);
+  const q=document.querySelector('#pt-hors .pp-rt.q');const r={start:true,q:q?q.textContent.replace(/\s+/g,' ').trim():''};const cl=v=>{const b=document.querySelector('#pt-hors [data-act=ptrt][data-v="'+v+'"]');if(b)b.click();return !!b;};
+  r.oui=cl('oui');await w(400);r.def=[(document.getElementById('pt-rt-de')||{}).value||'',(document.getElementById('pt-rt-vers')||{}).value||''];for(let n=0;n<40&&(document.getElementById('pt-rt-min')||{}).textContent!=='45 min';n++){const T0=(document.getElementById('pt-rt-min')||{}).textContent;cl(/h/.test(T0)?'min|-15':T0==='—'||/^(15|30) min$/.test(T0)?'min|15':'min|-15');await w(60);}r.duree=(document.getElementById('pt-rt-min')||{}).textContent;r.okb=cl('ok');await w(700);
+  const ST=T.espace.state();const x=ST.pointages.find(p=>p.p==='l:julien'&&p.d==='2026-12-01');r.ev=x?(x.events||[]).map(e=>e.t+(e.min?':'+e.min:'')).join():'';r.ok=(document.querySelector('#pt-hors .pp-rt.fait')||{}).textContent||'';return r;});
 console.log('7) trajet le matin :',J(out));
-C.c7=out.start&&/Tu viens de Bayeux — Gare · ~\d+ km — trajet inter-chantier ce matin \?/.test(out.q)&&/route:45/.test(out.ev)&&/Trajet inter-chantier déclaré : 45 min/.test(out.ok);
+C.c7=out.start&&/Hier tu étais sur « Bayeux — Gare », aujourd'hui sur « Caen/.test(out.q)&&/≈ \d+ km/.test(out.q)&&out.oui&&out.okb&&/route:45/.test(out.ev)&&/Route déclarée : 45 min/.test(out.ok);
 // ── 8) validation (Ethan) : Karim, mardi 17/11 sur Bayeux après Caen la veille, rien de déclaré → « trajet inter-chantier non déclaré » ; « 1 h » → réglé
 out=await page.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));const T=window.TRACE;T.state.userId='ethan';T.renderHome();await w(300);document.getElementById('htExpl').click();await w(300);
   const r=[...document.querySelectorAll('#eq-app .ac-row')].find(x=>/Pointages à valider/.test(x.textContent));if(!r)return {row:false};r.click();await w(600);

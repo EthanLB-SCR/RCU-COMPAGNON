@@ -26,7 +26,7 @@ const CSS=`.vlCard{background:#fff;border:1.5px solid #c9c4b6;border-radius:16px
 .vlCard .vlHead{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:15px}.vlCard .vlHead b{font-size:16px}.vlCard .vlHead .cp{color:#6b6960;font-size:12px}
 .vlCard .vlHead .n{margin-left:auto;font-size:11.5px;font-weight:700;color:#1c3d6b;background:#eef3fb;border-radius:999px;padding:2px 8px}
 .vlCard .vlSub{font-size:11.5px;color:#52514e;margin:4px 0 2px}.vlCard .vlBar{height:6px;border-radius:4px;background:#ecebe6;overflow:hidden}.vlCard .vlBar i{display:block;height:100%}
-.vlCard .vlHint{font-size:11px;color:#7a776d;margin:6px 0 2px}.vlCard .siteCard{margin:8px 0 0;box-shadow:none;border-color:#e3e0d6}
+.vlHead .vlGear{flex:none;min-height:40px;min-width:44px;border-radius:999px;border:1.5px solid #cfc8e6;background:#fff;color:#2b1b5a;font:inherit;font-size:16px;cursor:pointer}.vlCard .vlHint{font-size:11px;color:#7a776d;margin:6px 0 2px}.vlCard .siteCard{margin:8px 0 0;box-shadow:none;border-color:#e3e0d6}
 .vlCard .vlNew{display:block;width:100%;min-height:44px;margin-top:8px;border:1.5px dashed #c9c4b6;border-radius:12px;background:#faf9f5;color:#52514e;font:inherit;font-weight:700;font-size:13.5px;cursor:pointer}
 .vlTag{display:inline-block;font-size:10.5px;font-weight:700;color:#1c3d6b;background:#eef3fb;border:1px solid #c8d8ef;border-radius:999px;padding:0 7px;margin-left:4px;vertical-align:middle;white-space:nowrap}
 .vlPill{flex:none;min-height:34px;min-width:44px;padding:0 9px;margin:0 2px;border:1.5px solid #c8d8ef;border-radius:999px;background:#eef3fb;color:#1c3d6b;font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
@@ -186,6 +186,7 @@ export function villeModal(sid){if(!A)return;sid=sid||A.state.siteId;if(!sid||si
     return `<button type="button" class="vlChip${here?' on':''}" ${here?'aria-current="true"':`data-vlgo="${esc(id)}"`}><b>${esc(siteName(id))}</b><small>${[locked.has(id)&&!here?'🔒 pas dans ton planning':'',ff.client,p!==null?p+' % soudé':'',vl.mix.plan&&!fp&&!here?'pas calé sur la carte : pas dessiné en gris':''].filter(Boolean).map(esc).join(' · ')||'&nbsp;'}</small>${here?'<i>ici</i>':''}</button>`;};
   const box=(k,ic,t,d)=>`<label class="${can?'':'dis'}"><input type="checkbox" data-vlmix="${k}"${vl.mix[k]?' checked':''}${can?'':' disabled'}><span>${ic} <b>${t}</b> : ${d}</span></label>`;
   A.openModal(`<div class="vlM"><h3>📍 ${esc(vl.nom)}${vl.cp?` <small>${esc(vl.cp)}</small>`:''} <small>· ${vl.ids.length} chantiers</small></h3>
+    ${can?`<label class="f" for="vlNom" style="display:block;margin-top:8px"><b>Nom du groupe</b> <span class="hint" style="font-weight:400">chaque chantier garde le sien</span></label><div class="vlNom" style="margin-top:4px"><input class="f" id="vlNom" maxlength="40" value="${esc(vl.nom)}"><button type="button" class="btn primary" data-vlact="ren">Renommer</button></div>`:''}
     ${sqlHint()}<div class="hint">Touche un chantier pour y aller. Chacun reste séparé : sa fiche, son client, ses soudures, son stock, ses pointages.</div>
     <div class="vlChips">${vl.ids.map(chip).join('')}</div>
     <div class="vlMix"><div class="t">Mélanger entre les chantiers de la ville${can?'':' <span class="dim" style="font-weight:400">(réglé par le chef / le bureau)</span>'}</div>
@@ -195,7 +196,6 @@ export function villeModal(sid){if(!A)return;sid=sid||A.state.siteId;if(!sid||si
       <div class="hint" style="margin:4px 0 0">Le reste ne se mélange jamais : fiche, client, soudures, stock, pointages, planning, affaire.</div></div>
     ${vl.mix.plan&&geo?`<button type="button" class="btn block" data-vlact="fit" style="min-height:46px">🗺 Voir toute la ville sur le plan</button>`:''}
     ${can?`<div class="vlAct"><button type="button" class="btn primary" data-vlact="new">＋ Nouveau chantier dans ${esc(vl.nom)}</button><button type="button" class="btn" data-vlact="link">🔗 Ajouter un chantier existant…</button>
-      <div class="vlNom"><input class="f" id="vlNom" maxlength="40" value="${esc(vl.nom)}" aria-label="Nom affiché de la ville"><button type="button" class="btn" data-vlact="ren">✎ Renommer</button></div>
       <button type="button" class="btn" data-vlact="leave" style="color:#9b3d16">↩ Sortir « ${esc(nm)} » ${esc(deVille(vl.nom))}</button></div>`:''}
     <div class="actions"><button type="button" class="btn block" data-close>Fermer</button></div></div>`);
   bindModal(sid,vl);}
@@ -207,7 +207,7 @@ function bindModal(sid,vl){const box=document.querySelector('.vlM');if(!box)retu
     if(a==='new'){A.closeModal();villeNew(sid);return;}
     if(a==='link'){A.closeModal();villeLinkModal(sid);return;}
     if(a==='fit'){A.closeModal();if(A.state.tab!=='plan'){A.state.tab='plan';try{A.renderAll();}catch(e){}}setTimeout(()=>{if(!villeFit())A.toast('Rien à cadrer : les autres chantiers ne sont pas calés sur la carte');},40);return;}
-    if(a==='ren'&&vl){const i=document.getElementById('vlNom');const v=i?i.value.trim():'';if(!v){A.toast('Il faut un nom');return;}if(villeRename(vl.gid,v)){A.toast('Ville renommée : '+v);villeModal(sid);}return;}
+    if(a==='ren'&&vl){const i=document.getElementById('vlNom');const v=i?i.value.trim():'';if(!v){A.toast('Il faut un nom');return;}if(villeRename(vl.gid,v)){A.toast('Groupe renommé : '+v);villeModal(sid);}return;}
     if(a==='leave'&&vl){if(!confirm('Sortir « '+siteName(sid)+' » '+deVille(vl.nom)+' ? Il redevient un chantier seul (rien n\'est effacé).'))return;if(villeLeave(sid)){A.closeModal();A.toast('« '+siteName(sid)+' » n\'est plus regroupé avec '+vl.nom);villeHead();}return;}});}
 /** « ＋ Nouveau chantier dans cette ville » : le formulaire habituel, avec SEULEMENT la ville et le code postal repris (pas le client, pas le chef, pas l'adresse) */
 export function villeNew(sid){if(!A)return;if(!(A.ncCanCreate&&A.ncCanCreate())){A.toast('Créer un chantier : réservé au chef / au bureau');return;}if(!canVille()){A.toast('Réservé au chef / au bureau');return;}
@@ -236,7 +236,7 @@ export function villeCardsHTML(list,cardFn){if(!A)return (list||[]).map(cardFn).
 function cityHTML(gid,L,cardFn){const g=row('g|'+gid)||{};const f0=ficheOf(L[0].id);const nom=g.nom||f0.ville||'Ville';const cp=g.cp||f0.cp||'';let done=0,tot=0;
   L.forEach(m=>{try{const s=A.statOf(m.id);if(s){done+=s.done;tot+=s.total;}}catch(e){}});const pct=tot?Math.round(100*done/tot):null;const col=pct===null?'#898781':pct>=100?'#0ca30c':pct>=60?'#2a78d6':'#eb6834';
   const nAll=villeMembers(gid).length;const canNew=canVille()&&A.ncCanCreate&&A.ncCanCreate();
-  return `<div class="vlCard" data-vlg="${esc(gid)}"><div class="vlHead"><span aria-hidden="true">📍</span><b>${esc(nom)}</b>${cp?`<span class="cp">${esc(cp)}</span>`:''}<span class="n">${L.length} chantier${L.length>1?'s':''}${nAll>L.length?' sur '+nAll:''}</span></div>
+  return `<div class="vlCard" data-vlg="${esc(gid)}"><div class="vlHead"><span aria-hidden="true">📍</span><b>${esc(nom)}</b>${cp?`<span class="cp">${esc(cp)}</span>`:''}<span class="n">${L.length} chantier${L.length>1?'s':''}${nAll>L.length?' sur '+nAll:''}</span>${canVille()?`<button type="button" class="vlGear" data-vlopen="${esc(L[0].id)}" title="Renommer le groupe, ajouter ou sortir un chantier, ce qu'on mélange">⚙</button>`:''}</div>
     ${pct!==null?`<div class="vlSub">${pct} % soudé au total · ${done}/${tot} soudures</div><div class="vlBar"><i style="width:${pct}%;background:${col}"></i></div>`:''}
     <div class="vlHint">Même ville, chantiers séparés : choisis le bon.</div>${L.map(cardFn).join('')}
     ${canNew?`<button type="button" class="vlNew" data-vlnew="${esc(L[0].id)}">＋ Nouveau chantier dans ${esc(nom)}</button>`:''}</div>`;}

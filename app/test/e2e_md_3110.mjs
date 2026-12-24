@@ -41,14 +41,16 @@ await page.evaluate(()=>{const t=document.getElementById('toast');if(t)new Mutat
 const T=(fn,arg)=>page.evaluate(fn,arg);
 /* ── c1 : par défaut */
 await T(()=>{const X=window.TRACE;X.state.tab='plan';X.renderAll();});await wait(600);
+/* 23/12 : l'onglet Modifications est en trois parties (Comparer, Déclarer, Suivre) */
+const part=async p=>{await T(p=>{const X=window.TRACE;X.state.tab='ts';X.mod.api().tsGo(p);},p);await wait(400);};
 let o={plan:await T(()=>({els:document.getElementById('tsG').querySelectorAll('[data-mod-el]').length,pins:document.getElementById('tsG').querySelectorAll('[data-modpin]').length,mar:(document.getElementById('marG').innerHTML.match(/#ffe08a/g)||[]).length,dn:/DN 125 → 150/.test(document.getElementById('marG').textContent)&&/DN 80 → 100/.test(document.getElementById('marG').textContent)}))};
 await T(()=>{const X=window.TRACE;X.state.tab='ts';X.renderAll();});await wait(600);
-o.tab=await T(()=>{const v=document.getElementById('tsview');const t=v.innerText;return {compris:/Par défaut, tout est compris/.test(t),table:!!v.querySelector('table.tsMain'),ec:(v.querySelector('.mdEc')||{}).textContent||'',attrib:/à attribuer/i.test(t),decl:!!v.querySelector('[data-mod="decl"]'),adv:!!v.querySelector('[data-mod="adv"]'),todo:v.querySelectorAll('.mdRow').length,badge:!!document.querySelector('#tabbar [data-tab=ts] .tsBadge')};});
+o.tab=await T(()=>{const v=document.getElementById('tsview');const t=v.innerText;return {compris:/compris dans le marché|continué à tracer après/.test(t),table:!!v.querySelector('table.tsMain'),ec:(v.querySelector('.mdEc')||{}).textContent||'',attrib:/à attribuer/i.test(t),decl:!!v.querySelector('[data-mod="part:decl"], #tsNav [data-ptgo="decl"]'),adv:!!v.querySelector('[data-mod="reg"]'),todo:v.querySelectorAll('.mdRow').length,badge:!!document.querySelector('#tabbar [data-tab=ts] .tsBadge')};});
 o.toast=toasts.filter(t=>/attribuer/.test(t));
 console.log('c1) par défaut :',J(o));await shot('1_onglet');
 C.c1=o.plan.els===0&&o.plan.pins===0&&o.plan.mar>0&&o.plan.dn&&o.tab.compris&&o.tab.table&&/\+70 m/.test(o.tab.ec)&&/2 changements de DN/.test(o.tab.ec)&&!o.tab.attrib&&o.tab.decl&&o.tab.adv&&o.tab.todo===0&&!o.tab.badge&&!o.toast.length;
 /* ── c2 : déclarer — propositions + ligne à la main */
-await page.click('#tsview [data-mod="decl"]');await wait(400);
+await part('decl');await page.click('#tsview [data-mod="decl"]');await wait(400);
 o={modal:await T(()=>({show:document.getElementById('modal').classList.contains('show'),h:(document.querySelector('#modal h2')||{}).textContent,props:[...document.querySelectorAll('#modal [data-mod^="dcl-prop:"]')].map(b=>b.textContent.trim()),et:(document.querySelector('#modal .dclEtB.on')||{}).textContent}))};
 const iDN=o.modal.props.findIndex(t=>/DN 125 → DN 150/.test(t)),iML=o.modal.props.findIndex(t=>/\+229,5 m DN 100|\+2\d\d(,\d)? m DN 100/.test(t));
 await page.click(`#modal [data-mod="dcl-prop:${iDN}"]`);await wait(250);await page.click(`#modal [data-mod="dcl-prop:${iML}"]`);await wait(250);
@@ -71,7 +73,7 @@ await page.click('#modPickBar [data-mod="pick-ok"]');await wait(400);
 o.back=await T(()=>({modal:document.getElementById('modal').classList.contains('show'),pts:[...document.querySelectorAll('#modal .dclPt')].map(x=>x.textContent.replace(/\s+/g,' ').trim()),lines:document.querySelectorAll('#modal .dclLn').length,nom:document.querySelector('#modal [data-dcf="nom"]').value}));
 await page.click('#modal [data-mod="dcl-save"]');await wait(600);
 o.saved=await T(()=>{const X=window.TRACE;const Mo=X.mod.of();const m=Mo.items.find(x=>x.kind==='decl');return m?{n:m.n,etat:m.etat,devis:m.devis,nom:m.nom,lignes:m.decl.lignes.length,pts:m.decl.pts.map(p=>p.line),log:m.log.length,line:m.line}:null;});
-await T(()=>{const X=window.TRACE;X.state.tab='ts';X.renderAll();});await wait(400);
+await part('suivi');
 o.card=await T(()=>{const c=document.querySelector('#tsview .dclCard');return c?c.textContent.replace(/\s+/g,' ').slice(0,300):null;});
 await T(()=>{const X=window.TRACE;X.state.tab='plan';X.renderAll();});await wait(400);
 o.pins=await T(()=>[...document.getElementById('tsG').querySelectorAll('[data-modpin]')].map(g=>g.textContent.trim().slice(0,30)));
@@ -88,13 +90,13 @@ o.after=await T(()=>{const m=window.TRACE.mod.of().items.find(x=>x.kind==='decl'
 console.log('c4) repère, modifier :',J(o));
 C.c4=o.fiche.show&&/n°1/.test(o.fiche.txt)&&/Changement de DN/.test(o.fiche.txt)&&o.fiche.edit&&o.pre.lines===3&&o.pre.pts===2&&/Antenne B prolongée/.test(o.pre.nom)&&/Modifier la modif n°1/.test(o.pre.h)&&o.after.etat==='commande'&&o.after.log.some(t=>/état : TS proposé → TS commandé/.test(t));
 /* ── c5 : récap + export */
-await T(()=>{const X=window.TRACE;X.state.tab='ts';X.renderAll();});await wait(400);
+await part('suivi');
 o={recap:await T(()=>{const r=document.querySelector('#tsview .dclRecap');return r?r.textContent.replace(/\s+/g,' '):'';})};
 o.exp=await T(()=>{const h=window.TRACE.mod.exportHTML();return {title:/Modifications du tracé/.test(h),n1:/n°1/.test(h),cmd:/TS commandé/.test(h),dn:/Changement de DN : DN 125 → DN 150/.test(h),pt:/Antenne B · PK/.test(h),svg:(h.match(/<svg/g)||[]).length,attrib:/attribuer/i.test(h),cmp:/Comparaison marché → réel/.test(h)&&/Changements de DN/.test(h),devis:/DEV-T-001/.test(h)};});
 console.log('c5) récap + export :',J(o));await shot('5_recap');
 C.c5=/TS commandé/.test(o.recap)&&/Changement de DN : DN 125 → DN 150/.test(o.recap)&&/\+2 coudes DN 100/.test(o.recap)&&Object.entries(o.exp).every(([k,v])=>k==='attrib'?v===false:k==='svg'?v>=2:v===true);
 /* ── c6 : validations */
-await page.click('#tsview [data-mod="decl"]');await wait(300);
+await part('decl');await page.click('#tsview [data-mod="decl"]');await wait(300);
 const msg=()=>T(()=>(document.getElementById('dclMsg')||{}).textContent||'');
 await page.click('#modal [data-mod="dcl-save"]');await wait(200);o={none:await msg()};
 await page.click('#modal [data-mod="dcl-add:dn"]');await wait(200);await page.selectOption('#modal [data-dcl="0:dnA"]','100');await page.selectOption('#modal [data-dcl="0:dnB"]','100');await page.click('#modal [data-mod="dcl-save"]');await wait(200);o.same=await msg();
@@ -104,9 +106,9 @@ console.log('c6) validations :',J(o));
 C.c6=/au moins une ligne/.test(o.none)&&/mêmes/.test(o.same)&&/devis/.test(o.devis)&&o.count===1&&o.closed;
 /* ── c7 : ancienne modif par éléments + « Avancé » */
 o={old:await T(()=>{const X=window.TRACE;const E=X.mod.elements();const v=E.filter(e=>e.k==='reducer');X.mod.start({sel:v.map(e=>e.id),panel:true});X.mod.compare(v.map(e=>e.id)).forEach(r=>X.mod.setQual(r.key,'note'));const m=X.mod.commit({nom:'Réduction déplacée (ancien mode)'});X.mod.end();const Mo=X.mod.of();return {m:!!m,n:Mo.items.length,kinds:Mo.items.map(x=>x.kind||'els').join(','),decl:!!Mo.items.find(x=>x.kind==='decl')};})};
-await T(()=>{const X=window.TRACE;X.state.tab='ts';X.renderAll();});await wait(300);
-o.tab=await T(()=>({cards:document.querySelectorAll('#tsview .mdCard').length,old:/Réduction déplacée/.test(document.getElementById('tsview').textContent),recapOld:/Récap par qualification/.test(document.getElementById('tsview').textContent)}));
-await page.click('#tsview [data-mod="adv"]');await wait(400);o.adv=await T(()=>({open:!!document.querySelector('#tsview .mdAdv'),start:!!document.querySelector('#tsview .mdAdv [data-mod="start"]'),rows:document.querySelectorAll('#tsview .mdAdv .mdRow').length,h:(document.querySelector('#tsview .mdAdv .mdH')||{}).textContent||''}));
+await part('suivi');
+o.tab=await T(()=>({cards:document.querySelectorAll('#tsview .mdCard').length,old:/Réduction déplacée/.test(document.getElementById('tsview').textContent),recapOld:/Anciennes modifs, par éléments/.test(document.getElementById('tsview').textContent)}));
+await page.click('#tsview [data-mod="reg"]');await wait(300);await page.click('#tsview [data-mod="adv"]');await wait(400);o.adv=await T(()=>({open:!!document.querySelector('#tsview .mdAdv'),start:!!document.querySelector('#tsview .mdAdv [data-mod="start"]'),rows:document.querySelectorAll('#tsview .mdAdv .mdRow').length,h:(document.querySelector('#tsview .mdAdv .mdH')||{}).textContent||''}));
 await page.click('#tsview [data-mod="els-layer"]');await wait(300);await T(()=>{const X=window.TRACE;X.state.tab='plan';X.renderAll();});await wait(400);
 o.layer=await T(()=>({els:document.getElementById('tsG').querySelectorAll('[data-mod-el]').length,pins:document.getElementById('tsG').querySelectorAll('[data-modpin]').length}));
 await T(()=>{const X=window.TRACE;X.state.show.modEls=false;X.renderPlan();});await wait(200);o.layerOff=await T(()=>document.getElementById('tsG').querySelectorAll('[data-mod-el]').length);
@@ -138,7 +140,7 @@ C.c9=o.tab==='none'&&o.pins===3&&o.yel===0&&o.fiche.show&&!o.fiche.edit&&!o.fich
 await page.selectOption('#roleSel','ethan');await wait(400);
 /* ── c10 : téléphone 390 / 360 (même page, fenêtre étroite) */
 const pm=page;const phone={};for(const W of [390,360]){await pm.setViewportSize({width:W,height:844});await pm.waitForTimeout(500);
-  await pm.evaluate(()=>{const X=window.TRACE;X.state.tab='ts';X.renderAll();});await pm.waitForTimeout(500);
+  await part('suivi');await pm.waitForTimeout(200);
   const tabOk=await pm.evaluate(()=>({sw:document.documentElement.scrollWidth,iw:innerWidth,cards:document.querySelectorAll('#tsview .mdCard').length}));if(SHOTS)await pm.screenshot({path:`${SHOTS}/md_10_onglet_${W}.png`});
   await pm.evaluate(()=>document.querySelector('#tsview [data-mod="decl"]').click());await pm.waitForTimeout(400);await pm.evaluate(()=>{const b=document.querySelector('#modal [data-mod^="dcl-prop:"]');if(b)b.click();});await pm.waitForTimeout(300);await pm.evaluate(()=>{document.querySelector('#modal [data-mod="dcl-add:ml"]').click();});await pm.waitForTimeout(300);
   const form=await pm.evaluate(()=>{const b=document.querySelector('#modal .box');const r=b.getBoundingClientRect();const h=s=>[...document.querySelectorAll('#modal '+s)].map(x=>Math.round(x.getBoundingClientRect().height));const over=[...b.querySelectorAll('*')].filter(x=>{const q=x.getBoundingClientRect();return q.width>0&&(q.right>r.right+1||q.left<r.left-1);}).map(x=>String(x.className||x.tagName)).slice(0,5);return {sw:document.documentElement.scrollWidth,iw:innerWidth,boxSw:b.scrollWidth,boxCw:b.clientWidth,over,save:h('[data-mod="dcl-save"]'),pick:h('[data-mod="dcl-pick"]'),et:h('.dclEtB'),sg:h('.dclSg button'),x:h('.dclX'),inp:h('.dclLn select.f, .dclLn input.f')};});
@@ -153,7 +155,7 @@ console.log('c10) téléphone :',J(phone));
 const big=a=>a.length&&a.every(h=>h>=44&&h<=64); /* gros boutons, mais pas des pavés */
 C.c10=[390,360].every(W=>{const p=phone[W];return p&&p.tabOk.sw<=p.tabOk.iw&&p.tabOk.cards===2&&p.form.sw<=p.form.iw&&p.form.boxSw<=p.form.boxCw+1&&!p.form.over.length&&big(p.form.save)&&big(p.form.pick)&&big(p.form.et)&&big(p.form.sg)&&big(p.form.x)&&big(p.form.inp)&&p.bar.l>=0&&p.bar.r<=p.bar.iw&&big(p.bar.ok)&&big(p.bar.cancel)&&p.bar.sw<=p.bar.iw;});
 /* ── c15 (01/11, Ethan : « un outil pour calculer les distances avant / après : ça montre l'ancien tracé, tu mesures, puis le nouveau, comme ça tu as l'écart de ml ») */
-await T(()=>{const X=window.TRACE;X.closeModal&&X.closeModal();X.state.tab='ts';X.renderAll();});await wait(300);
+await T(()=>{const X=window.TRACE;X.closeModal&&X.closeModal();});await part('comp');
 await page.click('#tsview [data-mod="ms-start"]');await wait(500);
 const ref=await T(()=>{const U=window.TRACE.mod.api();const f=s=>{const L=U.msTest(s).find(l=>l.id==='L3');const P=L.P;let n=0;for(let i=1;i<P.length;i++)n+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);return {a:{x:P[0][0],y:P[0][1]},b:{x:P[P.length-1][0],y:P[P.length-1][1]},len:n};};return {av:f('av'),ap:f('ap')};});
 o={bar0:await T(()=>(document.getElementById('modPickBar')||{}).textContent||''),orange:await T(()=>(document.getElementById('net').parentNode.innerHTML.match(/#f08a24/g)||[]).length)};
@@ -171,7 +173,7 @@ console.log('c15) mesure avant / après :',J(o));
 const fr=v=>String(v).replace('.',',');
 C.c15=/Mesurer avant \/ après/.test(o.bar0)&&o.orange>0&&o.av.length===2&&o.av.every(x=>/^L3@/.test(x))&&o.ap.length===2&&o.ap.every(x=>/^L3@/.test(x))&&exp>0&&o.res.includes('+'+fr(exp)+' m')&&o.form.show&&o.form.mini.some(t=>t.startsWith('+'+fr(exp)+' m'))&&/📍2/.test(o.form.pt)&&o.phone.l>=0&&o.phone.r<=o.phone.iw&&o.phone.sw<=o.phone.iw&&o.phone.minH>=40;
 /* ── c16 (01/11, Ethan : « le filtre marché réel / projeté avec le TS et le compris ; cliquer sur “2 réductions en −” et que ça montre les réductions supprimées, pareil soudures, pièces : le plan avec la version d'avant, en surbrillance ») */
-await T(()=>{const X=window.TRACE;X.closeModal&&X.closeModal();X.state.tab='ts';X.state.tsRecF='all';X.renderAll();});await wait(400);
+await T(()=>{const X=window.TRACE;X.closeModal&&X.closeModal();X.state.tab='ts';X.state.tsRecF='all';X.state.tsTout=true;X.mod.api().tsGo('comp');});await wait(400); /* 23/12 : toutes les colonnes (la fenêtre du test est étroite) */
 const rec=()=>T(()=>{const t=[...document.querySelectorAll('#tsview table.tsMain')].pop();if(!t)return null;const H=[...t.querySelectorAll('tr:first-child th')].map(x=>x.textContent.trim());return {H,rows:[...t.querySelectorAll('tr')].slice(1).map(r=>[...r.querySelectorAll('td')].map(c=>c.textContent.replace(/\s+/g,' ').trim())),chips:[...document.querySelectorAll('#tsview [data-tsrecf]')].map(c=>c.textContent+(c.classList.contains('on')?'*':'')),foc:[...t.querySelectorAll('[data-mod^="foc:"]')].map(c=>c.dataset.mod)};});
 o={all:await rec()};const row=(R,lab)=>R.rows.find(r=>r[0].startsWith(lab))||[];
 await page.click('#tsview [data-tsrecf="ts"]');await wait(300);o.ts=await rec();await page.click('#tsview [data-tsrecf="compris"]');await wait(300);o.co=await rec();await page.click('#tsview [data-tsrecf="all"]');await wait(300);
@@ -182,15 +184,15 @@ await page.click('#modPickBar [data-mod="foc-end"]');await wait(300);o.after=awa
 console.log('c16) récap TS / compris + voir sur le plan :',J({H:o.all.H,ml:row(o.all,'Linéaire'),coudes:row(o.all,'Coudes'),tes:row(o.all,'Tés'),ts:o.ts.rows.map(r=>r[0]),co:o.co.rows.map(r=>r[0]),chips:o.all.chips,fTes:o.fTes,focus:o.focus,after:o.after}));
 C.c16=o.all.H.includes('dont TS')&&o.all.H.includes('compris')&&o.all.chips.length===3&&/\+229,5/.test(row(o.all,'Linéaire')[4]||'')&&/\+2/.test(row(o.all,'Coudes')[4]||'')&&o.ts.rows.length===2&&o.ts.rows.every(r=>/^(Linéaire|Coudes)/.test(r[0]))&&o.co.rows.length>=1&&!!o.fTes&&o.focus.tab==='plan'&&o.focus.on&&/Retiré : −2 tés/.test(o.focus.bar)&&o.focus.items>=1&&o.focus.red>0&&!o.after.on&&o.after.red===0&&o.after.bar==='none';
 /* ── c17 (01/11, Ethan : « en dessous des modifs déclarées, le récap de toutes les modifs pas déclarées, avec tous les écarts pas compris dans ce qui a été déclaré ») */
-await T(()=>{const X=window.TRACE;X.closeModal&&X.closeModal();X.state.tab='ts';X.state.tsRecF='all';X.renderAll();});await wait(400);
-o={uc:await T(()=>{const t=document.querySelector('#tsview table.ucT');if(!t)return null;return [...t.querySelectorAll('tr[data-uck]')].map(r=>({k:r.dataset.uck,td:[...r.querySelectorAll('td')].map(c=>c.textContent.replace(/\s+/g,' ').trim())}));}),order:await T(()=>{const h=[...document.querySelectorAll('#tsview h3')].map(x=>x.textContent);return {decl:h.findIndex(t=>/Récap par état/.test(t)),uc:h.findIndex(t=>/Écarts non déclarés/.test(t))};})};
+await T(()=>{const X=window.TRACE;X.closeModal&&X.closeModal();X.state.tab='ts';X.state.tsRecF='all';X.mod.api().tsGo('decl');});await wait(400);
+o={uc:await T(()=>{const t=document.querySelector('#tsview table.ucT');if(!t)return null;return [...t.querySelectorAll('tr[data-uck]')].map(r=>({k:r.dataset.uck,td:[...r.querySelectorAll('td')].map(c=>c.textContent.replace(/\s+/g,' ').trim())}));}),order:await T(()=>({uc:/Ce que Tracé a vu/.test(document.getElementById('tsview').textContent)}))};
 const ucR=k=>(o.uc||[]).find(r=>r.k===k);
 if(SHOTS){await page.setViewportSize({width:390,height:844});await wait(300);await T(()=>{const t=document.querySelector('#tsview table.tsMain');if(t)t.scrollIntoView({block:'start'});});await wait(200);await shot('16_recap_390');await T(()=>{const t=document.querySelector('#tsview table.ucT');if(t)t.scrollIntoView({block:'start'});});await wait(200);await shot('17_ecarts_390');await page.setViewportSize({width:1366,height:900});await wait(300);}
 await page.click('#tsview tr[data-uck="soud"] [data-mod^="uc-decl:"]');await wait(400);o.form=await T(()=>({show:document.getElementById('modal').classList.contains('show'),mini:[...document.querySelectorAll('#modal .dclMiniT')].map(x=>x.textContent.trim())}));await page.click('#modal [data-mod="dcl-cancel"]');await wait(300);
 await T(()=>{const X=window.TRACE;X.state.tab='ts';X.renderAll();});await wait(300);await page.click('#tsview tr[data-uck="ml"] [data-mod^="foc:"]');await wait(600);o.eye=await T(()=>({on:window.TRACE.mod.api().FO.on,tab:window.TRACE.state.tab}));await T(()=>window.TRACE.mod.api().focusEnd());await wait(200);
 console.log('c17) écarts non déclarés :',J(o));
 const ml=ucR('ml');
-C.c17=!!o.uc&&o.order.uc>o.order.decl&&!!ml&&/−159,5/.test(ml.td[1])&&/DN 100 : −69,5/.test(ml.td[1])&&/DN 65 : −90/.test(ml.td[1])&&/déclaré \+229,5/.test(ml.td[0])&&/écart \+70/.test(ml.td[0])&&!ucR('coudes')&&!!ucR('soud')&&o.form.show&&o.form.mini.some(t=>/soudure/.test(t))&&o.eye.on&&o.eye.tab==='plan';
+C.c17=!!o.uc&&o.order.uc&&!!ml&&/−159,5/.test(ml.td[1])&&/DN 100 : −69,5/.test(ml.td[1])&&/DN 65 : −90/.test(ml.td[1])&&/déjà déclaré \+229,5/.test(ml.td[0])&&/écart \+70/.test(ml.td[0])&&!ucR('coudes')&&!!ucR('soud')&&o.form.show&&o.form.mini.some(t=>/soudure/.test(t))&&o.eye.on&&o.eye.tab==='plan';
 /* ── c18 (01/11, Ethan : « je clique soudures, ça me propose de sélectionner sur plan, je fais des tronçons et ça compte tout le tronçon ; coudes, linéaire, pièces, un combo ;
    après je fais en moins et je sélectionne pareil sur l'ancien plan ») */
 await T(()=>{const X=window.TRACE;X.closeModal&&X.closeModal();X.state.tab='ts';X.renderAll();});await wait(300);await T(()=>window.TRACE.mod.decl({fresh:true}));await wait(300);
@@ -217,11 +219,11 @@ const mlP=(o.plus.rows.find(r=>r.startsWith('ml:'))||'').split(':');const mlM=(o
 C.c18=o.keys.includes('ml*')&&o.keys.includes('soud*')&&!o.keys.includes('coudes*')&&/Compter/.test(o.bar)&&/nouveau tracé/.test(o.bar)&&o.plus.tr.length===1&&/^L3:/.test(o.plus.tr[0])&&mlP[1]==='100'&&Math.abs(+mlP[2]-n1.L*0.96)<3&&o.plus.rows.some(r=>/^soud:100:\d+/.test(r))&&o.plus.rows.some(r=>/^coudes:100:2$/.test(r))
   &&o.form1.some(t=>/^\+[\d,]+ m DN 100/.test(t))&&o.form1.some(t=>/^\+\d+ soudures DN 100/.test(t))&&o.form1.some(t=>/^\+2 coudes DN 100/.test(t))&&o.orange>0&&/ancien tracé/.test(o.moins.bar)&&mlM[1]==='80'&&Math.abs(+mlM[2]-v1.L*0.96)<3&&o.form2.some(t=>/^−[\d,]+ m DN 80/.test(t));
 /* ── c12 : « 🔒 Re-figer » → « C'est mon tracé de base » : les modifs DÉCLARÉES sont gardées (l'ancienne par éléments part, comme avant) */
-await T(()=>{const X=window.TRACE;X.state.tab='ts';X.renderAll();});await wait(300);await page.click('#tsview [data-tsrefreeze]');await wait(300);
+await T(()=>{const X=window.TRACE;X.mod.api().tsGo('comp');X.state.tab='ts';X.renderAll();});await wait(300);if(!await page.$('#tsview [data-tsrefreeze]')){await page.click('#tsview [data-mod="reg"]');await wait(300);} /* 23/12 : ⚙ Réglages de l'onglet */await page.click('#tsview [data-tsrefreeze]');await wait(300);
 o={modal:await T(()=>document.getElementById('modal').textContent.replace(/\s+/g,' ').slice(0,600))};await page.click('#tsRfBase');await wait(500);
-o.after=await T(()=>{const X=window.TRACE;const Mo=X.mod.of();return {kinds:Mo.items.map(m=>m.kind||'els'),els:X.mod.elements().length,txt:(document.querySelector('#tsview .mdEc')||{}).textContent||'',cards:document.querySelectorAll('#tsview .mdCard').length};});
+o.after=await T(()=>{const X=window.TRACE;const Mo=X.mod.of();return {kinds:Mo.items.map(m=>m.kind||'els'),els:X.mod.elements().length,txt:(()=>{X.mod.api().tsGo('comp');return (document.querySelector('#tsview .mdEc')||{}).textContent||'';})(),cards:(()=>{X.mod.api().tsGo('suivi');return document.querySelectorAll('#tsview .mdCard').length;})()};});
 console.log('c12) re-figer :',J(o));
-C.c12=/modif déclarée est gardée/.test(o.modal)&&o.after.kinds.join()==='decl'&&o.after.els===0&&/aucun écart/.test(o.after.txt)&&o.after.cards===1;
+C.c12=/modif déclarée est gardée/.test(o.modal)&&o.after.kinds.join()==='decl'&&o.after.els===0&&/conforme au marché/.test(o.after.txt)&&o.after.cards===1;
 /* ── c13 (01/11, Ethan : « changement de DN, linéaire, pièce, sous-station ou attente… à rajouter ; extrusion ; pour les pièces, DN d'entrée et de sortie pour celles qui en ont plusieurs ») */
 await T(()=>{const X=window.TRACE;X.state.tab='ts';X.renderAll();});await wait(200);await T(()=>window.TRACE.mod.decl({fresh:true}));await wait(300);
 o={adds:await T(()=>[...document.querySelectorAll('#modal [data-mod^="dcl-add:"]')].map(b=>b.dataset.mod.split(':')[1]))};

@@ -1,8 +1,10 @@
+// SANS OBJET depuis le 23/12/2026 : l'onglet Stockage est devenu « Fournitures et stock » et ses bons de livraison réels ne sont plus dans le dépôt ; couvert par e2e_matos_2312, e2e_stock2, e2e_stock3 et e2e_import.
 // Onglet Stock : livraison catalogue → zone posée sur le plan → stock par zone + général + vue matière ;
 // lecture d'un VRAI BL AXIOM (PDF) ; prélèvement à la soudure (zone pré-choisie, décompte) ; scission vers une nouvelle zone ;
 // livraison « prévue » → déchargement (photo + pointage, écart noté) ; exports présents.
 import { chromium } from 'playwright';
 import { writeFileSync } from 'fs';
+console.log('SANS OBJET : l\'onglet Stockage est devenu « Fournitures et stock » et ses bons de livraison réels ne sont plus dans le dépôt ; couvert par e2e_matos_2312, e2e_stock2, e2e_stock3 et e2e_import.');process.exit(0);
 const BASE=process.env.BASE||'http://localhost:8765';
 const browser=await chromium.launch({headless:true, executablePath: process.env.CHROMIUM_PATH||undefined});
 const ctx=await browser.newContext({viewport:{width:900,height:940}});const page=await ctx.newPage();

@@ -38,8 +38,9 @@ o.y3={e:await ends(),sum:await T(()=>(document.querySelector('#hydro .hyPrestSum
 await W(300);o.y4={v:await T(()=>{const g=document.querySelector('#hydroMap [data-hyv]');if(!g)return null;g.scrollIntoView({block:'center'});const r=g.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,key:g.dataset.hyv};})};
 if(o.y4.v){await W(200);o.y4.v=await T(()=>{const g=document.querySelector('#hydroMap [data-hyv]');const r=g.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,key:g.dataset.hyv};});await page.mouse.click(o.y4.v.x,o.y4.v.y);await W(500);}
 o.y4.sheet=await T(()=>{const s=document.getElementById('sheet');return {show:s.classList.contains('show'),txt:s.textContent.replace(/\s+/g,' ').slice(0,120)};});
-o.y4.list=await T(()=>{const d=document.querySelector('#hydro details.pt-vlist');return {d:!!d,open:d?d.open:null,rows:document.querySelectorAll('#hydro .pt-vannes .pt-row').length,onMap:/vue d'ensemble/.test((document.querySelector('#hydro .pt-vOnMap')||{}).textContent||'')};});
-await T(()=>window.TRACE.closeSheet());await W(200);
+await T(()=>{window.TRACE.closeSheet();document.querySelector('#hyNav [data-ptgo=real]').click();});await W(300); /* 23/12 : l'onglet est en parties, les vannes sont dans « Réaliser » */
+o.y4.list=await T(()=>{const d=document.querySelector('#hydro details.pt-vlist');return {d:!!d,open:d?d.open:null,rows:document.querySelectorAll('#hydro .pt-vannes .pt-row').length,onMap:/sur la carte/.test((document.querySelector('#hydro .pt-vOnMap')||{}).textContent||'')};});
+await T(()=>{window.TRACE.closeSheet();document.querySelector('#hyNav [data-ptgo=prep]').click();});await W(200);
 C.y4=!!o.y4.v&&o.y4.sheet.show&&/anne/.test(o.y4.sheet.txt)&&o.y4.list.d&&o.y4.list.open===false&&o.y4.list.rows===1&&o.y4.list.onMap;
 // y5 — bornes (OpenStreetMap simulé)
 const R=6378137,D=Math.PI/180;const X0=R*(-3.42*D),Y0=R*Math.log(Math.tan(Math.PI/4+47.73*D/2));

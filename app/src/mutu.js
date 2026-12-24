@@ -15,7 +15,7 @@ import {marcheSnapshot} from './marche.js';
 import {isEndWeld} from './qtrace.js'; /* 28/10 : les points de bout de ligne ne sont pas des soudures comptées (avancement) */
 import {mergeServerParts} from './sync.js';
 import {partageClean} from './mutufus.js';
-import {initMv,mvOperator,mvSel,mvResetSel,mvLineIdIn,mvRecIn,mvTag,mvFoldHTML,mvFoldRead,mvWireRows,mvOpenPartage,mvTestApi} from './mutu2.js'; // 17/10 (lot MV) : commun / séparé par dossier, sélecteur d'affaire, vue des opérateurs (mutu2.js)
+import {initMv,mvCanSet,mvOpenPartage as mvPartage,mvRename,mvOperator,mvSel,mvResetSel,mvLineIdIn,mvRecIn,mvTag,mvFoldHTML,mvFoldRead,mvWireRows,mvOpenPartage,mvTestApi} from './mutu2.js'; // 17/10 (lot MV) : commun / séparé par dossier, sélecteur d'affaire, vue des opérateurs (mutu2.js)
 let A=null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const nb=(x,d)=>(+x||0).toLocaleString('fr-FR',{maximumFractionDigits:d||0,minimumFractionDigits:d||0});
@@ -29,10 +29,14 @@ const LOG=[];const lg=(what,o)=>{try{LOG.push(Object.assign({t:Date.now(),what},
 /* ── CSS du lot (injectée : index.html n'est pas touché) ── */
 function css(){try{if(document.getElementById('css-lot-mu'))return;const s=document.createElement('style');s.id='css-lot-mu';s.textContent=`
 .mu-chips{display:flex;gap:6px;align-items:center;margin:6px 0 2px;overflow-x:auto;max-width:100%;scrollbar-width:none;-webkit-overflow-scrolling:touch}.mu-chips::-webkit-scrollbar{display:none}
-.mu-chips .mu-lab{flex:none;font-size:12px;color:#cfcbc3;white-space:nowrap}
-.mu-chips button{flex:none;min-height:40px;min-width:48px;padding:6px 13px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#f4f2ec;font-size:13.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
-.mu-chips button.on{background:#fff;color:#15140f;border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
-.mu-dot{display:inline-block;width:11px;height:11px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.7)}
+#siteHead.mu-on{background:#f3f2f9!important;color:#2b1b5a} /* téléphone : ce bandeau était resté noir */
+/* 23/12 (Ethan, Word du 23/12, ligne 11 : « dans le bandeau supérieur le nom des chantiers est écrit blanc sur blanc ») : le bandeau est clair depuis le 04/12 → puces en encre */
+.mu-chips .mu-lab{flex:none;font-size:12.5px;color:#4a4660;white-space:nowrap}
+.mu-chips button{flex:none;min-height:40px;min-width:48px;padding:6px 13px;border-radius:999px;border:1.5px solid #cfc8e6;background:#f6f4fc;color:#2b1b5a;font-size:13.5px;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.mu-chips button.on{background:#2b1b5a;color:#fff;border-color:#2b1b5a;box-shadow:0 2px 6px rgba(43,27,90,.25)}.mu-chips button.mu-gear{background:#fff;font-weight:600;color:#4a4660;gap:4px;justify-content:center}@media (max-width:480px){.mu-chips .mu-gt{display:none}}
+.mu-dot{display:inline-block;width:11px;height:11px;border-radius:50%;flex:none;box-shadow:0 0 0 1.5px #fff}
+.mu-nomr{display:flex;gap:8px;align-items:center}.mu-nomr input.f{flex:1;min-width:0}.mu-sub{font-weight:700;font-size:14px;margin:14px 0 4px}.mu-affr{display:flex;align-items:center;gap:10px;padding:9px 2px;border-top:1px solid var(--line,#e1e0d9);font-size:14px}.mu-affr .tx{flex:1;min-width:0}.mu-affr b{display:block;overflow-wrap:anywhere}.mu-affr small{color:var(--ink2,#52514e);font-size:12.5px}.mu-affr .mu-dot{width:14px;height:14px}
+.mu-card{display:flex;align-items:center;gap:8px;margin:4px 0 0;font-size:12.5px;color:#4a4660}.mu-card span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mu-card button,.vlHead .vlGear{flex:none;min-height:40px;padding:0 12px;border-radius:999px;border:1.5px solid #cfc8e6;background:#fff;color:#2b1b5a;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 .legend .mu-leg i.bar{opacity:.55}
 .mu-modal{max-width:560px}.mu-modal h3{margin:0 0 6px;font-size:17px}.mu-modal small{display:block;font-weight:400;color:var(--ink2,#52514e);font-size:12px;line-height:1.35;margin-top:2px}
 .mu-opt{display:block;width:100%;text-align:left;min-height:52px;padding:10px 12px;border:1px solid var(--line,#e1e0d9);border-radius:12px;background:var(--surface,#fcfcfb);margin:8px 0;cursor:pointer;font-size:14px}
@@ -49,7 +53,7 @@ function css(){try{if(document.getElementById('css-lot-mu'))return;const s=docum
 .mu-fact{margin:0 0 8px}
 @media (max-width:420px){.mu-modal .actions .btn{flex:1 1 100%}}`;document.head.appendChild(s);}catch(e){}}
 /* ═════════ 0 · branchement ═════════ */
-export function initMutu(api){A=api;css();setTimeout(calPoll,300);initMv(api,{labelsOf:n=>labelsOf(n),affOfId:(n,id)=>affOfId(n,id),chipIdx:n=>chipIdx(n),chipAff:n=>chipAff(n)});} /* lot MV : mutu2.js reçoit l'appli et les aides du chantier partagé */
+export function initMutu(api){A=api;css();document.addEventListener('click',e=>{const b=e.target&&e.target.closest?e.target.closest('[data-mufus]'):null;if(!b)return;e.preventDefault();e.stopPropagation();mutuFusion(b.dataset.mufus);},true); /* 23/12 : ⚙ d'un chantier fusionné */setTimeout(calPoll,300);initMv(api,{labelsOf:n=>labelsOf(n),affOfId:(n,id)=>affOfId(n,id),chipIdx:n=>chipIdx(n),chipAff:n=>chipAff(n)});} /* lot MV : mutu2.js reçoit l'appli et les aides du chantier partagé */
 const metaOf=id=>((A&&A.state.serverMetas)||[]).find(x=>x.id===id)||null;
 const siteOf=id=>(A&&A.SITES[id])||null;
 const nameOf=id=>{const n=siteOf(id),m=metaOf(id);return (n&&n.name)||(m&&m.name)||id;};
@@ -93,13 +97,29 @@ export function mutuTsIn(it){const net=curNet();if(!isMutu(net)||!it)return true
 function setChip(i){const net=curNet();if(!net)return;chip.site=net.id;chip.i=+i;lsSet(CHIP+net.id,chip.i>=0?chip.i:null);mvResetSel(net);lg('puce',{site:net.id,i:chip.i});A.renderAll();}
 /* barre de puces dans l'en-tête du chantier (appelée à la fin de renderSiteHead) + bandeau de l'onglet Modifs */
 export function mutuHead(){try{const h=document.getElementById('siteHead');if(!h)return;let bar=document.getElementById('muChips');const net=curNet();const on=A.state.screen==='site'&&isMutu(net)&&!mvOperator(); /* lot MV : pas de puces d'affaire pour les opérateurs */
-  if(!on){if(bar)bar.remove();tsBanner(null);return;}
+  h.classList.toggle('mu-on',!!on);if(!on){if(bar)bar.remove();tsBanner(null);return;}
   if(!bar){bar=document.createElement('div');bar.id='muChips';bar.className='mu-chips';bar.setAttribute('role','group');bar.setAttribute('aria-label','Filtrer par affaire');{const fc=document.getElementById('facets');h.insertBefore(bar,fc&&fc.parentNode===h?fc:null);} /* 07/12 : sur ordinateur, les familles sont dans la barre du haut (cadre commun du chantier) */
     bar.addEventListener('click',e=>{const b=e.target.closest('[data-muchip]');if(b)setChip(b.dataset.muchip);});
     requestAnimationFrame(()=>{try{if(A.fit)A.fit();}catch(e){}});} /* l'en-tête vient de grandir : le plan est recadré (sinon le bas du réseau passe sous l'écran) */
   const i0=chipIdx(net);const labs=labelsOf(net);
-  const html=`<span class="mu-lab" title="chantier partagé par plusieurs affaires : un seul plan, un seul accueil — touche une affaire pour ne voir que ses lignes">🔗 Affaire :</span><button type="button" data-muchip="-1" class="${i0<0?'on':''}" aria-pressed="${i0<0}">Toutes</button>`+net.affaires.map((n,i)=>`<button type="button" data-muchip="${i}" class="${i0===i?'on':''}" aria-pressed="${i0===i}" title="${esc(n?'affaire '+n:'affaire d\'origine')}${i===0?' (origine du chantier)':''}"><i class="mu-dot" style="background:${MU_COLORS[i%MU_COLORS.length]}"></i>${esc(labs[i])}</button>`).join('');
+  const html=`<span class="mu-lab" title="chantier partagé par plusieurs affaires : un seul plan, un seul accueil — touche une affaire pour ne voir que ses lignes">🔗 Affaire :</span><button type="button" data-muchip="-1" class="${i0<0?'on':''}" aria-pressed="${i0<0}">Toutes</button>`+net.affaires.map((n,i)=>`<button type="button" data-muchip="${i}" class="${i0===i?'on':''}" aria-pressed="${i0===i}" title="${esc(n?'affaire '+n:'affaire d\'origine')}${i===0?' (origine du chantier)':''}"><i class="mu-dot" style="background:${MU_COLORS[i%MU_COLORS.length]}"></i>${esc(labs[i])}</button>`).join('')+(mvCanSet()?`<button type="button" class="mu-gear" data-mufus="${esc(net.id)}" title="Le nom du chantier fusionné, ses affaires, ce qui est commun" aria-label="Fusion : le nom du chantier et ses affaires">⚙<span class="mu-gt"> Fusion</span></button>`:'');
   if(bar.innerHTML!==html)bar.innerHTML=html;tsBanner(null);}catch(e){console.warn(e);}} /* lot MV : le bandeau de Modifs devient le sélecteur d'affaire en tête de l'onglet (mutu2.js) */
+/* 23/12 (Ethan, ligne 11 : « un petit menu de modération sur les chantiers fusionnés, pour pouvoir changer le nom global de la fusion, bien que dedans chaque affaire garde son nom ») */
+export function mutuFusion(id){const net=siteOf(id)||curNet();if(!A||!net||!isMutu(net)){if(A)A.toast('Ce chantier n\'est pas fusionné');return;}const can=mvCanSet();const labs=labelsOf(net);const M=affMap(net);
+  const parAff=n=>{const ids=new Set([...M.entries()].filter(([,v])=>v===n).map(([k])=>k));let tot=0,ok=0;try{if(A.net&&A.net()&&A.net().id===net.id)Object.values(A.state.lines||{}).forEach(l=>{if(!ids.has(String(l.id)))return;['A','R'].forEach(c=>((l.cond&&l.cond[c]&&l.cond[c].joints)||[]).forEach(j=>{if(j.sst||j.bypass)return;tot++;if(DONE.includes(j.status))ok++;}));});}catch(e){}return {n:ids.size,tot,ok};};
+  const row=(n,i)=>{const a=affOf(n)||{};const k=parAff(n);return `<div class="mu-affr"><i class="mu-dot" style="background:${MU_COLORS[i%MU_COLORS.length]}"></i><div class="tx"><b>${esc(a.nom||labs[i]||n||'Affaire d\'origine')}</b><small>${[n?'affaire '+n:'',a.client||'',k.n+' ligne'+(k.n>1?'s':''),k.tot?Math.round(100*k.ok/k.tot)+' % soudé':'',i===0?'chantier d\'origine':''].filter(Boolean).map(esc).join(' · ')}</small></div></div>`;};
+  A.openModal(`<div class="mu-modal" id="muFus"><h3>⚙ Chantier fusionné</h3>
+    <label class="f" for="muNom" style="display:block"><b>Nom du chantier</b> <span class="hint" style="font-weight:400">celui que tout le monde voit : accueil, planning, équipes</span></label>
+    <div class="mu-nomr"><input class="f" id="muNom" maxlength="80" autocomplete="off" value="${esc(net.name||(net.mutu&&net.mutu.nom)||'')}"${can?'':' disabled'}>${can?'<button type="button" class="btn primary" id="muNomOk">Renommer</button>':''}</div>
+    <div class="mu-sub">Dedans, chaque affaire garde son nom</div>${net.affaires.map(row).join('')}
+    ${can?'<button type="button" class="btn block" id="muPart" style="margin-top:12px">Choisir ce qui est commun ou séparé</button>':''}
+    <div class="hint" style="margin-top:8px">Ajouter une affaire, ou annuler un rattachement : Commerce, l'affaire, « Tracé &amp; chantiers ».</div>
+    <div class="actions"><button type="button" class="btn" data-close>Fermer</button></div></div>`);
+  const pb=document.getElementById('muPart');if(pb)pb.onclick=()=>{A.closeModal();mvPartage(net.id,{from:'fusion'});};
+  const ok=document.getElementById('muNomOk');if(ok)ok.onclick=async()=>{const v=String((document.getElementById('muNom')||{}).value||'').trim();if(v.length<2){A.toast('Il faut un nom');return;}if(v===net.name){A.closeModal();return;}ok.disabled=true;ok.textContent='⏳';const r=await mvRename(net.id,v);
+    if(r.ok){A.closeModal();A.toast('Chantier renommé : '+v);try{A.renderAll();}catch(e){}try{A.renderHome();}catch(e){}}else{ok.disabled=false;ok.textContent='Renommer';A.toast('Nom pas changé : '+r.why);}};}
+/** la carte d'un chantier fusionné (accueil des chantiers) : ses affaires, et ⚙ pour qui règle */
+export function mutuCardHTML(id){try{const n=siteOf(id);if(!isMutu(n)||mvOperator())return '';const L=labelsOf(n);return `<div class="mu-card"><span>🔗 ${n.affaires.length} affaires : ${esc(L.join(' · '))}</span>${mvCanSet()?`<button type="button" data-mufus="${esc(id)}">⚙ Fusion</button>`:''}</div>`;}catch(e){return '';}}
 function tsBanner(net){const v=document.getElementById('tsview');if(!v)return;let b=v.querySelector('#muTsBanner.warnbox');if(!net){if(b)b.remove();return;}
   const labs=labelsOf(net);const s=scopeOf(net);const i=net.affaires.indexOf(s);const M=mutuMarcheOf(net);const others=net.affaires.map((n,k)=>k).filter(k=>k!==i).map(k=>'« '+labs[k]+' »');
   const html=`🔗 Chantier partagé : modifications et marché de l'affaire <b>${esc(labs[i]||s)}</b>${s?' ('+esc(s)+')':''} seulement${M&&M.at?' — marché figé le '+dFR(M.at):''}. Puce ${esc(others.join(' / '))} en haut pour ${others.length>1?'les autres':'l\'autre'}.`;

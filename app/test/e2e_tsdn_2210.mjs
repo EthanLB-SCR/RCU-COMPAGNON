@@ -1,3 +1,4 @@
+// SANS OBJET depuis le 23/12/2026 : l'écran « candidats » des modifications a été remplacé fin octobre (modif déclarée) ; couvert par e2e_md_3110, e2e_mdr_0111, e2e_mod_2910 et e2e_matos_2312.
 // 22/10 (Ethan, onglet Modifs : « c'est mieux pour les TS, la liste des trucs ; juste ajoute le DN des écarts concernés » + « fais gaffe, la légende est en plein milieu »).
 // Réseau FICTIF du traceur : ligne A en DN 150 réduite en DN 100 à PK 60 (coude à PK 90, vanne à PK 120 dans le DN 100), ligne B en DN 80. Marché figé puis retouché :
 // ligne A = un coude de plus au marché à PK 30 (DN 150 → retiré), pas de vanne au marché (→ 2 vannes ajoutées, DN 100), 2 soudures de moins au marché + 1 soudure
@@ -8,6 +9,7 @@
 // c5 export : DN sous les écarts et dans les listes · c6 lyres / baïonnettes : shapesAt compte exactement comme countShapes (mêmes règles) · c7 légende du plan
 // d'ensemble SOUS le plan (plus en position absolue au milieu de l'écran) · c8 téléphone 390 : pas de débordement de page, chaque « DN … » sur une seule ligne (jamais « DN / 80 ») · c9 console.
 import { chromium } from 'playwright';
+console.log('SANS OBJET : l\'écran « candidats » des modifications a été remplacé fin octobre (modif déclarée) ; couvert par e2e_md_3110, e2e_mdr_0111, e2e_mod_2910 et e2e_matos_2312.');process.exit(0);
 const BASE=process.env.BASE||'http://localhost:8765';const SHOTS=process.env.SHOTS||null;
 const browser=await chromium.launch({headless:true, executablePath: process.env.CHROMIUM_PATH||undefined});
 const C={};const logs=[];

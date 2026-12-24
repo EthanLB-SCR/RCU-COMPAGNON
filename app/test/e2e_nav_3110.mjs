@@ -55,7 +55,7 @@ C.c3=!!o.help&&o.help.w>=30&&!!o.open&&/^pilotage/.test(o.open.k)&&o.site.vis&&o
 /* ── c8 : onglets du chantier aux noms professionnels */
 o=await page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('#tabbar [data-tab]')].map(b=>[b.dataset.tab,b.textContent.trim()])));
 console.log('c8) onglets du chantier :',J(o));
-C.c8=o.bouclage==='Détection d\'humidité'&&o.hydro==='Hydraulique'&&o.stock==='Stockage'&&o.fourniture==='Fournitures'&&o.ts==='Modifications'&&o.export==='DOE et exports'&&o.recap==='Récapitulatif'&&(!o.points||o.points==='Points de contrôle')&&!Object.values(o).some(t=>/^(DH|Hydro|Stock|Modifs|Récap|Export)$/.test(t));
+C.c8=o.bouclage==='Détection d\'humidité'&&o.hydro==='Hydraulique'&&/* 23/12 : Stockage + Fournitures = un seul onglet */!o.stock&&o.fourniture==='Fournitures et stock'&&o.ts==='Modifications'&&o.export==='DOE et exports'&&o.recap==='Récap'&&(!o.points||o.points==='Points de contrôle')&&!Object.values(o).some(t=>/^(DH|Hydro|Stock|Modifs|Export)$/.test(t));
 await page.evaluate(()=>window.TRACE.showScreen('home'));await wait(300);
 /* ── c4 : menu des modules */
 await as('ethan');

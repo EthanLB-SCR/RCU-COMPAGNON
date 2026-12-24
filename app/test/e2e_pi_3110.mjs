@@ -239,7 +239,7 @@ P=await open(SOUD,{width:390,height:844},true);await home(P.page,'htEspace');
 o={et:await P.page.evaluate(()=>[...document.querySelectorAll('#eq-app .pi-pts .eq-vrow')].map(r=>r.textContent.replace(/\s+/g,' ').trim()))};await shot(P,'pi_c5_gars_etats_390','#eq-app .pi-pts');await both(P,'c5 moi');
 await tapAct(P.page,'sub','heures',500);await P.page.evaluate(()=>{const b=document.querySelector('#eq-app [data-act=pernav][data-v="-1"]');if(b)b.click();});await W(P.page,400);o.heures=await txt(P.page);
 /* il pointe sa journée (lundi) : début, pause, reprise, fin → « envoyée pour validation » + étapes ; fin touchée par erreur → « Annuler la fin » (personne n'a validé) → fin */
-await tapAct(P.page,'sub','moi',500);for(const k of ['start','pause','resume','end'])await tapAct(P.page,'pointer',k,350);
+await tapAct(P.page,'sub','heures',500);for(const k of ['start','pause','resume','end'])await tapAct(P.page,'pointer',k,1000); /* 23/12 : dans Compagnon, le pointage est sous « Heures » (sur l'accueil : la bande) */
 const card=()=>P.page.evaluate(()=>{const c=document.querySelector('#eq-app .ptc');return c?{t:c.textContent.replace(/\s+/g,' ').trim(),unend:!!c.querySelector('[data-act=ptunend]')}:null;});
 o.fin1=await card();await tap(P.page,'#eq-app .ptc [data-act=ptunend]',500);o.reprise=await card();await tapAct(P.page,'pointer','end',600);o.fin2=await card();await W(P.page,1500);
 const rHm=PTS[K(SOUD,TODAY)];o.srvLundi=rHm?rHm.events.map(e=>e.t).join():'';
@@ -270,7 +270,7 @@ C.c10=o.rows.includes('Production par équipe')&&o.rows.includes('Pointages à v
 await P.ctx.close();
 
 // ── c12 : paliers ALLUMÉS — une personne Socle ne voit pas les nouveautés (Labo) : l'écran d'avant
-SETTINGS.paliers={v:1,on:true,feat:{},people:{},extra:{}};
+SETTINGS.paliers={v:2,on:true,feat:{planning_simple:'labo',prod_tableau:'labo',demandes:'labo',objectifs:'labo'},people:{},extra:{}}; /* 23/12 : tout est en Socle d'office — le test choisit ce qui passe en Labo */
 P=await open(COND,{width:1366,height:900},false,{wide:true});await hub(P.page);
 o={rows:await P.page.evaluate(()=>[...document.querySelectorAll('#eq-app .ac-row .tx > b')].map(b=>b.textContent)),on:await P.page.evaluate(()=>window.TRACE.paliers&&window.TRACE.paliers.on&&window.TRACE.paliers.on())};
 await hubRow(P.page,/Planning de la semaine/);o.orga=await P.page.evaluate(()=>!!document.querySelector('#eq-app #pi-q')&&!document.querySelector('#eq-app .eq-pltray')); /* 01/11 soir : planning unique, palier ou pas */

@@ -20,7 +20,7 @@ const FEATS=[
 ];
 // Export DOE : DÉFINITIF depuis le 07/10 soir (Ethan : « passe en définitif ») — devenu l'onglet « Export » (src/doe.js) : carnet de soudage et manchonnage avec report sur plan, planches numérotées, photos par n° de soudure, plan interactif hors ligne, zip.
 // QSE : DÉFINITIF depuis le 07/10 (Ethan : « l'onglet qui était en test QSE, rends-le définitif ») — toujours présent, plus d'interrupteur.
-// Barre d'onglets allégée : DÉFINITIVE depuis le 07/10 (Catalogue et Liste par « ⋯ »).
+// Barre d'onglets : plus rien derrière « ⋯ » depuis le 23/12 (Récap de base, la liste des soudures dedans, Catalogue retiré).
 // TS / hors marché : DÉFINITIF depuis le 07/10 (tracé marché figé, écarts, marques par élément, extrusions, récap et export dans Récap) — nOn('ts') vaut toujours vrai.
 // Backlog SCR interne (pas dans la version vendue), cadré avec Ethan le 07/10, à concevoir en maquette avant de coder :
 const BACKLOG=[
@@ -29,7 +29,6 @@ const BACKLOG=[
 export function initNext(api){A=api;initScr(api);initAccueil(api);
   initDossier(Object.assign({},api,{addFile:(f,cat,extra)=>adminAddFile(f,cat,extra),rerender:()=>renderAdmin(),pxImport:fs=>pxImportFiles(fs),pxOn:()=>!api.feat||api.feat('plansexe')})); /* 31/10 (lot DX) */
   injectViews();
-  if(nOn('tabs'))lightTabs();
 }
 // ---------- panneau d'activation (home) ----------
 export function nextHomeHTML(role){return ''; /* 10/11 (Ethan) : le bouton « Nouveautés · à concevoir » n'apparaît plus sur l'accueil Chantier ; la liste reste dans le code (BACKLOG / FEATS) */ } // eslint-disable-next-line no-unreachable
@@ -45,22 +44,16 @@ export function nextBindHome(){const b=document.getElementById('nextBtn');if(b)b
   document.querySelectorAll('#modal [data-nextf]').forEach(cb=>cb.onchange=()=>{const o={...NEXTF};if(cb.checked)o[cb.dataset.nextf]=1;else delete o[cb.dataset.nextf];try{localStorage.setItem('trace:next',JSON.stringify(o));}catch(e){}location.reload();});};}
 // ---------- onglets / vues injectés ----------
 function injectViews(){const tb=document.getElementById('tabbar');const cont=document.querySelector('.view')?.parentElement;if(!tb||!cont)return;
-  const mk=(tab,label,first,ic)=>{if(!tb.querySelector(`[data-tab="${tab}"]`)){const b=document.createElement('button');b.dataset.tab=tab;if(ic)b.dataset.ic=ic;b.textContent=label;tb.insertBefore(b,first?tb.firstElementChild:(tb.querySelector('[data-tab="liste"]')||tb.querySelector('[data-tab="recap"]')));}
+  const mk=(tab,label,first,ic)=>{if(!tb.querySelector(`[data-tab="${tab}"]`)){const b=document.createElement('button');b.dataset.tab=tab;if(ic)b.dataset.ic=ic;b.textContent=label;tb.insertBefore(b,first?tb.firstElementChild:tb.querySelector('[data-tab="export"]'));}
     if(!document.getElementById('view-'+tab)){const v=document.createElement('div');v.className='view';v.id='view-'+tab;v.innerHTML='<div class="pad" id="'+tab+'"></div>';cont.appendChild(v);}};
   mk('bureau','Bureau',true,'🏢'); /* nuit 09→10/10 : le bureau du chantier, premier onglet — raccourcis, objectif du jour, accueil, checklist (encadrement) ; rien d'ancien ne bouge */
   if(nOn('admin'))mk('admin','Dossier',false,'🗂');
   mk('qse','QSE',false,'⛑️');scrInject(mk);}
-function lightTabs(){const tb=document.getElementById('tabbar');if(!tb)return;
-  ['catalogue','liste','recap'].forEach(t=>{const b=tb.querySelector(`[data-tab="${t}"]`);if(b)b.style.display='none';}); // Récap aussi (Ethan 07/10 : « passe récap dans autre onglet »)
-  if(!tb.querySelector('[data-tab="__more"]')){const b=document.createElement('button');b.dataset.tab='__more';b.dataset.ic='⋯';b.textContent='Plus';b.title='Récapitulatif · Liste des soudures · Catalogue des pièces';
-    b.addEventListener('click',ev=>{ev.stopPropagation();ev.preventDefault();
-      A.openModal(`<h3 style="margin-top:0">Autres onglets</h3><div class="actions">${!A.can||A.can('ong.chantier.recap')?'<button class="btn block" data-nmt="recap">📊 Récapitulatif du chantier</button>':''}${!A.can||A.can('ong.chantier.liste')?'<button class="btn block" data-nmt="liste">🎖 Liste des soudures</button>':''}${(!A.can||A.can('ong.chantier.catalogue'))&&(!A.feat||A.feat('stock'))?'<button class="btn block" data-nmt="catalogue">📦 Catalogue des pièces</button>':''}<button class="btn block" data-close>Fermer</button></div>`);
-      document.querySelectorAll('#modal [data-nmt]').forEach(x=>x.onclick=()=>{A.closeModal();A.state.tab=x.dataset.nmt;A.renderAll();});},true);
-    tb.appendChild(b);}}
+/* 23/12 (Ethan : « le Récap, mets-le de base, pas dans les … de plus » ; Liste dans le Récap, Catalogue retiré) : plus rien derrière « ⋯ Plus » */
 // dispatch de renderAll pour les vues injectées
 export function nextRenderTab(tab){qseBadge();if(tab==='bureau'){renderBureau();return true;}if(tab==='admin'&&nOn('admin')){renderAdmin();return true;}if(tab==='qse'){renderQse();return true;}if(scrRenderTab(tab))return true;return false;}
 // ---------- BUREAU DU CHANTIER (nuit 09→10/10) ----------
-const TAB_LABELS={plan:['Plan d’ensemble','📐'],bouclage:['Détection d’humidité','💧'],hydro:['Hydraulique','🌊'],stock:['Stockage & livraisons','🚚'],fourniture:['Fournitures · commandes','🧾'],troncons:['Tronçons','✂️'] /* 09/12 soir */,phasage:['Phasage','📅'],ts:['Modifications · TS','✍️'],conv:['Conversation','💬'],qse:['QSE · accueils','⛑️'],admin:['Dossier administratif','🗂'],export:['DOE et exports','📷'],liste:['Liste des soudures','🎖'],recap:['Récapitulatif','📊'],catalogue:['Catalogue des pièces','📦'],points:['Points de contrôle · photos','📍']}; /* 20/10 (lot PA) : points */
+const TAB_LABELS={plan:['Plan d’ensemble','📐'],bouclage:['Détection d’humidité','💧'],hydro:['Hydraulique','🌊'],fourniture:['Fournitures et stock','📦'],troncons:['Tronçons','✂️'] /* 09/12 soir */,phasage:['Phasage','📅'],ts:['Modifications · TS','✍️'],conv:['Conversation','💬'],qse:['QSE · accueils','⛑️'],admin:['Dossier administratif','🗂'],export:['DOE et exports','📷'],recap:['Récap · soudures, quantités','📊'],points:['Points de contrôle · photos','📍']}; /* 20/10 (lot PA) : points */
 function renderBureau(){const el=document.getElementById('bureau');if(!el)return;const NET=A.net();const esc=A.esc;if(!NET||NET.id==='__vide'||!A.bureau){el.innerHTML='<h2 class="vt">Bureau</h2><div class="card muted">Aucun chantier.</div>';return;}
   let B=null;try{B=A.bureau(NET.id);}catch(e){console.warn('bureau',e);}if(!B){el.innerHTML='<h2 class="vt">Bureau</h2><div class="card muted">Bureau indisponible.</div>';return;}
   const f=B.fiche||{};const allowed=t=>!A.tabAllowed||A.tabAllowed(t);const tabs=Object.keys(TAB_LABELS).filter(t=>allowed(t)&&(t!=='admin'||nOn('admin'))&&!(t==='phasage'&&A.phOff&&A.phOff())&&document.querySelector(`#tabbar [data-tab="${t}"]`));

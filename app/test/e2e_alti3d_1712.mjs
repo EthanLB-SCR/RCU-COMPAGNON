@@ -29,7 +29,7 @@ const drag = async (from, dx, dy) => { await page.mouse.move(from[0], from[1]); 
 await page.click('#z3d'); await W(500);
 const e1 = await page.evaluate(() => ({ open: !!document.querySelector('.v3d'), btn: [...document.querySelectorAll('.v3d .v3h button')].map(b => b.textContent.trim()), pane: (document.querySelector('.v3d .v3p') || {}).textContent || '', info: (document.querySelector('.v3d .v3i') || {}).textContent || '' }));
 console.log('e1) 3D éditable :', J({ ...e1, pane: e1.pane.slice(0, 120), info: e1.info.slice(0, 90) }));
-C.e1 = e1.open && ['＋ Lyre verticale', '＋ Passage', '↶', '↷', 'Dessus', 'Biais', 'Côté'].every(t => e1.btn.includes(t)) && /« ＋ Lyre verticale » ou « ＋ Passage », puis clic sur une conduite/.test(e1.pane) && /grille au niveau des conduites/.test(e1.info) && !/profondeur de pose non renseignée/.test(e1.info);
+C.e1 = e1.open && ['＋ Lyre verticale', '＋ Passage', '↶', '↷', 'Dessus', 'Biais', 'Côté'].every(t => e1.btn.includes(t)) && /Dessiner : « ＋ Lyre verticale », « ＋ Passage » ou « ⇕ Tronçon », puis la conduite/.test(e1.pane) /* 23/12 : aide en trois lignes */ && /grille au niveau des conduites/.test(e1.info) && !/profondeur de pose non renseignée/.test(e1.info);
 // e2 : poser une lyre au clic
 await page.evaluate(() => window.__vue3d.centrer(60, 0, 0)); await page.evaluate(() => window.__vue3d.zoom(14)); await W(200);
 await page.click('.v3d button[data-e="lyre"]'); await W(200); const m2 = (await st()).mode;
@@ -95,7 +95,7 @@ console.log('e8) coude / suppr / annuler / échap :', J({ pane8: pane8.slice(0, 
 C.e8 = !!c8 && sel8 && sel8.kind === 'coude' && /coude 2\/4 d'un passage/.test(pane8) && /Régler le passage/.test(pane8) && d8 === 0 && u8 === 1 && selA && selA.kind === 'obj' && esc1 === null && esc2;
 // e9 : plan 2D, repère → 3D sélectionnée ; fenêtre « Pièce »
 const r9 = await page.evaluate(() => [...document.querySelectorAll('#svg g.alti')].map(g => ({ k: g.dataset.kind, sid: g.dataset.sid || null, t: (g.querySelector('title') || {}).textContent || '' })));
-const pos9 = await page.evaluate(() => { const g = document.querySelector('#svg g.alti[data-kind="lyreV"]'); if (!g) return null; const c = g.querySelectorAll('circle')[1]; const r = c.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+const pos9 = await page.evaluate(() => { const g = document.querySelector('#svg g.alti[data-kind="lyreV"]'); if (!g) return null; const t = g.querySelector('.lyH') || g.querySelector('text'); const r = t.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
 let sel9 = null; if (pos9) { await page.mouse.click(pos9[0], pos9[1]); await W(500); sel9 = (await st()).sel; await page.keyboard.press('Escape'); await W(150); await page.keyboard.press('Escape'); await W(250); }
 await page.evaluate(() => { window.MAQ.state.sel = { kind: 'line', id: 'L1' }; window.MAQ.openAddModal('L1', 90); }); await W(200);
 await page.evaluate(() => { const s = document.getElementById('addType'); s.value = 'passage'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await W(150);
@@ -103,6 +103,6 @@ const m9 = await page.evaluate(() => ({ A: document.getElementById('addLvA') ? [
 await page.evaluate(() => document.getElementById('addCancel').click()); await W(150);
 console.log('e9) plan 2D :', J({ r9, sel9, m9 }));
 const spid = (await spec())[0].id;
-C.e9 = r9.some(x => x.k === 'lyreV' && x.sid === spid && /passage ↑ 1,5 m \(45°\)/.test(x.t)) && sel9 && sel9.kind === 'obj' && sel9.id === spid && J(m9.A) === J(['45', '30', '15']) && m9.H === 1.41 && Math.abs(m9.m - (90 - (3 + 2 * 1.41) / 2)) < 0.05 && !errs.length;
+C.e9 = r9.some(x => x.k === 'lyreV' && x.sid === spid && /Passage : la conduite monte de 1,5 m \(coudes 45°\)/.test(x.t)) && sel9 && sel9.kind === 'obj' && sel9.id === spid && J(m9.A) === J(['45', '30', '15']) && m9.H === 1.41 && Math.abs(m9.m - (90 - (3 + 2 * 1.41) / 2)) < 0.05 && !errs.length;
 console.log('erreurs console :', J(errs));
 console.log('RÉSULTAT', J(C)); const ok = Object.values(C).every(Boolean); console.log(ok ? 'OK' : 'ÉCHEC'); await b.close(); process.exit(ok ? 0 : 1);

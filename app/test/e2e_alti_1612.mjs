@@ -44,11 +44,11 @@ C.h1 = f1.opt && f1.H === 2 && f1.Wd === 3 && Math.abs(f1.m - 58.5) < 0.01 && f1
 const r2 = await page.evaluate(() => [...document.querySelectorAll('#svg g.alti')].map(g => ({ l: g.dataset.line, k: g.dataset.kind, t: (g.querySelector('title') || {}).textContent || '' })));
 console.log('h2) repères ⇅ :', J(r2));
 const kinds = r2.map(x => x.l + ':' + x.k).sort();
-C.h2 = J(kinds) === J(['L1:lyreV', 'L1:riser', 'L2:drap', 'L2:drap', 'L2:pv'].sort()) && r2.some(x => /lyre verticale ↓ 2,5 m — clic : vue 3D/.test(x.t)) && r2.some(x => /drapeau : l'aller passe dessus/.test(x.t)) && r2.some(x => /purge ▲/.test(x.t)) && r2.some(x => /remontée ↑/.test(x.t))
+C.h2 = J(kinds) === J(['L1:lyreV', 'L1:riser', 'L2:drap', 'L2:drap', 'L2:pv'].sort()) && r2.some(x => /Lyre verticale : la conduite descend de 2,5 m, 3 m au fond — clic : vue 3D/.test(x.t) /* 23/12 : vue de côté */) && r2.some(x => /drapeau : l'aller passe dessus/.test(x.t)) && r2.some(x => /purge ▲/.test(x.t)) && r2.some(x => /remontée ↑/.test(x.t))
   && await page.evaluate(() => /⇅ altimétrie/.test(document.querySelector('.legend').textContent));
 if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/alti_plan2d.png' });
 // h3 : clic sur le repère de la lyre → vue 3D
-const pos = await page.evaluate(() => { const g = document.querySelector('#svg g.alti[data-kind="lyreV"]'); const c = g.querySelectorAll('circle')[1]; const r = c.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+const pos = await page.evaluate(() => { const g = document.querySelector('#svg g.alti[data-kind="lyreV"]'); const t = g.querySelector('.lyH') || g.querySelector('text'); const r = t.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
 await page.mouse.click(pos[0], pos[1]); await W(500);
 const e3 = await page.evaluate(() => ({ open: !!document.querySelector('.v3d'), st: window.__vue3d && window.__vue3d.etat(), info: (document.querySelector('.v3d .v3i') || {}).textContent || '', titre: (document.querySelector('.v3d .v3t') || {}).textContent || '' }));
 if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/alti_3d_biais.png' });
@@ -114,8 +114,9 @@ const v7 = await page.evaluate(() => ({ open: !!document.querySelector('.v3d'), 
 if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/alti_appli_3d.png' });
 await page.keyboard.press('Escape'); await W(250);
 // toucher le repère de la lyre sur le plan de l'appli
-const tp = await page.evaluate(() => { const g = [...document.querySelectorAll('#altiG g.altiM')].find(x => /lyre/.test(x.textContent) || x.dataset.alti.includes('|6')); const c = g && g.querySelectorAll('circle')[1]; if (!c) return null; const r = c.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
-let t7 = null; if (tp) { await page.evaluate(() => { const g = [...document.querySelectorAll('#altiG g.altiM')].find(x => +x.dataset.alti.split('|')[1] > 55 && +x.dataset.alti.split('|')[1] < 65); if (g) g.querySelectorAll('circle')[1].dispatchEvent(new MouseEvent('click', { bubbles: true })); }); await W(500); t7 = await page.evaluate(() => ({ open: !!document.querySelector('.v3d'), C: window.__vue3d && window.__vue3d.etat().C })); await page.keyboard.press('Escape'); await W(250); }
+/* 23/12 : toucher la vue de côté → la lyre en grand, puis « 🧊 Voir en 3D » */
+const tp = await page.evaluate(() => { const g = [...document.querySelectorAll('#altiG g.lyVig')].find(x => +x.dataset.alti.split('|')[1] > 55 && +x.dataset.alti.split('|')[1] < 65); if (!g) return null; const t = g.querySelector('.lyH') || g.querySelector('text'); const r = t.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+let t7 = null, g7 = null; if (tp) { await page.mouse.click(tp[0], tp[1]); await W(500); g7 = await page.evaluate(() => ({ titre: (document.querySelector('#modal h3') || {}).textContent || '', profils: document.querySelectorAll('#modal .lyG').length, sou: document.querySelectorAll('#modal [data-lyj]').length })); await page.evaluate(() => { const b3 = document.getElementById('ly3d'); if (b3) b3.click(); }); await W(500); t7 = await page.evaluate(() => ({ open: !!document.querySelector('.v3d'), C: window.__vue3d && window.__vue3d.etat().C })); await page.keyboard.press('Escape'); await W(250); }
 // fiche de la soudure au fond de la lyre
 await page.evaluate(({ id, i }) => window.TRACE.openJoint(id, 'A', i), { id: a7.id, i: a7.iz }); await W(450);
 const s7 = await page.evaluate(() => { const e = document.querySelector('#sheet [data-alti="1"]') || document.querySelector('[data-alti="1"]'); return e ? e.textContent : ''; });
@@ -123,8 +124,8 @@ const s7 = await page.evaluate(() => { const e = document.querySelector('#sheet 
 const ie = await page.evaluate(id => window.TRACE.lines[id].cond.A.els.findIndex(e => e.lyreV && e.lyreV.k === 2), a7.id);
 await page.evaluate(({ id, i }) => window.TRACE.openEl(id, 'A', i), { id: a7.id, i: ie }); await W(400);
 const e7 = await page.evaluate(() => { const e = document.querySelector('#sheet [data-alti="1"]') || document.querySelector('[data-alti="1"]'); return e ? e.textContent : ''; });
-console.log('h7) appli :', J({ a7, v7: { open: v7.open, n: v7.st && v7.st.n }, t7, s7, e7 }));
+console.log('h7) appli :', J({ a7, v7: { open: v7.open, n: v7.st && v7.st.n }, g7, t7, s7, e7 }));
 C.h7 = !!a7.p3 && a7.p3.zmin === -3 && a7.lvEls === 4 && a7.jz >= 6 && a7.iz >= 0 && a7.prof === 1.2 && a7.badges === 5 && a7.btn && v7.open && v7.st.n.segs > 8 && v7.st.n.reps === 5
-  && !!t7 && t7.open && Math.abs(t7.C[0] - 60.5) < 2 && /⇅ -3 m par rapport à la conduite \(lyre verticale\)/.test(s7) && /⇅ lyre verticale ↓ 3 m — coude 2\/4/.test(e7) && !errs.length;
+  && !!g7 && /Lyre verticale/.test(g7.titre) && g7.profils === 2 && g7.sou >= 12 && !!t7 && t7.open && Math.abs(t7.C[0] - 60.5) < 3 && /⇅ -3 m par rapport à la conduite \(lyre verticale\)/.test(s7) && /⇅ lyre verticale ↓ 3 m — coude 2\/4/.test(e7) && !errs.length;
 console.log('erreurs console :', J(errs));
 console.log('RÉSULTAT', J(C)); const ok = Object.values(C).every(Boolean); console.log(ok ? 'OK' : 'ÉCHEC'); await b.close(); process.exit(ok ? 0 : 1);

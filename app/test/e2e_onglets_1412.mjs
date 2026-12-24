@@ -28,7 +28,7 @@ const fnOuvre = async id => { await T(id => document.querySelector('[data-fn="' 
 const fnSeg = () => T(() => { const c = document.querySelector('[data-fnone]'); if (!c) return null; return { fn: c.dataset.fnone, titre: (c.querySelector('h3') || {}).textContent, on: [...c.querySelectorAll('[data-fnp][aria-pressed="true"]')].map(b => b.dataset.fnp), lab: [...c.querySelectorAll('[data-fnp^="chef|"]')].map(b => b.textContent.trim()), hint: (c.querySelector('.hint') || {}).textContent || '' }; });
 const fnPose = async (poste, niv) => { await T(k => document.querySelector('[data-fnp="' + k + '"]').click(), poste + '|' + niv); await W(700); };
 const PR = () => T(() => JSON.parse(localStorage.getItem('trace:posteRights') || '{}'));
-const TAB_RIGHT = { bouclage: ['dh.measure'], hydro: ['hydro'], stock: ['stock.edit'], fourniture: ['stock.edit', 'phasage.edit'], troncons: ['phasage.edit'], ts: ['ts.qualify'], conv: ['conv.post'], qse: ['qse.sign', 'qse.manage'], export: ['export.doe'], admin: ['qse.sign', 'dossier.edit'], catalogue: ['stock.edit'], bureau: null, points: null, recap: null, liste: null };
+const TAB_RIGHT = { bouclage: ['dh.measure'], hydro: ['hydro'], stock: ['stock.edit'], fourniture: ['stock.edit', 'phasage.edit'], troncons: ['phasage.edit'], ts: ['ts.qualify'], conv: ['conv.post'], qse: ['qse.sign', 'qse.manage'], export: ['export.doe'], admin: ['qse.sign', 'dossier.edit'], bureau: null, points: null, recap: null }; // 23/12 : Catalogue retiré, Liste dans le Récap
 
 // ── n1 : Accès par fonction → les onglets de chaque module
 await admin('who');

@@ -43,9 +43,9 @@ console.log('c3) décoche / recoche :',JSON.stringify({off:{re:I3.re,nW:I3.A.nW,
 C.c3=I3.re===false&&I3.A.nW===5&&I3.A.nB===0&&I5.re===true&&I5.A.nW===6&&I5.A.nB===1;
 // ── c4 : remontée au départ (chaufferie) + purge en bout
 await page.click('#panel .riserOn[data-start="1"]');await wait(300);let I6=await info();
-await page.evaluate(()=>{const S=window.MAQ.state;S.sel={kind:'line',id:'L1'};S.tab='sel';window.MAQ.rebuild();});await wait(150);await page.selectOption('#lineEndPV','up');await wait(300);const I7=await info();await shot('4_depart_purge');
+await page.evaluate(()=>{const S=window.MAQ.state;S.sel={kind:'line',id:'L1'};S.tab='sel';window.MAQ.rebuild();});await wait(150);/* 23/12 : plus de choix « purge / vidange en bout » dans la fiche ; un ancien tracé qui en a une la garde (« ✕ Retirer ») */const sansPV=await page.evaluate(()=>!document.getElementById('lineEndPV'));await page.evaluate(()=>{const M=window.MAQ,l=M.state.lines.find(x=>x.id==='L1');l.specials=(l.specials||[]).concat([{id:'pvOld',type:'tee',vert:'up',atEnd:true,m:1}]);M.rebuild();});await wait(300);const I7=await info();await shot('4_depart_purge');
 console.log('c4) départ + purge :',JSON.stringify({rs:I6.rs,nW:I6.A.nW,nB:I6.A.nB,xs:I6.A.xs,mins:I6.A.mins,purge:{nW:I7.A.nW,errs:I7.A.errs,pcs:I7.A.pcs,notes:I7.A.notes}}));
-C.c4=I6.rs===true&&I6.A.nB===2&&I6.A.nV===0&&I6.A.nW===7&&I6.A.nS===2&&I6.A.xs[0][0]<0&&I6.A.xs[0][1]<0&&I6.A.mins<0&&I7.A.errs===0&&/T1/.test(I7.A.pcs)&&I7.A.nW===8;
+C.c4=I6.rs===true&&I6.A.nB===2&&I6.A.nV===0&&I6.A.nW===7&&I6.A.nS===2&&I6.A.xs[0][0]<0&&I6.A.xs[0][1]<0&&I6.A.mins<0&&I7.A.errs===0&&/T1/.test(I7.A.pcs)&&I7.A.nW===8&&sansPV;
 // ── c5 : enregistrement → pont → appli
 const handoff=id=>page.evaluate(id=>new Promise(res=>{const q=indexedDB.open('trace-kv');q.onsuccess=()=>{try{const g=q.result.transaction('kv','readonly').objectStore('kv').get('trace:handoff:'+id);g.onsuccess=()=>res(g.result||null);g.onerror=()=>res(null);}catch(e){res(null);}};q.onerror=()=>res(null);}),id);
 await page.click('#bSave');await wait(250);await page.fill('#svName','SST fictif');await page.click('#svOk');await wait(1400);const sid=await page.evaluate(()=>window.MAQ.state.siteRef&&window.MAQ.state.siteRef.id);const site=sid?await handoff(sid):null;

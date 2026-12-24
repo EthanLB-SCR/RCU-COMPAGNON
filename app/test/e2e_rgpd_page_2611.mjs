@@ -37,8 +37,8 @@ console.log('m1) carte à l\'accueil :',avant,'→ après lecture :',apres,'| ru
 C.m1=avant&&!apres&&!!M1&&M1.secs.length===6&&/à 100 m environ/.test(M1.t)&&/2 mois/.test(M1.t)&&/Anthropic/.test(M1.t)&&/CNIL/.test(M1.t)&&/Jamais de suivi en continu/.test(M1.t)&&M1.fermer&&M1.exp;
 /* m2 */
 const fiche=await page.evaluate(()=>!![...document.querySelectorAll('#eq-app [data-act="rgpd"]')].find(b=>/Tes données dans Tracé/.test(b.textContent)));
-const pt=await page.evaluate(()=>{const l=document.querySelector('#eq-app .ptc .pt-rgpd');return l?l.textContent.replace(/\s+/g,' '):null;});
-await page.evaluate(()=>{const l=document.querySelector('#eq-app .ptc .pt-rgpd [data-act="rgpd"]');if(l)l.click();});await wait(700);const M2=await modal();
+await page.evaluate(()=>{const b=document.querySelector('[data-act=ptopen]');if(b)b.click();});await wait(400); /* 23/12 : le pointage en plein écran */const pt=await page.evaluate(()=>{const l=document.querySelector('#pt-hors .ptc .pt-rgpd');return l?l.textContent.replace(/\s+/g,' '):null;});
+await page.evaluate(()=>{const l=document.querySelector('#pt-hors .ptc .pt-rgpd [data-act="rgpd"]');if(l)l.click();});await wait(700);const M2=await modal();
 console.log('m2) bouton dans Ta fiche :',fiche,'| carte de pointage :',pt,'| ouvre la page :',!!M2);
 C.m2=fiche&&!!pt&&/seulement quand tu pointes, à 100 m près/.test(pt)&&!!M2;
 /* m3 */

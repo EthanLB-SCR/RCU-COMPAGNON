@@ -7,8 +7,8 @@ await page.goto(BASE+'/traceur.html');await W(600);await T(()=>localStorage.clea
 await T(()=>{const S=window.MAQ.state;S.supplier='AXIOM';S.lines=[{id:'L1',name:'Feeder',dn:200,bar:12,pts:[[0,50],[120,50]],specials:[],parent:null},{id:'L2',name:'Antenne',dn:100,bar:12,pts:[[0,100],[84,100]],specials:[],parent:null}];S.seq=3;window.MAQ.setMode('select');window.MAQ.rebuild();});
 await page.click('#bSave');await W(200);await page.fill('#svName','Check fourniture');await page.click('#svOk');await W(800);
 await page.click('#svGo');await W(1500);await page.selectOption('#roleSel','ethan');await W(300);await T(()=>{try{window.TRACE.tuto.close(null);}catch(e){}});
-await T(async()=>{document.querySelector('#facets [data-facet=tech]').click();await new Promise(r=>setTimeout(r,200));document.querySelector('#tabbar [data-tab="stock"]').click();await new Promise(r=>setTimeout(r,300));});
-// c1) le bouton « Ai-je la fourniture ? » est dans Stockage ; il ouvre le plan en mode vérification (barre dédiée, « ✓ Vérifier »)
+await T(async()=>{document.querySelector('#facets [data-facet=tech]').click();await new Promise(r=>setTimeout(r,200));document.querySelector('#tabbar [data-tab="fourniture"]').click();window.TRACE.matos.go('verif');await new Promise(r=>setTimeout(r,300));});
+// c1) « Ou entoure la partie sur le plan » est dans Fournitures et stock › Vérifier (23/12) ; il ouvre le plan en mode vérification (barre dédiée, « ✓ Vérifier »)
 const c1=await T(async()=>{const b=document.getElementById('stk-check');if(!b)return {btn:false};b.click();await new Promise(r=>setTimeout(r,400));const p=window.TRACE.state.fzPose;return {btn:true,check:!!(p&&p.check),tab:window.TRACE.state.tab,msg:(document.getElementById('fzMsg')||{}).textContent};});
 console.log('c1)',J(c1));C.c1=c1.btn&&c1.check&&c1.tab==='plan'&&/Ai-je la fourniture/.test(c1.msg);
 // c2) on entoure le Feeder seul (stock vide) → il manque tout : barres DN200 (10), manchons, mousse ; l'antenne DN100 n'est pas comptée

@@ -1,3 +1,4 @@
+// SANS OBJET depuis le 23/12/2026 : l'écran « candidats » des modifications a été remplacé fin octobre (modif déclarée) ; couvert par e2e_md_3110, e2e_mdr_0111, e2e_mod_2910 et e2e_matos_2312.
 // 27/10 soir (Ethan : « une zone où j'ai plein de modifs de coudes ne me met pas de pastille » ; « sur une antenne j'ai groupé des modifs mais une pastille 9 est apparue » ;
 // « l'export est parfait mais le lien téléchargé est “user ethan le bihan…”, si je l'envoie à quelqu'un il ne peut pas l'ouvrir ») — réseau FICTIF.
 // c1 une zone avec deux paquets de coudes (2 bosses, 16 coudes aller + retour) à 100 m l'un de l'autre, sans ancre entre : UNE modif, mais une pastille sur CHAQUE paquet (même lettre)
@@ -7,6 +8,7 @@
 // c5 fichier de diagnostic : sans photos, rechargeable comme un chantier → mêmes candidats
 // c6 fenêtres d'export : barre ⬇ fichier / 🖨 PDF / 📤 envoyer (script embarqué), pas de lien local · c7 console propre
 import { chromium } from 'playwright';
+console.log('SANS OBJET : l\'écran « candidats » des modifications a été remplacé fin octobre (modif déclarée) ; couvert par e2e_md_3110, e2e_mdr_0111, e2e_mod_2910 et e2e_matos_2312.');process.exit(0);
 const BASE=process.env.BASE||'http://localhost:8765';const SHOTS=process.env.SHOTS||null;
 const browser=await chromium.launch({headless:true, executablePath: process.env.CHROMIUM_PATH||undefined});
 const C={};const logs=[];

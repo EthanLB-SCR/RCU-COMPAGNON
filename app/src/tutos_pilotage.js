@@ -10,7 +10,7 @@
 //   pilotage:valid    Pointages à valider                         pilotage:prodEq Production par équipe
 //   rh:paie           Variables de paie · rapport de la semaine   rh:gd           Grands déplacements        (dans le module RH depuis le 19/11)
 //   rh:cpt            Compteurs d'heures                          pilotage:annul  Demandes d'annulation
-//   pilotage:x:mag    Commandes au dépôt de l'équipe              pilotage:x:dem  Demandes de matériel
+//   pilotage:x:mag    Commandes au dépôt de l'équipe              (23/12 : les demandes de matériel sont dans le module Magasin)
 //   pilotage:secu     écran Sécurité (tuile « Sécurité » d'Aujourd'hui)
 //   pilotage:qhs · :controles · :accident · :habsEq              (section Sécurité du hub, ou écran Sécurité)
 //   affaire           module Tracé Affaire (nav)                     affaire:cmd · :x:cc (10/12 : les notes de frais → pilotage:frais)
@@ -33,10 +33,10 @@ const enc=a=>peut(a,'planning.edit')||peut(a,'affaires.edit')||peut(a,'mag.manag
 export const NOMS={
  'pilotage:plan':'Planning de la semaine','pilotage:orga':'Planning des équipes','pilotage:obj':'Objectifs des équipes','pilotage:agenda':'Ma semaine',
  'pilotage:valid':'Pointages à valider','pilotage:prodEq':'Production par équipe','rh:paie':'Variables de paie','rh:gd':'Grands déplacements',
- 'rh:cpt':'Compteurs d\'heures', /* 19/11 nuit (Ethan) : ces trois écrans sont dans le module RH — leurs tutoriels les suivent (clés rh:…) */'pilotage:annul':'Demandes d\'annulation','pilotage:x:mag':'Commandes au dépôt','pilotage:x:dem':'Demandes de matériel',
+ 'rh:cpt':'Compteurs d\'heures', /* 19/11 nuit (Ethan) : ces trois écrans sont dans le module RH — leurs tutoriels les suivent (clés rh:…) */'pilotage:annul':'Demandes d\'annulation','pilotage:x:mag':'Commandes au dépôt',
  'pilotage:secu':'Sécurité','pilotage:qhs':'Quart d\'heure sécurité','pilotage:controles':'Contrôles chantier','pilotage:accident':'Déclarer un accident',
  'pilotage:habsEq':'Habilitations de l\'équipe','pilotage:pub':'Publier et envoyer le planning','pilotage:grille':'Grille de la semaine', /* 24/11 nuit */ 'affaire:fiche':'Une affaire ouverte','affaire:reglages':'Réglages (taux horaires)', /* 24/11 nuit : pages du module Affaire */
- 'affaire:cmd':'Bons de commande','pilotage:frais':'Notes de frais à valider' /* 10/12 : les notes de frais se valident dans Pilotage */,'affaire:x:cc':'Compte d\'un chantier' /* 10/11 soir : plus de tuto « Comptes chantier » (le volet renvoie au module Affaire) */
+ 'affaire:cmd':'Bons de commande','pilotage:frais':'Notes de frais à valider' /* 10/12 : les notes de frais se valident dans Pilotage */
 };
 
 /* 19/11 nuit : ces trois tutoriels ont suivi leurs écrans dans le module RH, que tout le monde ouvre (« mon dossier ») → dans le manuel de l'assistant, ils ne valent
@@ -60,7 +60,6 @@ export default {
   {sel:L('x:mag:equipe'),titre:"Commandes au dépôt de l'équipe",texte:"Ce que ton équipe a demandé au magasin, et ce qui est prêt à retirer au dépôt.",si:ligne('pilotage',L('x:mag:equipe'),a=>opt(a,'magasin'))},
   {sel:'#eq-app [data-act="x"][data-v="veh|gomouv|"]',titre:"Véhicules : mouvements",texte:"Qui a quel véhicule, états des lieux et signatures attendus, contestations : le fil des déclarations.",si:ligne('pilotage','#eq-app [data-v="veh|gomouv|"]',a=>opt(a,'parc')&&peut(a,'flotte.manage'))},
   {sel:L('cmd'),titre:"Bons de commande",texte:"Fais un bon de commande dans le plafond de ton poste ; au-delà, ton N+1 le valide. Ceux qui attendent ta validation sont comptés ici.",si:ligne('pilotage',L('cmd'),a=>peut(a,'achats.bdc'))}, /* 10/12 */
-  {sel:L('x:dem:file'),titre:"Demandes de matériel",texte:"Les demandes des équipes pour leurs chantiers : « Commandé », puis « Livré / remis ». Elles suivent l'état sur leur téléphone.",si:ligne('pilotage',L('x:dem:file'),a=>opt(a,'demandes')&&enc(a))},
   {sel:L('qhs'),titre:"Quart d'heure sécurité",texte:"Déclenche un sujet du jour sur un chantier ou sur tous : chacun le fait et le signe sur son téléphone.",si:ligne('pilotage',L('qhs'),a=>peut(a,'qse.manage'))},
   {sel:L('controles'),titre:"Contrôles chantier",texte:"Qui contrôle, à quelle fréquence, où ça traîne, les NC ouvertes. Objectif : un contrôle par chantier actif toutes les 2 semaines.",si:ligne('pilotage',L('controles'),a=>peut(a,'qse.manage'))},
   {sel:L('accident'),titre:"Déclarer un accident",texte:"Accident, presque-accident ou soin bénin : qui, où, quand, circonstances, photos. La RH est prévenue.",si:ligne('pilotage',L('accident'),a=>opt(a,'accident'))},
@@ -192,17 +191,6 @@ export default {
   {titre:"Qui fait quoi",texte:"Lecture seule : le magasin prépare et remet, la personne suit l'état dans Compagnon → Magasin. Toi, tu sais qui doit passer au dépôt."}
  ],
 
- /* ═══ Demandes de matériel (sans magasin) ═══ */
- 'pilotage:x:dem':[
-  {sel:'#eq-app .dm-kp',titre:"Ce qui attend",texte:"À traiter, urgentes, commandées (et en retard), livrées en partie. Les demandes arrivent des téléphones : Compagnon → Mes demandes."},
-  {sel:'#eq-app [data-xin="dem|fsite"]',titre:"Un chantier",texte:"Filtre la liste sur un seul chantier.",si:()=>vu('#eq-app [data-xin="dem|fsite"]')},
-  {sel:'#eq-app .dm-row',titre:"Ouvrir une demande",texte:"Qui, quel chantier, les articles et les quantités, la note et les photos. ⚡ urgent : à traiter en premier."},
-  {sel:'#eq-app [data-act="x"][data-v^="dem|cmd|"], #eq-app .dm-row',titre:"🛒 Commandé",texte:"Indique le fournisseur et la livraison prévue ; tu peux préparer un bon de commande pré-rempli (Affaire → Bons de commande)."},
-  {sel:'#eq-app [data-act="x"][data-v^="dem|liv|"], #eq-app .dm-row',titre:"📦 Livré / remis",texte:"La date, à qui, et ce qui est remis : en partie si tout n'est pas là, le reste suit. « Refuser » demande un motif."},
-  {sel:'#eq-app .dm-fold',titre:"Les demandes finies",texte:"Livrées, refusées, annulées : rangées en bas, touche pour les revoir.",si:()=>vu('#eq-app .dm-fold')},
-  {titre:"Ce que voit l'équipe",texte:"Chaque état (commandé, livré, refusé) arrive sur le téléphone de la personne. Aucun stock ici : tu commandes, tu fais livrer."}
- ],
-
  /* ═══ Sécurité (écran ouvert par la tuile « Sécurité » d'Aujourd'hui) ═══ */
  'pilotage:secu':[
   {sel:'#eq-app .eq-kpis',titre:"Sécurité",texte:"Quarts d'heure du jour, contrôles en retard, NC ouvertes, accidents à traiter : ce qui demande ton attention."},
@@ -252,8 +240,7 @@ export default {
   {titre:"Affaire",texte:"Le suivi financier des chantiers gagnés : reporting, comptes de chaque chantier, facturation du mois, compte de l'agence, taux. Pour l'encadrement, le bureau et la direction."},
   {sel:'#eq-app .af-nav [data-act="aller"][data-h="reporting"]',titre:"Reporting des chantiers",texte:"Quatre tuiles : à démarrer, en cours, en finalisation, finalisés — touche-en une pour voir ses chantiers. Un chantier ouvre ses comptes : facturé réel, produit, à facturer, débours, marge, par mois.",si:ligne('affaire','#eq-app .af-nav [data-act="aller"][data-h="reporting"]')},
   {sel:L('cmd'),titre:"Bons de commande",texte:"Les commandes fournisseurs, avec un bon imprimable ; au-delà de ton plafond, le N+1 valide. Engagés, ils entrent dans le débours du chantier.",si:ligne('affaire',L('cmd'))},
-  {sel:'#eq-app .af-nav [data-act="aller"][data-h="reglages"]',titre:"Réglages",texte:"Les taux horaires datés (part poste, FG chantier, FG structure, sinistre) et les natures de dépense « toujours FG ». Réservé à la direction / l'administrateur.",si:ligne('affaire','#eq-app .af-nav [data-act="aller"][data-h="reglages"]')},
-  {sel:L('x:cc:'),titre:"Compte d'un chantier (ancien calcul)",texte:"L'écran d'avant, gardé en consultation : le compte d'un chantier est maintenant la fiche de son affaire.",si:ligne('affaire',L('x:cc:'),a=>opt(a,'comptechantier'))}
+  {sel:'#eq-app .af-nav [data-act="aller"][data-h="reglages"]',titre:"Réglages",texte:"Les taux horaires datés (part poste, FG chantier, FG structure, sinistre) et les natures de dépense « toujours FG ». Réservé à la direction / l'administrateur.",si:ligne('affaire','#eq-app .af-nav [data-act="aller"][data-h="reglages"]')}
  ],
 
  /* ═══ Bons de commande ═══ */
@@ -275,15 +262,14 @@ export default {
   {titre:"Sans grille",texte:"Sans grille de taux, la main-d'œuvre compte 0 € : un bandeau « Saisir les taux » le rappelle en haut du module."},
   {sel:'#af-main [data-act="onglet"][data-v="natures"]',titre:"Natures de dépense",texte:"Les rubriques des débours (matériel, location, sous-traitance…), communes à toutes les affaires."}
  ],
- 'affaire:cmd':[
-  {sel:'#eq-app [data-act="cmd"][data-v="tab|cmd"]',titre:"Deux volets",texte:"Bons de commande et Comptes chantier (qui renvoie au reporting de Tracé Affaire) : touche une puce pour passer de l'un à l'autre. Les notes de frais se valident dans Pilotage."},
-  {sel:'#eq-app [data-act="cmd"][data-v="new|"]',titre:"➕ Bon de commande",texte:"Crée un bon en brouillon, numéroté tout seul, et l'ouvre pour le remplir."},
-  {sel:'#eq-app input[data-cmdq]',titre:"Chercher",texte:"Un n° de bon, un fournisseur, un objet, un n° de facture ou un montant : la liste se réduit (pratique pour la compta)."},
-  {sel:'#eq-app [data-cmdf="fournisseur"], #eq-app [data-act="cmd"][data-v^="open|"]',titre:"Remplir le bon",texte:"Dans le bon : fournisseur, objet, chantier (l'affaire suit). Le type de dépense le raccroche au chiffrage ; une location a une période : du, au ou une durée."},
-  {sel:'#eq-app .bdc-et, #eq-app [data-act="cmd"][data-v^="etat|"]',titre:"L'état du bon",texte:"Le bandeau dit où en est le bon : Brouillon, validation du N+1 au-delà de ton plafond, Envoyé, Reçu, Facturé (factures rapprochées par la compta). Les puces d'état filtrent la liste."},
-  {sel:'#eq-app [data-act="cmd"][data-v="ladd|"], #eq-app [data-act="cmd"][data-v^="open|"]',titre:"Les lignes",texte:"Dans le bon : désignation, quantité, unité, prix unitaire HT ; le total se calcule. « ➕ Ligne » pour en ajouter une."},
-  {sel:'#eq-app [data-act="cmd"][data-v="print|"], #eq-app [data-act="cmd"][data-v^="open|"]',titre:"🖨 Bon de commande",texte:"Dans le bon : le bon en A4 pour le fournisseur. Livraison à l'adresse du chantier, avec bon de livraison."},
-  {titre:"Où ça compte",texte:"Envoyé ou reçu, le bon compte au chantier à son montant ; soldé par les factures du fournisseur, au montant facturé. Un brouillon ne compte pas."}
+ 'affaire:cmd':[ /* 23/12 (Ethan, V4 : « plus de clarté dans créer un bon ») : fiche refaite en trois étapes */
+  {sel:'#eq-app [data-act="cmd"][data-v="new|"]',titre:"＋ Nouveau bon de commande",texte:"Trois étapes : remplir, valider, envoyer. Tout s'enregistre au fur et à mesure : tu retrouves le bon dans « À finir »."},
+  {sel:'#eq-app .bdc-plaf',titre:"Ton plafond",texte:"Ce que tu peux commander seul, selon ton poste. Au-dessus, le bon part chez ton N+1 (⚙ : l'administrateur règle les plafonds)."},
+  {sel:'#eq-app input[data-cmdq]',titre:"Chercher",texte:"Un n° de bon, un fournisseur, un intitulé, un n° de facture ou un montant : la liste se réduit (pratique pour la compta)."},
+  {sel:'#eq-app .bdc-sec, #eq-app .bdc .ac-empty',titre:"Rangés selon ce qu'il reste à faire",texte:"À valider pour toi, à finir, à envoyer, en attente, envoyés, reçus. Touche un bon pour l'ouvrir."},
+  {sel:'#eq-app #bc-fournisseur, #eq-app .bdc-row',titre:"1 · Remplir",texte:"Chantier, fournisseur, mail du contact, référence de son devis, intitulé, montant HT. « Détailler en lignes » pour des quantités."},
+  {sel:'#eq-app .bdc-pas, #eq-app .bdc-row',titre:"2 · Valider",texte:"Sous ton plafond, tu valides toi-même ; au-dessus, « ✋ Demander la validation » prévient la bonne personne. Refusé, il revient avec le motif."},
+  {sel:'#eq-app [data-act="cmd"][data-v="mail|"], #eq-app .bdc-act, #eq-app .bdc-row',titre:"3 · Envoyer",texte:"« ✉ Envoyer par mail » prépare le message avec la référence du devis et le PDF ; « ⤓ Télécharger le PDF » pour l'envoyer autrement. Envoyé, il compte au débours du chantier."}
  ],
 
  /* ═══ Notes de frais à valider — 10/12 (Ethan : « les notes de frais c'est pas trop dans Affaire ») : l'écran est dans Pilotage ═══ */
@@ -294,18 +280,5 @@ export default {
   {sel:'#eq-app [data-act="cmd"][data-v^="dbok|"], #eq-app .eq-list .eq-row',titre:"Valider = classer",texte:"Regarde le ticket, puis ✓ valider en la classant : « dépense du chantier » (au débours du chantier) ou « hors chantier » (frais généraux de l'agence), sinon ✕ refuser."},
   {sel:'#eq-app [data-act="cmd"][data-v^="dbremb|"], #eq-app .eq-list .eq-row',titre:"Remboursé",texte:"Une fois la note payée, touche « remboursé » : la personne le voit dans Compagnon → Notes de frais."},
   {titre:"D'où elles viennent",texte:"Chacun saisit ses notes dans Compagnon, ticket pris en photo. Classées « chantier », elles entrent dans le compte du chantier (Tracé Affaire), en HT ; « hors chantier », dans le compte de l'agence."}
- ],
-
- /* ═══ Comptes chantier ═══ */
- /* ═══ Compte d'un chantier ═══ */
- 'affaire:x:cc':[
-  {titre:"Ancien calcul",texte:"Le compte d'un chantier est maintenant la fiche de son affaire dans Tracé Affaire (débours par nature). Cet écran reste consultable : le bandeau du haut mène à la fiche."},
-  {sel:'#eq-app .cc-q, #eq-app [data-act="x"][data-v="cc|choix|"]',titre:"Choisis le chantier",texte:"Cherche par nom ou par ville. Tes chantiers et ceux qui ont des chiffres d'abord ; les autres sont repliés dessous."},
-  {sel:'#cc-list .ac-row, #eq-app [data-act="x"][data-v="cc|autres|"], #eq-app .cc-card',titre:"Ouvrir un compte",texte:"Touche un chantier : sa ligne résume les jours pointés, les bons et les notes de frais."},
-  {sel:'#eq-app .cc-per, #cc-list .ac-row',titre:"La période",texte:"Dans le compte : « Tout » ou « Un mois » avec ‹ ›. Les heures sont rangées au mois du jour pointé."},
-  {sel:'#eq-app .cc-tiles, #cc-list .ac-row',titre:"Les totaux",texte:"Dans le compte : total HT, main-d'œuvre (heures × coût horaire du poste), bons de commande engagés, dépenses."},
-  {titre:"Le détail",texte:"Puis les heures par poste (⚠ si un coût horaire manque), les bons de commande, les notes de frais validées, la sous-traitance et la location, les totaux par nature."},
-  {sel:'#eq-app [data-act="x"][data-v^="cc|print|"], #cc-list .ac-row',titre:"🖨 Imprimer (A4)",texte:"En haut du compte : le compte en A4. Rien ne se modifie ici : bons, notes de frais et dépenses se corrigent à leur place."},
-  {titre:"Aussi dans le chantier",texte:"Le même compte s'ouvre depuis le chantier : onglet Bureau → 💶 Compte chantier."}
  ]
 };

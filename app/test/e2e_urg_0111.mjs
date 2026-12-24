@@ -19,7 +19,7 @@ await page.evaluate(()=>{const T=window.TRACE;T.state.userId='karim';document.ge
 const sub=async re=>{await page.evaluate(src=>{const re2=new RegExp(src);const c=[...document.querySelectorAll('#eq-app .eq-subs .chip')].find(x=>re2.test(x.textContent));if(c)c.click();},re.source);await wait(350);};
 const evts=()=>page.evaluate(()=>{const P=window.TRACE.espace.state().pointages||{};const all=Object.values(P).flatMap(x=>Array.isArray(x)?x:[x]).filter(x=>x&&x.d==='2026-11-02');return all.flatMap(x=>(x.events||[]).map(e=>e.t+'@'+String(e.at).slice(11,16)));});
 /* ── u1 : pointage */
-await sub(/Accueil/);
+await sub(/Heures/); /* 23/12 : dans Compagnon, le pointage est sous « Heures » */
 let o={card:await page.evaluate(()=>!!document.querySelector('#eq-app [data-act=pointer][data-v=start]'))};
 await page.clock.fastForward('24:00'); /* 24 min sans toucher l'écran */
 await page.evaluate(()=>document.querySelector('#eq-app [data-act=pointer][data-v=start]').click());await wait(400);

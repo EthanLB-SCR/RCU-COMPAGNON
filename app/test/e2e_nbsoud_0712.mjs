@@ -30,7 +30,7 @@ C.s1 = s1.sst === pose.n && s1.headTot === attendu && s1.recapTot === attendu &&
 const dl = page.waitForEvent('download', { timeout: 8000 }).catch(() => null); await page.evaluate(() => document.getElementById('csvWelds').click()); const d = await dl;
 let csvN = -1; if (d) { const p = await d.path(); const fs = await import('node:fs'); const t = fs.readFileSync(p, 'utf8'); csvN = t.trim().split(/\r?\n/).length - 1; }
 console.log('s2) à part + CSV :', J({ txt: s1.nbTxt, csvN, joints: s1.joints, pose }));
-C.s2 = new RegExp('points de bout de ligne[^:]*: ' + pose.n + ', dont ' + pose.pris + ' pris').test(s1.nbTxt.replace(/\s+/g, ' ')) && csvN === s1.joints;
+C.s2 = new RegExp(pose.n + ' points de bout de ligne[^.]*, dont ' + pose.pris + ' pris').test(s1.nbTxt.replace(/\s+/g, ' ')) && csvN === s1.joints;
 // s3 : accueil — serveur gonflé
 const s3 = await page.evaluate(async attendu => { const T = window.TRACE; T.state.homeStats = { bain: { total: attendu + 40, soud: attendu + 30, manch: 0 }, saintlo: { total: 5000, soud: 4000, manch: 0 } };
   document.getElementById('btnHome').click(); await new Promise(r => setTimeout(r, 500)); document.getElementById('htSites').click(); await new Promise(r => setTimeout(r, 300)); document.getElementById('htList').click(); await new Promise(r => setTimeout(r, 600));

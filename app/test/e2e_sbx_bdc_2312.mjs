@@ -46,8 +46,8 @@ const home=async()=>{await T(()=>{if(window.TRACE.state.screen==='site')window.T
 const bons=async()=>{await T(()=>document.getElementById('htExpl').click());await wait(600);await noTuto();const l=page.locator('#homeBody [data-act="xgo"][data-v="cmd"]').first();await l.click({timeout:5000});await wait(600);await noTuto();};
 const champ=async(s,v)=>{await T(([s,v])=>{const e=document.querySelector(s);if(!e)throw new Error('absent '+s);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));},[s,v]);await wait(200);};
 const clic=async v=>{await T(v=>{const x=document.querySelector('#homeBody [data-act="cmd"][data-v="'+v+'"]');if(!x)throw new Error('absent '+v);x.click();},v);await wait(450);};
-const faire=async(site,f)=>{await bons();await clic('new|');if(site)await champ('[data-cmdf=site]',site);await champ('[data-cmdf=fournisseur]',f);await champ('[data-cmdl="0|designation"]','Nacelle');await champ('[data-cmdl="0|qte"]','2');await champ('[data-cmdl="0|pu"]','100');await clic('envoyer|');await wait(900);
-  return T(()=>{const L=window.TRACE.commandes.all().sort((a,b)=>String(b.at).localeCompare(String(a.at)));return {num:L[0].num,etat:L[0].etat,byId:L[0].byId,site:L[0].site};});};
+const faire=async(site,f)=>{await bons();await clic('new|');if(site)await champ('[data-cmdf=site]',site);await champ('[data-cmdf=fournisseur]',f);await champ('[data-cmdf=objet]','Nacelle');await champ('[data-cmdmt]','200');await clic('valider1|');await clic('envoyer|');await wait(900); /* 23/12 : remplir → valider → envoyer */
+  return T(()=>{const L=window.TRACE.commandes.all().sort((a,b)=>String(b.at).localeCompare(String(a.at)));return {id:L[0].id,num:L[0].num,etat:L[0].etat,byId:L[0].byId,site:L[0].site};});};
 // s1 : le chef de démo (Ethan L.) fait un bon sur le chantier de démo → il existe sur l'appareil, RIEN au serveur
 await home();await page.selectOption('#homeAs','ethan');await wait(600);const b1=await faire('demo_caen','LOUEUR DE DEMO');const n1=posts('commande');
 console.log('s1) bon du bac à sable :',JSON.stringify({b1,envois:n1,serveur:srv('commande').length}));C.s1=b1.etat==='envoyee'&&/^l:/.test(b1.byId)&&b1.site==='demo_caen'&&n1===0&&srv('commande').length===0;
@@ -55,9 +55,9 @@ console.log('s1) bon du bac à sable :',JSON.stringify({b1,envois:n1,serveur:srv
 await T(()=>{const R=window.TRACE.reg;const at=new Date().toISOString();R.set('magdem','dm_demo',{byKey:'l:karim',byName:'Karim B.',at,statut:'envoyee',circuit:'achat',lignes:[{label:'Disques 125',qte:3,unite:'u'}],imputation:{type:'chantier',id:'demo_caen',label:'Démo'},histo:[{at,by:'Karim B.',statut:'envoyee'}]},{local:true});});
 // s3 : le vrai compte fait un bon sur le vrai chantier → celui-là part au serveur
 await home();await page.selectOption('#homeAs','__me');await wait(700);const b3=await faire('site_real','LOUEUR REEL');const n3=posts('commande');
-console.log('s3) vrai bon :',JSON.stringify({b3,envois:n3,serveur:srv('commande').map(r=>r.id+':'+r.data.etat)}));C.s3=b3.etat==='envoyee'&&/@/.test(b3.byId)&&n3>0&&srv('commande').length===1&&srv('commande')[0].id===b3.num&&srv('commande')[0].data.etat==='envoyee'&&b3.num!==b1.num;
+console.log('s3) vrai bon :',JSON.stringify({b3,envois:n3,serveur:srv('commande').map(r=>r.id+':'+r.data.etat)}));C.s3=b3.etat==='envoyee'&&/@/.test(b3.byId)&&n3>0&&srv('commande').length===1&&srv('commande')[0].id===b3.id&&srv('commande')[0].data.etat==='envoyee'&&b3.num!==b1.num;
 // s4 : le bon de démo repris en vrai (vraie personne, vrai chantier) part en ENTIER, pas en morceau
-await T(n=>window.TRACE.commandes.set(n,{demo:null,byId:'elebihan@scr-soudure.fr',site:'site_real'}),b1.num);await wait(1200);const r4=(REG['commande|'+b1.num]||{}).data||{};
+await T(n=>window.TRACE.commandes.set(n,{demo:null,byId:'elebihan@scr-soudure.fr',site:'site_real'}),b1.id);await wait(1200);const r4=(REG['commande|'+b1.id]||{}).data||{};
 console.log('s4) devenu vrai :',JSON.stringify({f:r4.fournisseur,l:(r4.lignes||[]).length,etat:r4.etat}));C.s4=r4.fournisseur==='LOUEUR DE DEMO'&&(r4.lignes||[]).length===1&&r4.etat==='envoyee';
 // s5 : « Retirer le bac à sable » : bons, demandes et notes de démo effacés de l'appareil ; le vrai bon reste
 await T(()=>window.TRACE.commandes.set('BC-9999-01',{num:'BC-9999-01',etat:'brouillon',byId:'l:ethan',site:'demo_caen',lignes:[],at:new Date().toISOString()}));await wait(900);const avant=await T(()=>window.TRACE.commandes.all().length);

@@ -59,7 +59,7 @@ await tapA('close');
 // ── s3 : Julien, étapes 2 → 4
 await as('julien'); await open(1);
 const g2 = await page.evaluate(() => (document.querySelector('#sheet .stT-go') || {}).textContent || '');
-await tap('#sheet .stT-go'); const b0 = await st();
+await tap('#sheet .stT-go'); const b00 = await st(); await tapA('fwd'); const b0 = await st(); /* 23/12 : « Place-toi face au tube » d'abord */
 /* 09/12 soir : l'étape 2 commence par « Les fils » — schéma amont / aval en grand, rotation des bouts, raccordement */
 const fv = await page.evaluate(({ L }) => { const T = window.TRACE; const j = T.lines[L].cond.A.joints[1]; const e = T.lines[L].cond.A.els[j.idx]; return { svg: !!document.querySelector('#stw .stw-wire svg'), aa: (document.querySelector('#stw .stw-aa') || {}).textContent || '', rot: document.querySelectorAll('#stw .stw-rot .btn').length, h: Math.min(...[...document.querySelectorAll('#stw .stw-rot .btn,#stw .stw-t')].map(b => b.getBoundingClientRect().height)), tiles: [...document.querySelectorAll('#stw .stw-t')].map(t => t.textContent.replace(/\s+/g, ' ').trim()), r0: e.rot || 0 }; }, { L });
 if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/saisie_fils.png' });
@@ -70,7 +70,7 @@ await tapA('conn|droit'); await W(250); const fd = await page.evaluate(() => ({ 
 await tapA('fwd'); const bm = await st();
 console.log('s3a) les fils :', J({ b0: b0.screen, fv, fr, fr2, fc, fd, bm: bm.screen }));
 /* 10/12 : deux écrans — ① position (schéma + rotation, pas de tuiles), ② raccordement (schéma + 2 tuiles, pas de rotation) */
-C.s3a = b0.screen === 'filsPos' && fv.svg && /AMONT/.test(fv.aa) && /AVAL/.test(fv.aa) && fv.rot === 10 && fv.h >= 55 && fv.tiles.length === 0 && fr.rot === (fv.r0 + 90) % 360 && fr.scr === 'filsPos' && /tourné de 90°/.test(fr.sh)
+C.s3a = b00.screen === 'filsPlace' && b0.screen === 'filsPos' && fv.svg && /AMONT/.test(fv.aa) && /AVAL/.test(fv.aa) && fv.rot === 10 && fv.h >= 55 && fv.tiles.length === 0 && fr.rot === (fv.r0 + 90) % 360 && fr.scr === 'filsPos' && /tourné de 90°/.test(fr.sh)
   && fr2.scr === 'filsRac' && /② Comment as-tu relié les fils/.test(fr2.q) && fr2.rot === 0 && fr2.tiles === 2 && fr2.svg && fc.E === 'N' && fc.N === 'E' && /Inversés/.test(fc.on) && fd.E === 'E' && fd.N === 'N' && bm.screen === 'mesure';
 await page.fill('#stw #stw-meas', '12.5'); await page.fill('#stw #stw-iso', '500'); await W(150); const chk = await page.evaluate(() => ({ att: (document.querySelector('#stw .stw-att') || {}).textContent || '', chk: (document.querySelector('#stw #stw-chk') || {}).textContent || '' }));
 await tapA('fwd'); await tapA('masse|1'); await tapA('cont|1'); const b1 = await st(); await photo(); const c1 = await page.evaluate(() => document.querySelector('#stw .stw-q').textContent); await photo(); const c2 = await page.evaluate(() => document.querySelector('#stw .stw-q').textContent);

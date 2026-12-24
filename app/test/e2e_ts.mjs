@@ -1,6 +1,8 @@
+// SANS OBJET depuis le 23/12/2026 : l'écran « candidats » des modifications a été remplacé fin octobre (modif déclarée) ; couvert par e2e_md_3110, e2e_mdr_0111, e2e_mod_2910 et e2e_matos_2312.
 // TRACÉ MARCHÉ FIGÉ · ÉCARTS · TS PAR ÉLÉMENT · EXTRUSIONS · UN SEUL CÔTÉ (Ethan 07/10) : le traceur fige le marché au 1er enregistrement ; l'appli compare réel / marché,
 // propose les écarts en TS candidats, marque pièces / soudures / tronçons ; extrusion à l'étape ③ ; calques 👁 ; re-figer (avenant) ; persistance ; traceur : coupe et vanne d'un seul côté.
 import { chromium } from 'playwright';
+console.log('SANS OBJET : l\'écran « candidats » des modifications a été remplacé fin octobre (modif déclarée) ; couvert par e2e_md_3110, e2e_mdr_0111, e2e_mod_2910 et e2e_matos_2312.');process.exit(0);
 const BASE=process.env.BASE||'http://localhost:8765';
 const browser=await chromium.launch({headless:true, executablePath: process.env.CHROMIUM_PATH||undefined});
 const ctx=await browser.newContext({viewport:{width:900,height:940}});const page=await ctx.newPage();

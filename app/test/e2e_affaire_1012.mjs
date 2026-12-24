@@ -66,10 +66,10 @@ await T(([now])=>{window.TRACE.reg.set('commande','BC-9912-01',{num:'BC-9912-01'
 await T(()=>{const b=document.getElementById('htExpl');if(b)b.click();});await W(900);
 const f9={badge:await T(()=>{const b=document.querySelector('#eq-app [data-act=xgo][data-v=cmd]');return b?b.textContent.replace(/\s+/g,' ').trim():'';})};
 await T(()=>document.querySelector('#eq-app [data-act=xgo][data-v=cmd]').click());await W(800);
-f9.chip=await T(()=>{const c=[...document.querySelectorAll('#eq-app .chip')].find(x=>/À valider pour toi/.test(x.textContent));return c?c.textContent.replace(/\s+/g,' ').trim():'';});
-f9.tous=await T(()=>/Tous les bons de commande · toutes agences/.test(document.getElementById('eq-app').textContent));
+f9.chip=await T(()=>{const c=document.querySelector('#eq-app [data-bdcsec=pourmoi] h3'); /* 23/12 : une section en tête de liste, plus une puce */return c?c.textContent.replace(/\s+/g,' ').trim():'';});
+f9.tous=await T(()=>/Ton plafond/.test(document.getElementById('eq-app').textContent)&&!!document.querySelector('#eq-app [data-act=cmd][data-v="plafonds|"]')); /* 23/12 : les plafonds se règlent d'ici (administrateur) */
 await T(()=>{const b=document.querySelector('#eq-app [data-act=cmd][data-v="open|BC-9912-01"]');if(b)b.click();});await W(700);
-f9.circuit=await T(()=>{const c=document.querySelector('#eq-app .bdc-circuit');return c?c.textContent.replace(/\s+/g,' ').trim().slice(0,200):'';});
+f9.circuit=await T(()=>{const c=document.querySelector('#eq-app .bdc-act .bdc-dit');return c?c.textContent.replace(/\s+/g,' ').trim().slice(0,200):'';});
 await T(()=>{const b=document.querySelector('#eq-app [data-act=cmd][data-v="valider|"]');if(b)b.click();});await W(600);
 f9.apresVal=await T(()=>{const c=window.TRACE.reg.get('commande','BC-9912-01');return [c.etat,!!(c.val&&c.val.ok),c.val&&c.val.montant];});
 await T(()=>{const b=document.querySelector('#eq-app [data-act=cmd][data-v="envoyer|"]');if(b)b.click();});await W(600);
@@ -81,7 +81,7 @@ await T(()=>{const r=[...document.querySelectorAll('#eq-app tr[data-act=affaire]
 await T(()=>{const b=document.querySelector('#eq-app [data-act=onglet][data-k=ficheOnglet][data-v=bdc]');if(b)b.click();});await W(500);
 f9.fiche=await T(()=>{const r=[...document.querySelectorAll('#eq-app tr[data-act=bdc]')].find(x=>x.dataset.num==='BC-9912-01');return r?r.textContent.replace(/\s+/g,' ').trim():'';});
 console.log('f9)',J(f9));
-C.f9=/1/.test(f9.badge)&&/À valider pour toi 1/.test(f9.chip)&&f9.tous&&/En attente de validation par Ethan/.test(f9.circuit)&&J(f9.apresVal)===J(['validee',true,2400])&&f9.apresEnv==='envoyee'&&/BC-9912-01/.test(f9.fiche)&&/Envoyé/.test(f9.fiche)&&/2\s?400/.test(f9.fiche)&&/1 bon de commande · 2\s?400/.test(f9.prep);
+C.f9=/1/.test(f9.badge)&&/À valider pour toi 1/.test(f9.chip)&&f9.tous&&/Karim B\. te demande de valider 2\s?400,00/.test(f9.circuit)&&J(f9.apresVal)===J(['validee',true,2400])&&f9.apresEnv==='envoyee'&&/BC-9912-01/.test(f9.fiche)&&/Envoyé/.test(f9.fiche)&&/2\s?400/.test(f9.fiche)&&/1 bon de commande · 2\s?400/.test(f9.prep);
 
 // ── f8 : la règle du circuit sur des personnes fictives (plafonds par défaut : chef 1 500, conducteur 5 000, resp. d'exploitation 15 000, resp. des opérations sans plafond)
 const f8=await T(()=>{const B=window.TRACE_BDC;B.setPlaf(null);

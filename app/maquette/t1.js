@@ -210,11 +210,13 @@ export function t1Init(api){const {state,esc}=api;
     h+=TB.over(k); /* 16/10 soir (lot TB) : version mise en évidence (🕑), légende */syncFloat();legend();return h;}
   function bestSeg(a){let best=-1,bi=1;for(let i=1;i<a.length;i++){const d=Math.hypot(a[i][0]-a[i-1][0],a[i][1]-a[i-1][1]);if(d>best){best=d;bi=i;}}const p=a[bi-1],q2=a[bi];let ang=Math.atan2(q2[1]-p[1],q2[0]-p[0])*180/Math.PI;if(ang>90)ang-=180;if(ang<=-90)ang+=180;return {mx:(p[0]+q2[0])/2,my:(p[1]+q2[1])/2,ang};}
   // nom de ligne LE LONG de la ligne (milieu du plus long tronçon, dans son sens) — avant : au 1er sommet, donc pour une antenne SUR la parente, au té
-  function lineLabel(l,B,k){if(!B.axis||B.axis.length<2)return '';const p=bestSeg(B.axis);const off=B.e/2+(k>=7?26:10)/k;
+  function lineLabel(l,B,k){if(!B.axis||B.axis.length<2)return '';const p=bestSeg(B.axis);const off=B.e/2+(k>=3?26:10)/k; /* 23/12 : au-dessus des numéros de soudure (affichés dès 3 px/m) */
     const reds=(l.specials||[]).filter(x=>x.type==='reducer'&&x.dn2).sort((a,b)=>a.m-b.m);const Lt=polyLen(l.pts);const pkM=projOnPoly(l.pts,[p.mx,p.my]).m;let dn=l.dn;reds.forEach(r=>{if(r.m<=pkM)dn=r.dn2;}); /* 27/10 soir (Ethan : « et la maquette ») : DN en vigueur là où le nom est écrit */
     let h=`<text class="t1-lname" data-line="${esc(l.id)}" transform="translate(${p.mx} ${p.my}) rotate(${p.ang})" y="${-off}" font-size="${12/k}" text-anchor="middle" fill="#52514e" font-weight="600" stroke="#fff" stroke-width="${3/k}" paint-order="stroke" font-family="system-ui,sans-serif" pointer-events="none">${esc(l.name)} · DN${dn}</text>`;
     if(k>=1.5)reds.forEach(r=>{const q=ptAt(l.pts,Math.min(Lt-0.5,r.m+2));let ang=q.th*180/Math.PI;if(ang>90)ang-=180;if(ang<=-90)ang+=180;h+=`<text transform="translate(${q.x} ${q.y}) rotate(${ang})" y="${-off}" font-size="${11/k}" text-anchor="start" fill="#52514e" font-weight="700" stroke="#fff" stroke-width="${3/k}" paint-order="stroke" font-family="system-ui,sans-serif" pointer-events="none">DN${r.dn2}</text>`;}); /* « DN80 » après chaque réduction */
     return h;}
+  /* 23/12 : la place que prend le nom de la ligne (boîte, unités du plan) — la vue de côté d'une lyre ne se pose pas dessus */
+  function nomBoite(l,B,k){if(!B||!B.axis||B.axis.length<2)return null;const p=bestSeg(B.axis);const off=B.e/2+(k>=3?26:10)/k;const a=p.ang*Math.PI/180;const cx=p.mx+Math.sin(a)*(off+4/k),cy=p.my-Math.cos(a)*(off+4/k);const w=(String(l.name||'').length+8)*6.5/k/2,h=9/k;const X=Math.abs(Math.cos(a))*w+Math.abs(Math.sin(a))*h,Y=Math.abs(Math.sin(a))*w+Math.abs(Math.cos(a))*h;return [cx-X,cy-Y,cx+X,cy+Y];}
   /* ---------- tableaux de l'onglet Lignes ---------- */
   function endsRows(){const m=new Map();let libres=0;state.lines.forEach(l=>{const add=(t,dn)=>{const v=normEnd(t);if(!endKindOf(v)){libres++;return;}const k=v+'|'+dn;m.set(k,(m.get(k)||0)+1);};if(!l.parent)add(l.startType||'sousstation',l.dn);add(api.endTypeOf(l),dnAtEnd(l));});
     return {rows:[...m.entries()].map(([k,n])=>{const [t,dn]=k.split('|');return {t,dn:+dn,n};}).sort((a,b)=>endOrder(a.t)-endOrder(b.t)||a.dn-b.dn),libres};}
@@ -271,7 +273,7 @@ export function t1Init(api){const {state,esc}=api;
       TB.afterRebuild(); /* 16/10 soir (lot TB) : changement de version (adresse) → ce qui a été supprimé pendant la version finie est figé, nouvelle référence */
       hist.schedule();persist();},
     undo:()=>hist.undo(),redo:()=>hist.redo(),flush:()=>hist.flush(), /* intégration 14/10 soir : snapshot() d'un autre module (calage T2…) = clore l'étape en attente avant SA modification */
-    under,over,lineLabel,
+    under,over,lineLabel,nomBoite,
     lineCol:(id,c)=>{if(!ETUDE||state.show.versions===false)return null;const col=verColor(vmOf(L(id)));return col?(c==='R'?col[1]:col[0]):null;},
     pcol:(p,c,col,base)=>TB.pcol(p,c,col,base),ghostTap:p=>TB.tap(p),tb:TB, /* 16/10 soir (lot TB) : couleur d'une pièce = version de SON tronçon (ligne sans l.sv : lineCol) ; clic sur ce qui a été supprimé */
     dash:(id,k)=>ETUDE&&trOf(L(id))==='option'?` stroke-dasharray="${Math.max(0.8,9/k)} ${Math.max(0.5,6/k)}"`:'',

@@ -1,5 +1,5 @@
 // e2e_menage_0912.mjs — 09/12/2026 soir (fin du Word de recette d'Ethan) — le MÉNAGE et les retouches. Démo hors connexion, personnages fictifs.
-//  m1  Flotte et Magasin masqués (onglets du haut, menu des modules) ; les DEMANDES de matériel restent (Compagnon → « Mes demandes » du soudeur)
+//  m1  Flotte masquée (onglets du haut, menu des modules) ; Magasin = les DEMANDES de matériel, pour tous (23/12 : plus dans Compagnon)
 //  m2  RH : onglets Tableau de bord, Contrôle, Navettes, Grands déplacements, Compteurs, Absences, Habilitations, Formation — plus de Contraventions, Mutuelle, Accidents
 //  m3  Administration → Entreprise : Flotte et Magasin « masqué pour l'instant » (case grisée)
 //  m4  Accès par fonction rangé PAR MODULE (Tracé Chantier en premier, sous-thème « Soudures »), plus de section Flotte / Magasin ; « Tronçons » à la place de Phasage
@@ -27,7 +27,7 @@ await asUser('karim'); await page.evaluate(() => document.getElementById('htEspa
 const m1b = await page.evaluate(() => [...document.querySelectorAll('#eq-app .eq-subs .chip')].map(c => c.dataset.v + ':' + c.textContent.trim()));
 console.log('m1) modules :', J({ m1, m1b }));
 /* 10/12 (Ethan, L12 : « le magasin doit quand même exister pour la réception des commandes, les déclarer prêtes, les reliquats — pas de stock ») : l'onglet Magasin revient SANS stock */
-C.m1 = !m1.tabs.includes('htParc') && m1.tabs.includes('htMag') && m1.tabs.includes('htRh') && !m1.mods.includes('flotte') && m1.mods.includes('magasin') && m1b.some(x => /^dem:Mes demandes/.test(x)) && !m1b.some(x => /^(mag|vlaisse|vx):/.test(x));
+C.m1 = !m1.tabs.includes('htParc') && m1.tabs.includes('htMag') && m1.tabs.includes('htRh') && !m1.mods.includes('flotte') && m1.mods.includes('magasin') && !m1b.some(x => /^dem:/.test(x)) /* 23/12 : les demandes sont sur l'accueil et dans Magasin */ && !m1b.some(x => /^(mag|vlaisse|vx):/.test(x));
 // ── m2 : RH
 await asUser('ethan'); await page.evaluate(() => document.getElementById('htRh').click()); await W(900);
 const m2 = await page.evaluate(() => ({ tabs: [...document.querySelectorAll('.rh-tabs .btn')].map(b => b.textContent.trim()), txt: (document.getElementById('eq-app') || document.body).innerText }));
@@ -40,11 +40,11 @@ const avs = await page.evaluate(() => [...document.querySelectorAll('#homeBody [
 const entV = avs.find(v => /ent/.test(v)) || 'entreprise'; await admin(entV);
 const m3 = await page.evaluate(() => [...document.querySelectorAll('#modEntCard .admModEnt')].map(l => ({ k: (l.querySelector('[data-modent]') || {}).dataset ? l.querySelector('[data-modent]').dataset.modent : '', dis: !!(l.querySelector('[data-modent]') || {}).disabled, t: l.textContent.replace(/\s+/g, ' ').trim().slice(-30) })));
 console.log('m3) modules de l\'entreprise :', J({ avs, entV, m3 }));
-C.m3 = m3.some(x => x.k === 'flotte' && x.dis && /masqué pour l'instant/.test(x.t)) && m3.some(x => x.k === 'magasin' && x.dis && /masqué/.test(x.t)) && m3.some(x => x.k === 'rh' && !x.dis);
+C.m3 = m3.some(x => x.k === 'flotte' && x.dis && /masqué pour l'instant/.test(x.t)) && m3.some(x => x.k === 'magasin' && !x.dis && /pris/.test(x.t)) /* 23/12 : Magasin (les demandes) se prend ou non */ && m3.some(x => x.k === 'rh' && !x.dis);
 await admin('who');
 const m4 = await page.evaluate(() => ({ mods: [...document.querySelectorAll('#homeBody details.fnMod > summary')].map(s => s.textContent.replace(/\s+/g, ' ').trim()), subs: [...document.querySelectorAll('#homeBody .fnSub')].map(s => s.textContent.trim()), tr: [...document.querySelectorAll('#homeBody [data-fn]')].map(b => b.textContent.replace(/\s+/g, ' ').trim()).filter(t => /Tronçons|Phasage/.test(t)) }));
 console.log('m4) accès par module :', J(m4));
-C.m4 = /^Tracé Chantier/.test(m4.mods[0] || '') && m4.mods.some(x => /^Tracé Ressources humaines/.test(x)) && !m4.mods.some(x => /Flotte|Magasin/.test(x)) && m4.subs.includes('Soudures') && m4.tr.some(t => /^Tronçons/.test(t)) && !m4.tr.some(t => /^Phasage/.test(t));
+C.m4 = /^Tracé Chantier/.test(m4.mods[0] || '') && m4.mods.some(x => /^Tracé Ressources humaines/.test(x)) && !m4.mods.some(x => /Flotte/.test(x)) && m4.mods.some(x => /^Tracé Magasin · 1$/.test(x)) /* 23/12 : le droit de préparer les demandes */ && m4.subs.includes('Soudures') && m4.tr.some(t => /^Tronçons/.test(t)) && !m4.tr.some(t => /^Phasage/.test(t));
 // m5 : un compte invité (jamais connecté)
 const inv = await page.evaluate(async () => { const T = window.TRACE; const r = await T.acces.create({ prenom: 'Ivan', nom: 'INVITEFICTIF', poste: 'soudeur', email: 'ivan.invitefictif@exemple.fr' }); const L = await T.acces.list(); const a = (Array.isArray(L) ? L : (L && L.rows) || []).find(x => x.email === 'ivan.invitefictif@exemple.fr'); let u = null; if (a) { try { u = await T.acces.update(a, { invite: true }); } catch (e) { u = String(e); } } try { T.espace.load && await T.espace.load(); } catch (e) { } return { r: r && (r.error || r.ok || 'ok'), a: !!a, u }; });
 await page.reload(); await W(1500); { const s0 = await page.$('#loginSkip'); if (s0 && await s0.isVisible()) await s0.click(); await W(600); } await asUser('ethan');

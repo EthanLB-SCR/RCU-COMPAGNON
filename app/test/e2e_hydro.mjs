@@ -19,11 +19,11 @@ out=await page.evaluate(()=>{const H=window.TRACE.hydro.build();const ends=H.tro
 console.log('rinçage coché (flow, BP):',JSON.stringify(out));
 // 3) paramètre variable : vitesse 1,5 → débit ×1,5
 const d0=out.debit;
-await page.evaluate(()=>{const i=document.querySelector('#hydro [data-hp=vitesse]');i.value='1.5';i.dispatchEvent(new Event('change'));});await page.waitForTimeout(400);
+await page.evaluate(()=>{document.querySelector('#hydro [data-hyreg="1"]').click();const i=document.querySelector('#hydro [data-hp=vitesse]');i.value='1.5';i.dispatchEvent(new Event('change'));});await page.waitForTimeout(400);
 out=await page.evaluate(()=>Math.round(window.TRACE.hydro.build().troncons[0].debit));
 console.log('vitesse 1,5 m/s → débit',d0,'→',out,':',Math.abs(out-d0*1.5)<=2?'OK':'KO');
 // 4) pose d'une coupe : bouton ✂ → bascule sur le plan, bandeau visible, tap au milieu d'une ligne
-await page.click('#hydro [data-pose=cut]');await page.waitForTimeout(400);
+await page.evaluate(()=>{const b=document.getElementById('planFab');window.TRACE.state.tab='plan';window.TRACE.renderAll();b.click();document.querySelector('#modal [data-pose-mode=hydro]').click();document.querySelector('#modal [data-hpose=cut]').click();});await page.waitForTimeout(400); /* 23/12 : la pose se fait sur la carte de l'onglet (e2e_hydro_2312) ; sur le plan, par ＋ Poser */
 out=await page.evaluate(()=>({tab:window.TRACE.state.tab,bar:document.querySelector('#hydroBar').style.display!=='none',pose:window.TRACE.state.hydroPose}));
 console.log('mode pose ✂ (plan + bandeau):',JSON.stringify(out));
 // tap programmatique au chaînage du milieu de la plus longue ligne
@@ -56,7 +56,7 @@ out=await page.evaluate(()=>{const H=window.TRACE.hydro.build();const t=H.tronco
 console.log('pompe (débit+HMT):',JSON.stringify(out));
 // 7) Terminer → retour onglet hydro, chips + récap + total
 await page.click('#hyDone');await page.waitForTimeout(500);
-out=await page.evaluate(()=>({tab:window.TRACE.state.tab,chips:document.querySelectorAll('#hydro .hyChip').length,trCards:document.querySelectorAll('#hydro .hyTr').length,total:/Total chantier/.test(document.querySelector('#hydro').textContent),fillTr:window.TRACE.hydro.build().troncons.some(t=>t.hasFill)}));
+out=await page.evaluate(()=>({tab:window.TRACE.state.tab,chips:document.querySelectorAll('#hydro .hyChip').length,go:window.TRACE.hydro.go('calc'),trCards:document.querySelectorAll('#hydro .hyTr').length,total:/Tout le réseau/.test(document.querySelector('#hydro').textContent),fillTr:window.TRACE.hydro.build().troncons.some(t=>t.hasFill)}));
 console.log('retour onglet (chips, cartes, remplissage rattaché):',JSON.stringify(out));
 // 8) alerte bouchon soudé : on soude le joint du bouchon d'une ligne finissant en endcap puis rebuild
 out=await page.evaluate(()=>{const Ls=Object.values(window.TRACE.lines);let done=null;
@@ -65,7 +65,7 @@ out=await page.evaluate(()=>{const Ls=Object.values(window.TRACE.lines);let done
   window.TRACE.renderAll();const H=window.TRACE.hydro.build();return {done,alerts:H.totals.nAlert,txt:/fond bombé déjà soudé/i.test(document.querySelector('#hydro').textContent)};});
 console.log('alerte fond bombé soudé:',JSON.stringify(out));
 // 8b) calendrier : ajout de 2 étapes par le formulaire (eau brute puis épreuve), frise + chips
-await page.evaluate(()=>{document.querySelector('#hyCalOp').value='brut';document.querySelector('#hyCalT').value=String(window.TRACE.hydro.build().troncons[0].idx);document.querySelector('#hyCalD').value='2026-08-24';document.querySelector('#hyCalAdd').click();});
+await page.evaluate(()=>{window.TRACE.hydro.go('plan');document.querySelector('#hyCalOp').value='brut';document.querySelector('#hyCalT').value=String(window.TRACE.hydro.build().troncons[0].idx);document.querySelector('#hyCalD').value='2026-08-24';document.querySelector('#hyCalAdd').click();});
 await page.waitForTimeout(300);
 await page.evaluate(()=>{document.querySelector('#hyCalOp').value='epreuve';document.querySelector('#hyCalT').value=String(window.TRACE.hydro.build().troncons[0].idx);document.querySelector('#hyCalD').value='2026-08-26';document.querySelector('#hyCalAdd').click();});
 await page.waitForTimeout(300);
@@ -77,7 +77,7 @@ await page.waitForTimeout(300);
 out=await page.evaluate(()=>({n:window.TRACE.hydro.of().cal.length,deuxBrut:window.TRACE.hydro.of().cal.filter(c=>c.op==='brut').length===2}));
 console.log('opération répétable:',JSON.stringify(out));
 // 9) suppression par chip ✕ (une coupe) → retour à 1 tronçon de moins
-out=await page.evaluate(()=>{const n0=window.TRACE.hydro.build().troncons.length;const b=document.querySelector('#hydro [data-rmcut]');if(b)b.click();return {n0};});
+out=await page.evaluate(()=>{window.TRACE.hydro.go('prep');const n0=window.TRACE.hydro.build().troncons.length;const b=document.querySelector('#hydro [data-rmcut]');if(b)b.click();return {n0};});
 await page.waitForTimeout(400);
 out.n1=await page.evaluate(()=>window.TRACE.hydro.build().troncons.length);
 console.log('suppression coupe par chip:',JSON.stringify(out));
@@ -87,6 +87,6 @@ console.log('persisté dans le chantier:',JSON.stringify(out));
 await page.screenshot({path:new URL('./e2e_hydro.png',import.meta.url).pathname,fullPage:false});
 // 11) rôle soudeur : boutons désactivés
 await page.evaluate(()=>{const u=window.TRACE.USERS.find(u=>u.role==='soudeur');window.TRACE.state.userId=u.id;window.TRACE.renderAll();});await page.waitForTimeout(300);
-out=await page.evaluate(()=>({disabled:[...document.querySelectorAll('#hydro [data-pose]')].every(b=>b.disabled)}));
+out=await page.evaluate(()=>({disabled:!document.querySelector('#hydro [data-hyoutil], #hydro [data-rmcut]')}));
 console.log('soudeur : pose désactivée:',JSON.stringify(out));
 console.log(logs);await browser.close();

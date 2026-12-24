@@ -27,7 +27,7 @@ const QSE=a=>adm()||can(a,'qse.manage');
 
 export const NOMS={
   'compagnon:docs':'Documents','compagnon:planning':'Planning','compagnon:chantiers':'Chantiers','compagnon:prod':'Productions','compagnon:frais':'Notes de frais',
-  'compagnon:heures':'Heures','compagnon:habs':'Passeport','compagnon:avatar':'Avatar','compagnon:dem':'Mes demandes · commande','compagnon:mag':'Mes demandes · dépôt',
+  'compagnon:heures':'Heures','compagnon:habs':'Passeport','compagnon:avatar':'Avatar','compagnon:mag':'Mes demandes · dépôt',
   'compagnon:vlaisse':'Véhicule laissé','compagnon:vx':'Véhicule','compagnon:outils':'Outils' /* 24/11 nuit */,
   'equipe:annu':'Annuaire','equipe:docs':"Documents d'entreprise",'equipe:info':'Communication interne',
   'equipe:x:acc':'Accueil RH','equipe:x:dob':'Documents administratifs','equipe:x:pack':'Pack SCR'
@@ -39,7 +39,8 @@ accueil:[
   {titre:'Bienvenue dans Tracé',texte:"Aujourd'hui, c'est ta page d'accueil : ta journée, ce qui t'attend, tes modules. Elle s'adapte à ton poste et à tes droits."},
   {sel:'#tbHomeMod',titre:'Tracé + le module',texte:"Touche « Tracé ▾ » pour changer de module, revoir le tutoriel de l'écran ou les voir tous (📚). Le logo te ramène ici."},
   {sel:'#eq-app .ac-hero',titre:'Ta journée',texte:"Ton chantier du jour, la météo, ton équipe et l'objectif posé par ton chef (la semaine en chiffres pour l'encadrement). Un bouton t'y emmène."},
-  {sel:'#eq-app .ac-two section.ptc',titre:'Pointer ta journée',texte:"« ▶ Commencer la journée », la pause, la fin : un toucher à chaque fois. Pas sur le chantier prévu : « 📍 Autre chantier » ; changement dans la journée : « 🚐 Début de trajet ».",si:siEcran('accueil','#eq-app .ac-two section.ptc',pointe)},
+  {sel:'#pt-hors .pt-fixe, #eq-app .pt-large',titre:'Pointer ta journée',texte:"La grande bande de couleur dit où en est ta journée. Touche-la : le pointage s'ouvre en plein écran (commencer, pause, fin, changement de chantier).",si:siEcran('accueil','.pt-bande',pointe)}, /* 23/12 : le pointage à part */
+  {sel:'#eq-app .dm-accb',titre:'📦 Demander du matériel',texte:"Un toucher : ce qu'il te faut, ton chantier, envoyer. Tu es prévenu quand c'est prêt au magasin.",si:siEcran('accueil','#eq-app .dm-accb',a=>feat(a,'demandes')&&!feat(a,'magasin'))}, /* 23/12 */
   {sel:'#eq-app .ac-notif, #eq-app .ac-two .ac-empty',titre:'À faire',texte:"Ce qui attend un geste de toi : document à signer, accueil chantier, tâche… Touche la ligne pour le faire ; bord rouge = urgent ou en retard."},
   {sel:'#eq-app .ac-kgrid',titre:'À savoir',texte:"L'info sans geste à faire : planning, objectifs, demandes… Touche une tuile pour le détail."},
   {sel:'#eq-app .ac-spaces',titre:'Tes espaces',texte:"Un module par tuile, selon ton poste. Un chiffre sur une tuile : des choses t'y attendent."},
@@ -51,14 +52,14 @@ accueil:[
 /* ═══ COMPAGNON — vue d'ensemble (8 étapes au plus : voir l'en-tête) ═══ */
 compagnon:[
   {sel:'#eq-app .mc-nav, #eq-app .eq-subs',titre:'Compagnon, ton espace',texte:"Tout ce qui te concerne : pointage, heures, documents, matériel. Tes rubriques sont dans le menu, à gauche sur ordinateur, en haut au téléphone (glisse-le) ; « ? » relance le tutoriel."},
-  {sel:'#eq-app section.ptc, '+CH('moi'),titre:'Accueil et pointage',texte:"L'Accueil, c'est ta journée : chantier, demain, échéances, ta fiche. Pointe ici : « ▶ Commencer la journée », la pause, la fin.",si:siEcran('compagnon',CH('heures'),pointe)},
+  {sel:'#eq-app .pt-bande, #eq-app section.ptc, '+CH('moi'),titre:'Accueil et pointage',texte:"L'Accueil, c'est ta journée : chantier, demain, échéances, ta fiche. La bande « Pointage » ouvre le pointage en plein écran : commencer, pause, fin.",si:siEcran('compagnon',CH('heures'),pointe)},
   {sel:CH('moi'),titre:'Accueil : ta journée',texte:"Ton chantier du jour, demain, tes notes de frais, tes échéances et ta fiche : tout d'un coup d'œil.",si:a=>dans(a,'compagnon')?!vu(CH('heures')):!pointe(a)},
   {sel:CH('docs')+', #eq-app .mc-nav, #eq-app .eq-subs',titre:'Documents',texte:"Règlement, notes de service, flash info : à lire jusqu'en bas, puis à signer au doigt sous 7 jours. La pastille rouge compte ce qui reste."},
   {sel:CH('planning')+', #eq-app .mc-nav, #eq-app .eq-subs',titre:'Planning',texte:"Ta semaine jour par jour : ton chantier, avec qui, tes objectifs. « Semaine prochaine » pour savoir où tu vas lundi.",si:siEcran('compagnon',CH('planning'),a=>feat(a,'planning'))},
   {sel:CH('heures')+', '+CH('prod')+', #eq-app .mc-nav, #eq-app .eq-subs',titre:'Heures et Productions',texte:"Heures : tes journées pointées, ce qui est validé, ta navette du mois. Productions : tes soudures et manchons comptés sur le plan.",si:siEcran('compagnon',CH('heures')+', '+CH('prod'),pointe)},
   {sel:CH('frais')+', #eq-app .mc-nav, #eq-app .eq-subs',titre:'Notes de frais',texte:"Une dépense avancée pour le chantier : le montant, le ticket en photo, c'est envoyé. Ton conducteur valide, le bureau rembourse.",si:siEcran('compagnon',CH('frais'),a=>feat(a,'frais'))},
   {sel:CH('habs')+', #eq-app .mc-nav, #eq-app .eq-subs',titre:'Passeport et Avatar',texte:"Passeport : tes habilitations, à jour ou à renouveler. Avatar : ton personnage dans l'appli, il porte tes récompenses."},
-  {sel:CH('mag')+', '+CH('dem')+', #eq-app .mc-nav, #eq-app .eq-subs',titre:'Mes demandes',texte:"Besoin de matériel pour ton chantier ? « ＋ Nouvelle demande », puis tu suis l'état : avec un magasin, tu la retires au dépôt ; sinon l'encadrement la commande et la fait livrer.",si:siEcran('compagnon',CH('mag')+', '+CH('dem'),a=>feat(a,'magasin')||feat(a,'demandes'))},
+  {sel:CH('mag')+', '+CH('dem')+', #eq-app .mc-nav, #eq-app .eq-subs',titre:'Mes demandes',texte:"Besoin de matériel pour ton chantier ? « ＋ Nouvelle demande », puis tu suis l'état : avec un magasin, tu la retires au dépôt ; sinon l'encadrement la commande et la fait livrer.",si:siEcran('compagnon',CH('mag')+', '+CH('dem'),a=>feat(a,'magasin'))}, /* 23/12 : les demandes sont sur l'accueil et dans le module Magasin ; ici, seulement avec le magasin complet (stock) */
   {sel:CH('vlaisse')+', #eq-app .mc-nav, #eq-app .eq-subs',titre:'Véhicule laissé',texte:"Un véhicule t'attend sur un chantier ou au dépôt : lis son état des lieux, puis signe pour le prendre.",si:a=>dans(a,'compagnon')&&vu(CH('vlaisse'))},
   {sel:CH('chantiers')+', #eq-app .mc-nav, #eq-app .eq-subs',titre:'Chantiers',texte:"Les chantiers dont tu es chef ou conducteur : avancement, stock, engins.",si:a=>dans(a,'compagnon')&&vu(CH('chantiers'))}
 ],
@@ -108,6 +109,7 @@ compagnon:[
 ],
 'compagnon:heures':[
   {sel:'#eq-app section.ptc',titre:'Ton pointage du jour',texte:"Comme sur l'Accueil : « ▶ Commencer la journée », « Pause », « ▶ Reprise après la pause », « ■ Fin de journée ». Changement de chantier : « 🚐 Début de trajet », puis « 📍 Fin de trajet »."},
+  {sel:'#eq-app section.ptc [data-act="ptrt"], #eq-app section.ptc',titre:'🚐 Route entre deux chantiers',texte:"Tu dors loin ou tu changes de chantier d'un jour à l'autre ? « Déclarer une route » : parti de, arrivé sur, quand, combien de temps ; elle est payée à part."}, /* 23/12 */
   {sel:'#eq-app section.ptc',titre:'Les couleurs du pointage',texte:"Gris : pas commencée ; vert : au travail ; orange : en pause ; bleu : en route vers un autre chantier ; noir : journée finie."},
   {sel:'#eq-app .pi-pts',titre:'Tes derniers pointages',texte:"Chaque jour passe par 3 étapes : déclaré › chef › conducteur. Fin oubliée : « 🕓 Indiquer l'heure de fin », ton chef la voit.",si:siEcran('compagnon:heures','#eq-app .pi-pts')},
   {sel:'#eq-app .eq-filtres',titre:'Tes heures par période',texte:"Semaine, Mois ou 12 semaines : heures travaillées, jours pointés, pauses. Touche une semaine pour le jour par jour."},
@@ -131,16 +133,6 @@ compagnon:[
   {sel:'#eq-app [data-v="mag|fiches|"]',titre:'🧰 Fiches type',texte:"Le matériel prévu pour chaque poste : à regarder avant de demander."},
   {sel:'#eq-app .mag-rf',titre:'Hors réseau',texte:"Sans réseau, ta demande reste sur le téléphone et part toute seule au retour. ↻ recharge l'état depuis le serveur."}
 ],
-'compagnon:dem':[
-  {sel:'#eq-app .dm-head',titre:'Mes demandes',texte:"Du matériel pour un chantier, commandé par ton conducteur ou le bureau (pas par le dépôt). Tu demandes, tu suis chaque étape."},
-  {sel:'#eq-app [data-v="dem|new|"]',titre:'＋ Nouvelle demande',texte:"1/2 : ce qu'il te faut. Ta liste de métier (+ et −), ou écris l'article et la quantité, puis « ＋ Ajouter à ma demande »."},
-  {titre:'2/2 : pour quel chantier',texte:"Le chantier (les tiens en premier), ⚡ urgent si besoin, une photo, une note. Puis « 📤 Envoyer la demande »."},
-  {sel:'#eq-app .dm-row, #eq-app .dm-vide',titre:"Suivre l'état",texte:"Envoyée (bleu) → Commandée (jaune, avec la date prévue) → Livrée (vert). Livrée en partie (violet) : le reste suit."},
-  {titre:'Refusée, annulée',texte:"Refusée (rouge) : le motif est écrit. Tu peux annuler ta demande tant qu'elle n'est pas commandée."},
-  {titre:'Tu es prévenu',texte:"À chaque changement, « nouveau » s'affiche sur la demande et une pastille sur la rubrique."},
-  {sel:'#eq-app [data-v="dem|file|"]',titre:'📋 Demandes à traiter',texte:"Encadrement : les demandes de tes équipes. « 🛒 Commandé », puis « 📦 Livré / remis », ou « Refuser la demande » avec un motif.",si:a=>sur(a,'compagnon:dem')&&vu('#eq-app [data-v="dem|file|"]')},
-  {titre:'Hors réseau',texte:"Sans réseau, la demande reste sur le téléphone (« ⏳ pas encore partie ») et part toute seule au retour du réseau."}
-],
 'compagnon:avatar':[
   {sel:'#eq-av-prev',titre:'Ton avatar',texte:"C'est toi dans l'appli : Accueil, planning, annuaire. « Au travail » et « Hors travail » montrent tes deux tenues."},
   {sel:'#eq-av-side .card',titre:'Poste',texte:"Ton poste fixe ta tenue de travail : il est attribué par l'administrateur."},
@@ -153,7 +145,7 @@ compagnon:[
   {sel:'#eq-app .eq-sems .card',titre:'Tes chantiers',texte:"Un chantier par carte : ville, météo, qui est dessus aujourd'hui, le chef de chantier."},
   {sel:'#eq-app .eq-prog',titre:"L'avancement",texte:"Soudures faites sur le total, en %. La barre avance avec les soudures pointées sur le plan."},
   {titre:'Stock et engins',texte:"Les articles suivis (orange : sous le seuil, à commander) et les engins, loués ou en propre, avec la fin de location."},
-  {sel:'#eq-app .eq-sems [data-act="opensite"]',titre:'Ouvrir le stock',texte:"« Ouvrir le stock » t'emmène dans l'onglet Stock du chantier : livraisons, zones, prélèvements."}
+  {sel:'#eq-app .eq-sems [data-act="opensite"]',titre:'Ouvrir le stock',texte:"« Ouvrir le stock » t'emmène dans l'onglet Fournitures et stock du chantier : livraisons, zones, prélèvements."}
 ],
 'compagnon:vlaisse':[
   {sel:'#eq-app .veh2-card',titre:'Un véhicule à prendre',texte:"Laissé sur un chantier ou au dépôt, pour toi ou « à qui le prendra » : qui l'a laissé, où, quand, ses kilomètres."},

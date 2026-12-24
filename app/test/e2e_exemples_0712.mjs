@@ -13,7 +13,7 @@ await page.goto(BASE + '/index.html'); await page.waitForTimeout(500); await pag
 await page.evaluate(async () => { const T = window.TRACE; T.state.userId = 'ethan'; T.renderHome(); await T.openSiteFromHome('bain'); }); await page.waitForTimeout(2200);
 await page.evaluate(() => { const T = window.TRACE; try { T.tuto.close(null); } catch (e) { } const l = Object.values(T.lines).find(x => x.cond && x.cond.A && x.cond.A.joints.some(j => !j.sst)); const i = l.cond.A.joints.findIndex(j => !j.sst); T.openJoint(l.id, 'A', i); }); await page.waitForTimeout(600);
 const x1 = await page.evaluate(() => [...document.querySelectorAll('#sheet [data-exemple]')].map(b => b.dataset.exemple));
-console.log('x1) boutons :', J(x1)); C.x1 = J(x1) === J(['soudure', 'isolement', 'etancheite', 'moussage']);
+console.log('x1) boutons :', J(x1)); C.x1 = J(x1) === J(['soudure', 'filsEns', 'isolement', 'etancheite', 'moussage']); /* 23/12 : un exemple par photo des fils */
 const ouvre = async k => { await page.evaluate(k => document.querySelector('#sheet [data-exemple="' + k + '"]').click(), k); await page.waitForTimeout(900);
   const r = await page.evaluate(() => { const m = document.getElementById('modal'); const imgs = [...m.querySelectorAll('img')]; return { h: (m.querySelector('h3') || {}).textContent || '', imgs: imgs.map(i => ({ src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0, w: Math.round(i.getBoundingClientRect().width) })), caps: [...m.querySelectorAll('figcaption')].map(f => f.textContent) }; });
   await page.evaluate(() => { const x = document.querySelector('#modal [data-close]'); if (x) x.click(); }); await page.waitForTimeout(200); return r; };

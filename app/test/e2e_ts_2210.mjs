@@ -1,3 +1,4 @@
+// SANS OBJET depuis le 23/12/2026 : l'écran « candidats » des modifications a été remplacé fin octobre (modif déclarée) ; couvert par e2e_md_3110, e2e_mdr_0111, e2e_mod_2910 et e2e_matos_2312.
 // 22/10 (Ethan, sur un vrai chantier : « je ne comprends pas trop écart et toutes les modifs, pourquoi ce n'est pas pareil, genre tés écart −2 et toutes les modifs rien ?
 // Plus clair, et par modif un récap de l'avant / après et des modifications de quantités, ml, coudes, pièces, soudures, manchons »).
 // Réseau FICTIF du traceur (2 lignes), marché figé puis retouché pour simuler : ligne 1 = 5 ml et 1 té de moins que le marché (té retiré PK 30), ligne 2 = 10 ml et
@@ -7,6 +8,7 @@
 // « Cette modif compte » + avant → après (fermé) ; tronçon déclaré : « Dans ce tronçon (réel, PK …) » · c6 export : mêmes colonnes + avant / après par ligne ·
 // (22/10 après-midi : les pièces des listes portent leur DN — « té DN 100 PK 30 » ; le détail du DN des écarts : e2e_tsdn_2210) · c7 téléphone 390 : pas de débordement de page · c8 console.
 import { chromium } from 'playwright';
+console.log('SANS OBJET : l\'écran « candidats » des modifications a été remplacé fin octobre (modif déclarée) ; couvert par e2e_md_3110, e2e_mdr_0111, e2e_mod_2910 et e2e_matos_2312.');process.exit(0);
 const BASE=process.env.BASE||'http://localhost:8765';const SHOTS=process.env.SHOTS||null;
 const browser=await chromium.launch({headless:true, executablePath: process.env.CHROMIUM_PATH||undefined});
 const C={};const logs=[];

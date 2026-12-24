@@ -22,7 +22,7 @@ const BASE=process.env.BASE||'http://127.0.0.1:8844';const SHOTS=process.env.SHO
 const M=await import(path.join(here,'..','src','tutos_pilotage.js'));const TU=M.default,NOMS=M.NOMS;
 const C={};const logs=[];const J=x=>JSON.stringify(x);
 /* ── c1 : le fichier ── */
-const KEYS=['pilotage','pilotage:plan','pilotage:orga','pilotage:obj','pilotage:agenda','pilotage:valid','pilotage:prodEq','rh:paie','rh:gd','rh:cpt' /* 19/11 nuit (Ethan) : ces trois écrans, et leurs tutoriels, sont dans le module RH */,'pilotage:annul','pilotage:x:mag','pilotage:x:dem','pilotage:secu','pilotage:qhs','pilotage:controles','pilotage:accident','pilotage:habsEq','affaire','affaire:cmd','pilotage:frais' /* 10/12 : les notes de frais se valident dans Pilotage */,'affaire:x:cc','pilotage:pub','pilotage:grille','affaire:fiche','affaire:reglages' /* 24/11 nuit : publication et grille du planning — déroulés sur leur écran par e2e_tuto_nv_2411 */];
+const KEYS=['pilotage','pilotage:plan','pilotage:orga','pilotage:obj','pilotage:agenda','pilotage:valid','pilotage:prodEq','rh:paie','rh:gd','rh:cpt' /* 19/11 nuit (Ethan) : ces trois écrans, et leurs tutoriels, sont dans le module RH */,'pilotage:annul','pilotage:x:mag' /* 23/12 : les demandes de matériel sont dans le module Magasin */,'pilotage:secu','pilotage:qhs','pilotage:controles','pilotage:accident','pilotage:habsEq','affaire','affaire:cmd','pilotage:frais' /* 10/12 : les notes de frais se valident dans Pilotage */,'pilotage:pub','pilotage:grille','affaire:fiche','affaire:reglages' /* 24/11 nuit : publication et grille du planning — déroulés sur leur écran par e2e_tuto_nv_2411 */];
 const phrases=s=>(String(s).replace(/« \? »/g,'').match(/[.!?](\s|$)/g)||[]).length;
 let o={keys:Object.keys(TU),miss:KEYS.filter(k=>!TU[k]),extra:Object.keys(TU).filter(k=>!KEYS.includes(k)),noms:KEYS.filter(k=>k.includes(':')&&!NOMS[k]),pb:[]};
 for(const [k,st] of Object.entries(TU)){const T=st.map(s=>s.titre);if(new Set(T).size!==T.length)o.pb.push(k+' : titres en double');
@@ -65,9 +65,9 @@ const xgo=async v=>{await page.evaluate(v=>{const e=document.querySelector(`#eq-
 const where=()=>page.evaluate(()=>window.TRACE.tuto.where());
 /* écran de chaque clé : [module, ligne du hub] */
 const SCREEN={'pilotage:plan':['htExpl','plan'],'pilotage:orga':['htExpl','orga'],'pilotage:obj':['htExpl','obj'],'pilotage:agenda':['htExpl','agenda'],'pilotage:valid':['htExpl','valid'],'pilotage:prodEq':['htExpl','prodEq'],
-  'rh:paie':['htRh','rh|tab|nav>rh|tab|paie'],'rh:gd':['htRh','rh|tab|gd'],'rh:cpt':['htRh','rh|tab|cpt'], /* 19/11 nuit : module RH — onglet ; le rapport de paie s'ouvre depuis les Navettes (plus de raccourci au tableau de bord pour qui a les Navettes) */'pilotage:annul':['htExpl','annul'],'pilotage:x:mag':['htExpl','x:mag:equipe'],'pilotage:x:dem':['htExpl','x:dem:file'],
+  'rh:paie':['htRh','rh|tab|nav>rh|tab|paie'],'rh:gd':['htRh','rh|tab|gd'],'rh:cpt':['htRh','rh|tab|cpt'], /* 19/11 nuit : module RH — onglet ; le rapport de paie s'ouvre depuis les Navettes (plus de raccourci au tableau de bord pour qui a les Navettes) */'pilotage:annul':['htExpl','annul'],'pilotage:x:mag':['htExpl','x:mag:equipe'],
   'pilotage:qhs':['htExpl','qhs'],'pilotage:controles':['htExpl','controles'],'pilotage:accident':['htExpl','accident'],'pilotage:habsEq':['htExpl','habsEq'],
-  'affaire:cmd':['htAff','cmd'],'pilotage:frais':['htExpl','frais'],'affaire:x:cc':['htAff','x:cc:'],pilotage:['htExpl',null],affaire:['htAff',null]};
+  'affaire:cmd':['htAff','cmd'],'pilotage:frais':['htExpl','frais'],pilotage:['htExpl',null],affaire:['htAff',null]};
 /* NB (base, hors lot) : depuis le hub Affaire, « Notes de frais à valider » et « Comptes chantier » ouvrent le volet affiché la dernière fois (« Bons de commande » au départ) :
    ACT.xgo (espace.js) ne règle pas cmdState().tab quand la sous-vue est déjà dans l'onglet (goX le fait). La suite touche la puce du volet, comme le ferait la personne. */
 const VOLET={'affaire:cmd':'tab|cmd'}; /* 10/12 : plus de volet Notes de frais dans Affaire */
@@ -97,7 +97,7 @@ const WARN=[];const run=async(k,shot)=>{const defs=TU[k]||[];const out={k,steps:
 const help=async()=>{const h=await page.$('#homeBody h2.vt .tuHelp, #homeBody .af-titre h1 .tuHelp'); /* 10/11 soir : + titre d'un écran du module Affaire */if(!h)return false;await h.click();await wait(250);return true;};
 const ok=r=>!r.err&&r.n>=1&&!r.miss.length&&!r.out.length&&!r.small.length&&!r.cut.length&&r.closed;
 const nOk=(r,k)=>k.includes(':')?(r.n>=3&&r.n<=8):r.n>=2;
-const SH={pilotage:{at:'Planning de la semaine',file:'tu_pl_pilotage_390.png'},'pilotage:plan':{at:'＋ Placer, en 3 touchers',file:'tu_pl_planning_390.png'},'pilotage:valid':{at:'✅ Tout valider',file:'tu_pl_pointages_390.png'},'affaire:cmd':{at:'Remplir le bon',file:'tu_pl_bons_390.png'}};
+const SH={pilotage:{at:'Planning de la semaine',file:'tu_pl_pilotage_390.png'},'pilotage:plan':{at:'＋ Placer, en 3 touchers',file:'tu_pl_planning_390.png'},'pilotage:valid':{at:'✅ Tout valider',file:'tu_pl_pointages_390.png'},'affaire:cmd':{at:'1 · Remplir',file:'tu_pl_bons_390.png'}};
 /* ── c2 : chaque clé, 390 px (Ethan, administrateur : il voit tout ; « Commandes au dépôt » : Sophie, bureau) ── */
 await page.evaluate(()=>{const W=window.TRACE.tuto;W.keys&&W.keys();});
 o={keysApp:await page.evaluate(K=>K.filter(k=>!window.TRACE.tuto.keys().includes(k)),KEYS),res:{}};
@@ -113,12 +113,10 @@ console.log('c2) 390 px, chaque clé :',J({keysApp:o.keysApp,n:Object.keys(o.res
 const inner=async(k,click,need)=>{await as('ethan');await open(k);
   if(click==='compte'){await page.evaluate(()=>{const T=window.TRACE;const S=T.espace.state().S;S.xsub='x:cc:bain';T.renderHome();});}else await page.evaluate(sel=>{const e=document.querySelector(sel);if(e)e.click();},click);await wait(700);const w=await where();
   await page.evaluate(k=>window.TRACE.tuto.start(k),k);await wait(250);const r=await run(k);r.where=w;r.need=need.filter(t=>!r.steps.includes(t+' ◉'));return r;};
-o.inner={cmd:await inner('affaire:cmd','#eq-app [data-act="cmd"][data-v^="open|"]',['Remplir le bon',"L'état du bon",'Les lignes','🖨 Bon de commande']),
-  dem:await inner('pilotage:x:dem','#eq-app .dm-row',['🛒 Commandé','📦 Livré / remis']),
-  cc:await inner('affaire:x:cc','compte',['Choisis le chantier','Ouvrir un compte','La période','Les totaux','🖨 Imprimer (A4)'])};
+o.inner={cmd:await inner('affaire:cmd','#eq-app [data-act="cmd"][data-v^="open|"]',['1 · Remplir','2 · Valider','3 · Envoyer'] /* 23/12 : fiche en trois étapes */)}; /* 23/12 : « Compte d'un chantier (ancien calcul) » retiré */
 const inOk=(r,k)=>r.where===k&&!r.need.length&&!r.cut.length&&!r.out.length&&!r.small.length&&r.closed;
 console.log('c2b) états intérieurs :',J(Object.fromEntries(Object.entries(o.inner).map(([x,r])=>[x,{where:r.where,steps:r.steps,need:r.need,cut:r.cut}]))));
-C.c1=c1a&&!o.keysApp.length;C.c2=!bad2.length&&inOk(o.inner.cmd,'affaire:cmd')&&inOk(o.inner.dem,'pilotage:x:dem')&&inOk(o.inner.cc,'affaire:x:cc');
+C.c1=c1a&&!o.keysApp.length;C.c2=!bad2.length&&inOk(o.inner.cmd,'affaire:cmd');
 /* ── c3 : vues d'ensemble par personnage — une étape par ligne du hub affichée ── */
 const hubRows=()=>page.evaluate(()=>[...document.querySelectorAll('#eq-app .mc-nav .mc-it[data-act="xgo"], #eq-app .mc-nav .mc-it[data-act="x"], #eq-app .ac-row[data-act="xgo"], #eq-app .ac-row[data-act="x"], #eq-app .af-nav button[data-act="xgo"], #eq-app .af-nav button[data-h="reporting"], #eq-app .af-nav button[data-h="reglages"]')].filter(e=>!e.closest('.eq-hubmore')&&e.getBoundingClientRect().height>4).map(e=>e.dataset.v||e.dataset.h)); /* 04/12 : cadre commun (défaut) — les lignes du hub sont les entrées du menu (l'ancienne liste est gardée cachée : pas comptée, rien ne se voit) ; la ligne repliée sous « Plus d'options » compte avec son pli ; 10/11 soir : la nav du module Affaire (entrées qui ont une étape dans sa vue d'ensemble) */
 const overview=async(k,who,poste)=>{await as(who,poste);await open(k);const rows=await hubRows();const more=await page.evaluate(()=>!!document.querySelector('#eq-app [data-det="hubPlMore"]'));
@@ -138,10 +136,10 @@ C.c3=['ethan','sophie','chef','rh','secu','affE','affS'].every(x=>ovOk(o[x]))&&o
   &&o.chef.steps.some(s=>/Mon planning et mon équipe/.test(s))&&!o.chef.steps.some(s=>/Planning de la semaine/.test(s))&&!o.rh.rows.includes('cpt')&&!o.rh.steps.some(s=>/Compteurs d'heures/.test(s)) /* 19/11 nuit : plus de ligne « Compteurs d'heures » dans Pilotage (module RH) → plus d'étape */
   &&o.chefOrga.where==='pilotage:orga'&&/Ta semaine/.test(o.chefOrga.h2)&&o.chefOrga.help&&ok(o.chefOrga)&&o.chefOrga.n===4&&o.chefOrga.steps[0].startsWith('Ta semaine');
 /* ── c3b : paliers ALLUMÉS (tout le monde en Socle ; Planning simplifié, Objectifs, Production : tableau, Demandes… en Labo) : les étapes suivent ce que la personne voit ── */
-await page.evaluate(()=>window.TRACE.paliers.setOn(true));o.soc=await overview('pilotage','ethan');
+await page.evaluate(async L=>{for(const k of L)await window.TRACE.paliers.setFeat(k,'labo');},['hydro','stock','fourniture','phasage','modifs','points','commerce','parc','magasin','frais','objectifs','accident','mutu','plansexe','planning_simple','prod_tableau','demandes','comptechantier','cadence']);o.soc=await overview('pilotage','ethan');
 await as('ethan');await open('pilotage:plan');await page.evaluate(()=>window.TRACE.tuto.start('pilotage:plan'));await wait(250);o.socOrga=await run('pilotage:plan'); /* 01/11 soir : planning unique, palier ou pas */
 await as('ethan');await open('pilotage:prodEq');await page.evaluate(()=>window.TRACE.tuto.start('pilotage:prodEq'));await wait(250);o.socProd=await run('pilotage:prodEq');
-await page.evaluate(()=>window.TRACE.paliers.setOn(false));
+await page.evaluate(async L=>{for(const k of L)await window.TRACE.paliers.setFeat(k,'socle');},['hydro','stock','fourniture','phasage','modifs','points','commerce','parc','magasin','frais','objectifs','accident','mutu','tutos','plansexe','planning_simple','prod_tableau','demandes','comptechantier','cadence']);
 console.log('c3b) paliers allumés :',J({hub:sum(o.soc),orga:{n:o.socOrga.n,steps:o.socOrga.steps,miss:o.socOrga.miss},prod:{n:o.socProd.n,steps:o.socProd.steps,miss:o.socProd.miss}}));
 C.c3=C.c3&&ovOk(o.soc)&&o.soc.rows.includes('plan')&&!o.soc.rows.includes('orga')&&o.soc.steps.includes('Planning de la semaine ◉')&&ok(o.socOrga)&&o.socOrga.n===8&&/Chercher quelqu'un/.test(o.socOrga.steps[0])
   &&ok(o.socProd)&&o.socProd.n===4&&o.socProd.steps.includes('Toute la semaine ou un jour ◉')&&!o.socProd.steps.some(s=>/Imprimer|tableau|Semaine ou jour|comptés/.test(s)); /* 04/12 : + le zoom sur une journée (pour tous) */

@@ -1,3 +1,4 @@
+// SANS OBJET depuis le 23/12/2026 : l'écran « candidats » des modifications a été remplacé fin octobre (modif déclarée) ; couvert par e2e_md_3110, e2e_mdr_0111, e2e_mod_2910 et e2e_matos_2312.
 // 23/10 (Ethan : « grouper des modifs ensemble, ludique : une lyre retirée ici + une lyre ajoutée là = la même modif ; une antenne supprimée + une autre prolongée =
 // traitées ensemble » ; « classer une modif comme comprise dans le marché de base (oubli du dessin initial) et que ça disparaisse des modifs, bien distinct de
 // “compris global et forfaitaire” »). Réseau FICTIF du traceur, marché retouché : L1 a perdu 1 té (PK 30) et 5 ml ; L2 a gagné 10 ml et 4 soudures.
@@ -10,6 +11,7 @@
 // c6 un groupe se qualifie comme une modif (TS proposé via la fenêtre : désignation + devis) et le DOE / export le liste avec ses membres · c6b ligne supprimée du tracé = retrait de tout
 // son marché (23/10 soir) · c7 téléphone 390 · c8 console.
 import { chromium } from 'playwright';
+console.log('SANS OBJET : l\'écran « candidats » des modifications a été remplacé fin octobre (modif déclarée) ; couvert par e2e_md_3110, e2e_mdr_0111, e2e_mod_2910 et e2e_matos_2312.');process.exit(0);
 const BASE=process.env.BASE||'http://localhost:8765';const SHOTS=process.env.SHOTS||null;
 const browser=await chromium.launch({headless:true, executablePath: process.env.CHROMIUM_PATH||undefined});
 const C={};const logs=[];

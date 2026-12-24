@@ -19,6 +19,7 @@ let HIER_AT=0;
 async function hierLoad(force){const api=A;if(!api||!api.state||!api.state.cloudUser||!api.sync||!api.sync.getSetting)return false;if(!force&&Date.now()-HIER_AT<5*60000)return false;HIER_AT=Date.now();
   try{const v=await api.sync.getSetting(HIER_KEY);if(v&&typeof v==='object'&&v.n1&&typeof v.n1==='object'){const ch=JSON.stringify(v)!==JSON.stringify(HIER);HIER=v;try{localStorage.setItem(HIER_LS,JSON.stringify(v));}catch(e){}return ch;}}catch(e){console.warn('rh : N+1',e);}return false;}
 const n1Id=p=>p&&HIER&&HIER.n1?(HIER.n1[p.id]||''):'';
+const n2Id=p=>p&&HIER&&HIER.n2?(HIER.n2[p.id]||''):''; /* 23/12 (Ethan : « le N+1 c'est parfait, mais pareil pour le N+2 ») : réglable aussi ; vide = le N+1 de son N+1 */
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const todayIso=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 const fDate=d=>d?String(d).slice(8,10)+'/'+String(d).slice(5,7)+'/'+String(d).slice(0,4):'';
@@ -126,20 +127,22 @@ const DEF={
     label:r=>(MUT_STATUTS.find(x=>x[0]===r.statut)||['','?'])[1]+(r.regime?' · '+(MUT_REGIMES.find(x=>x[0]===r.regime)||['',''])[1]:'')+(r.effet?' · depuis le '+fDate(r.effet):''),sort:(a,b)=>String(b.effet||'').localeCompare(String(a.effet||''))},
 };
 const KINDS=Object.keys(DEF);
-let loaded=false;function hook(ctx){if(ctx&&ctx.api)A=ctx.api;css2();try{hierLoad(false).then(ch=>{if(ch&&ctx&&ctx.render)ctx.render();}).catch(()=>{});}catch(e){} /* 07/12 : N+1 */if(!loaded){loaded=true;regLoad(KINDS.concat(['accident','cpth','vehicule','rhdem'])).catch(()=>{}); /* 24/11 : + demandes de congé et signatures (rhdem) */}
+let loaded=false;function hook(ctx){if(ctx&&ctx.api)A=ctx.api;PER=ctx&&ctx.perim?ctx.perim():null;if(PER&&PER.k!=='secteur')PER=null;css2();try{hierLoad(false).then(ch=>{if(ch&&ctx&&ctx.render)ctx.render();}).catch(()=>{});}catch(e){} /* 07/12 : N+1 */if(!loaded){loaded=true;regLoad(KINDS.concat(['accident','cpth','vehicule','rhdem'])).catch(()=>{}); /* 24/11 : + demandes de congé et signatures (rhdem) */}
   try{if(typeof window!=='undefined'&&window.TRACE&&!window.TRACE.rh)window.TRACE.rh={n1:v=>{if(v!==undefined){HIER=v&&v.n1?v:null;HIER_AT=Date.now();}return HIER;} /* 07/12 (tests) : N+1 réglés */,circuit:(people,pid,droits)=>{const ctx={people,canDe:(q,r)=>!!(droits&&droits[q.id]&&droits[q.id].includes(r))};const p=people.find(x=>x.id===pid);const V=valideurDe(p,ctx);return {k:V.k,q:V.q?V.q.id:null,voulu:V.voulu?V.voulu.id:null,pourquoi:V.pourquoi};} /* 04/12 (tests) : circuit des congés */,rows:kind=>rows(kind),jours:joursOuvres,pvEch:pvEcheance,def:()=>DEF,controle:(ym,liss)=>espaceRhControle(ym,liss?{liss:true}:undefined),bareme:()=>espaceGdBareme(),regle:mon=>espaceNavRegle(mon),pop:v=>{if(v)POP=v;return POP;},provTest:(id,o)=>regSet('prov',id,Object.assign({status:'a_finaliser',demo:true},o),{local:true}) /* tests : une personne provisoire (intérimaire) sur l'appareil seulement */,testSet:(k,id,o)=>{if(!(typeof navigator!=='undefined'&&navigator.webdriver)||!/^(rh[a-z]+|cpth)$/.test(String(k)))return false;regSet(k,id,o,{local:true});return true;} /* 24/11 nuit (tutoriels) : robots de test seulement — une ligne RH fictive sur l'appareil */,dem:()=>regAll('rhdem'),pvSuivi:r=>pvSuiviTxt(r)};}catch(e){}}
 const rows=kind=>regAll(kind).filter(r=>r&&!r.deleted).sort(DEF[kind].sort);
 const persOf=(ctx,id)=>(ctx.people||[]).find(p=>p.id===id)||null;
 const activePeople=ctx=>(ctx.people||[]).filter(p=>p.active!==false&&!p.invite).sort((a,b)=>nomDe(a).localeCompare(nomDe(b),'fr'));
 /* 10/12 (Ethan, Word du 09/12 soir, L12 : « dans RH tout le monde doit apparaître, même les comptes pas actifs : il faut que tous les salariés apparaissent ») : les listes
    et les choix de personnes du module montrent aussi les comptes pas encore activés (invités) ; les valideurs et les N+1 restent des comptes actifs (activePeople) */
-const rhPeople=ctx=>(ctx.people||[]).filter(p=>p&&p.poste!=='visiteur'&&p.type!=='visiteur').sort((a,b)=>nomDe(a).localeCompare(nomDe(b),'fr'));
+const rhPeople=ctx=>(ctx.people||[]).filter(p=>p&&p.poste!=='visiteur'&&p.type!=='visiteur'&&(!PER||PER.pers(p.id))).sort((a,b)=>nomDe(a).localeCompare(nomDe(b),'fr'));
 /* ── 19/11 nuit (Ethan : « important de distinguer les intérimaires des salariés ») : la population affichée (tout le monde · salariés · intérimaires), partout dans le module ── */
 let POP='tous';
 const estInt=p=>!!p&&p.type==='interim';
-const popOk=p=>POP==='int'?estInt(p):POP==='sal'?!estInt(p):true;
+/* 23/12 (Ethan, Word V5 « Ok ») : un responsable de secteur ou d'exploitation ne voit dans RH que les gens de son secteur ; la RH, la direction et l'administrateur : tout le monde */
+let PER=null;
+const popOk=p=>(!PER||PER.pers(p.id))&&(POP==='int'?estInt(p):POP==='sal'?!estInt(p):true);
 const popPeople=ctx=>rhPeople(ctx).filter(popOk);
-const popRows=(L,ctx)=>POP==='tous'?L:L.filter(r=>{const p=persOf(ctx,r.p);return p?popOk(p):POP!=='int';}); /* une ligne sans personne (contravention pas encore désignée…) reste avec les salariés */
+const popRows=(L,ctx)=>POP==='tous'&&!PER?L:L.filter(r=>{const p=persOf(ctx,r.p);return p?popOk(p):POP!=='int'&&!PER;}); /* une ligne sans personne (contravention pas encore désignée…) reste avec les salariés */
 const popTxt=()=>POP==='int'?'intérimaires':POP==='sal'?'salariés':'';
 const agenceDe=p=>(p&&(p.agence||(p.contrat&&p.contrat.agence)))||'';
 const tagInt=p=>estInt(p)?` <span class="rh-int" title="Intérimaire${agenceDe(p)?' · '+esc(agenceDe(p)):''}${p.contrat&&p.contrat.fin?' · fin de mission le '+fDate(p.contrat.fin):''}">Intérim${agenceDe(p)?' · '+esc(agenceDe(p)):''}</span>`:'';
@@ -149,7 +152,7 @@ const pcell=(p,sub)=>`<span class="rh-pers"><i class="rh-av${estInt(p)?' int':''
 const grouper=(L,cols,rowOf,foot)=>{const G=[['sal','Salariés',L.filter(x=>!estInt(x.p))],['int','Intérimaires',L.filter(x=>estInt(x.p))]].filter(g=>g[2].length);
   return G.map(g=>`<tr class="rh-grp" data-grp="${g[0]}"><td colspan="${cols}">${g[1]} · ${g[2].length}</td></tr>`+g[2].map(rowOf).join('')+(foot?foot(g[2],g[1],g[0]):'')).join('');};
 /** les lignes que « me » a le droit de voir : tout pour la RH, les siennes sinon */
-const visible=(kind,me,ctx)=>(kind==='rhabs'?absVoir(me,ctx):rhVoir(me,ctx))?rows(kind):rows(kind).filter(r=>r.p===me.id||mine(r,me,ctx));
+const visible=(kind,me,ctx)=>(kind==='rhabs'?absVoir(me,ctx):rhVoir(me,ctx))?(PER?rows(kind).filter(r=>r.p===me.id||PER.pers(r.p)||mine(r,me,ctx)):rows(kind)):rows(kind).filter(r=>r.p===me.id||mine(r,me,ctx));
 /* ── rendu ── */
 const sel=(id,opts,val,blank)=>`<select class="f" id="${id}">${blank?`<option value="">${esc(blank)}</option>`:''}${opts.map(o=>`<option value="${esc(o[0])}"${String(val||'')===String(o[0])?' selected':''}>${esc(o[1])}</option>`).join('')}</select>`;
 const btn=(k,v,t,cls)=>`<button class="btn${cls?' '+cls:''}" data-act="x" data-v="${ID}|${esc(k)}${v!=null?'|'+esc(v):''}">${t}</button>`;
@@ -586,8 +589,8 @@ const CIRC_LAB={chantier:'chantier → responsable d\'exploitation du secteur',c
 const circuitDe=p=>!p?'bureau':CIRC_CHANTIER.includes(p.poste)?'chantier':CIRC_COMMERCE.includes(p.poste)?'commerce':CIRC_RESP.includes(p.poste)||p.poste==='gerant'?'resp':'bureau';
 const peutAccorder=(q,ctx)=>!!q&&q.active!==false&&!q.invite&&(!!q.admin||(ctx.canDe?ctx.canDe(q,'rh.abs')||ctx.canDe(q,'rh.edit'):false));
 /* la RÈGLE DU POSTE (04/12) pour une personne x : {k, voulu} — 07/12 nuit (lot C) : un responsable d'exploitation → le responsable de secteur (de son secteur, ou le seul) s'il existe, sinon le gérant */
-function regleConges(x,P){const k=circuitDe(x);const par=po=>P.filter(q=>q.poste===po&&(!x||q.id!==x.id));const sect=L=>(x&&x.secteur?L.find(q=>q.secteur===x.secteur):null)||(L.length===1?L[0]:null);
-  if(k==='chantier')return {k,voulu:sect(par('resp_exploitation'))};
+function regleConges(x,P){const k=circuitDe(x);const par=po=>P.filter(q=>q.poste===po&&(!x||q.id!==x.id));const sect=L=>duSecteur(x,L);
+  if(k==='chantier')return {k,voulu:sect(par('resp_exploitation'))||sect(par('resp_secteur'))}; /* 23/12 : pas de responsable d'exploitation dans son secteur → le responsable de secteur */
   if(x&&x.poste==='resp_exploitation'){const s=sect(par('resp_secteur'));if(s)return {k:'sect',voulu:s};}
   if(k==='commerce')return {k,voulu:par('resp_commercial')[0]||par('gerant')[0]||null};
   return {k,voulu:par('gerant')[0]||null};}
@@ -596,7 +599,7 @@ function regleConges(x,P){const k=circuitDe(x);const par=po=>P.filter(q=>q.poste
    droit « Absences » (avant : un N+1 réglé sans ce droit → la RH) ; au bout de la chaîne réglée, la règle du poste de la dernière personne. Jamais bloqué : sinon la RH. */
 function valideurDe(p,ctx){const k=circuitDe(p);const P=activePeople(ctx);
   {let cur=p;const vus=new Set([p&&p.id]);const ch=[];
-    for(let i=0;i<8&&cur;i++){const n1=n1Id(cur);const q1=n1?P.find(q=>q.id===n1):null;if(!q1||vus.has(q1.id))break;vus.add(q1.id);ch.push(q1);
+    for(let i=0;i<8&&cur;i++){const n1=(i===1&&n2Id(p))||n1Id(cur);const q1=n1?P.find(q=>q.id===n1):null; /* 23/12 : + N+2 réglé */if(!q1||vus.has(q1.id))break;vus.add(q1.id);ch.push(q1);
       if(peutAccorder(q1,ctx))return {k,n1:true,q:q1,voulu:q1,chaine:ch,pourquoi:'N+1 réglé : '+ch.map(nomDe).join(' → ')};cur=q1;}
     if(ch.length){const R=regleConges(ch[ch.length-1],P.filter(q=>!vus.has(q.id)));const q=R.voulu&&peutAccorder(R.voulu,ctx)?R.voulu:null;
       return {k,n1:true,q,voulu:q||ch[0],chaine:ch,pourquoi:'N+1 réglé : '+ch.map(nomDe).join(' → ')+' (sans le droit « Absences ») → '+(q?nomDe(q)+' ('+posteLab(q)+')':'la RH')};}}
@@ -747,7 +750,7 @@ function n1Modal(me,ctx){const api=ctx.api||A;if(!me||!me.admin){ctx.toast('Rég
     <div class="actions" style="margin-top:10px"><button class="btn primary block" id="rh-n1-ok">Enregistrer</button><button class="btn block" data-close>Annuler</button></div>`);
   const ok=document.getElementById('rh-n1-ok');if(!ok)return;
   ok.onclick=async()=>{const n1={};document.querySelectorAll('select[id^="rh-n1-"]').forEach(s=>{if(s.value&&s.dataset.pid&&s.value!==s.dataset.pid)n1[s.dataset.pid]=s.value;});
-    const v={v:1,at:new Date().toISOString(),par:nomDe(me),n1};
+    const v={v:1,at:new Date().toISOString(),par:nomDe(me),n1,n2:(HIER&&HIER.n2)||{}};
     if(api.state&&api.state.cloudUser&&api.sync&&api.sync.setSetting){ok.disabled=true;const err=await api.sync.setSetting(HIER_KEY,v);ok.disabled=false;if(err){ctx.toast('N+1 pas enregistrés : '+(err==='hors ligne'?'connexion perdue, rien n\'a changé':err));return;}}
     HIER=v;HIER_AT=Date.now();try{localStorage.setItem(HIER_LS,JSON.stringify(v));}catch(e){}if(api.closeModal)api.closeModal();ctx.toast('✓ N+1 enregistrés ('+Object.keys(n1).length+' réglé'+(Object.keys(n1).length>1?'s':'')+')');ctx.render();};}
 /* ══ 07/12 nuit (lot C, Ethan, Word v2 L4 : « plutôt un tableau clair de tout le monde et quel métier est son N+1 […] pour les gars de chantier ça fait opérateur,
@@ -761,14 +764,17 @@ function n1Modal(me,ctx){const api=ctx.api||A;if(!me||!me.admin){ctx.toast('Rég
    Les congés suivent : le premier au-dessus (N+1 réglés) qui a le droit « Absences », sinon la règle du poste (valideurDe). ══ */
 const OPERATEURS=['soudeur','tuyauteur','manchonneur','activites_specifiques','chauffeur_engin','autre'];
 const CHAINE_TERRAIN=[['op','Opérateur',OPERATEURS],['chef','Chef de chantier',['chef']],['conducteur','Conducteur de travaux',['conducteur']],['resp_exploitation','Responsable d\'exploitation',['resp_exploitation']],['resp_secteur','Responsable de secteur',['resp_secteur']],['gerant','Gérant',['gerant']]];
+/* 23/12 (Ethan : quelqu'un d'un autre secteur était mis au-dessus de lui) : le responsable de SON secteur ; à défaut, le seul qui existe
+   s'il n'est rattaché à aucun secteur (ou si la personne n'en a pas) — jamais celui d'un autre secteur */
+function duSecteur(p,L){const s=(p&&p.secteur)||'';const m=s?L.find(q=>q.secteur===s):null;if(m)return m;const l=L.filter(q=>!q.secteur||!s);return L.length===1&&l.length===1?l[0]:null;}
 /** N+1 d'après le métier : {lab (le métier, en clair), q (la personne quand on la trouve), ou (le chantier)} */
 function n1Auto(p,ctx){if(!p)return {lab:'—',q:null};const P=activePeople(ctx).filter(q=>q.id!==p.id);const par=po=>P.filter(q=>q.poste===po);
-  const sect=L=>(p.secteur?L.find(q=>q.secteur===p.secteur):null)||(L.length===1?L[0]:null);const ger=()=>par('gerant')[0]||null;const po=p.poste;
+  const sect=L=>duSecteur(p,L);const ger=()=>par('gerant')[0]||null;const po=p.poste;
   const ou=ctx.chantierDe?ctx.chantierDe(p):'';
   if(OPERATEURS.includes(po)){const c=ctx.chefDe?ctx.chefDe(p):null;if(c)return {lab:'le chef de chantier de son chantier',q:c,ou};const k=ctx.conducDe?ctx.conducDe(p):null;return {lab:'le chef de chantier de son chantier',q:k,ou,via:k?'pas de chef sur ce chantier : son conducteur':''};}
   if(po==='chef')return {lab:'le conducteur de travaux de son chantier',q:ctx.conducDe?ctx.conducDe(p):null,ou};
-  if(po==='conducteur')return {lab:'le responsable d\'exploitation de son secteur',q:sect(par('resp_exploitation'))};
-  if(po==='resp_exploitation'){const q=sect(par('resp_secteur'));return q?{lab:'le responsable de secteur',q}:{lab:'le gérant (aucun responsable de secteur)',q:ger()};}
+  if(po==='conducteur'){const q=sect(par('resp_exploitation'));if(q)return {lab:'le responsable d\'exploitation de son secteur',q};const q2=sect(par('resp_secteur'));return q2?{lab:'le responsable de son secteur (pas de responsable d\'exploitation)',q:q2}:{lab:'le responsable d\'exploitation de son secteur',q:null};}
+  if(po==='resp_exploitation'){const q=sect(par('resp_secteur'));return q?{lab:'le responsable de secteur',q}:{lab:'le gérant (pas de responsable de secteur chez lui)',q:ger()};}
   if(po==='charge_affaires')return {lab:'le responsable commercial',q:par('resp_commercial')[0]||ger()};
   if(po==='assist_rh'||po==='charge_dev_rh')return {lab:'le responsable RH',q:par('resp_rh')[0]||ger()};
   if(po==='referent_magasin')return {lab:'le responsable flotte',q:par('resp_flotte')[0]||ger()};
@@ -777,10 +783,11 @@ function n1Auto(p,ctx){if(!p)return {lab:'—',q:null};const P=activePeople(ctx)
 /** N+1 effectif : {q, regle (vrai = d'après le métier), lab, ou, via} */
 function n1De(p,ctx){const id=n1Id(p);if(id){const q=activePeople(ctx).find(x=>x.id===id);if(q)return {q,regle:false,lab:nomDe(q)};}const a=n1Auto(p,ctx);return Object.assign({regle:true},a);}
 /** la chaîne au-dessus (N+1, N+2…), jusqu'à 8, sans boucle */
-function chaineDe(p,ctx){const out=[];const vus=new Set([p&&p.id]);let cur=p;for(let i=0;i<8&&cur;i++){const n=n1De(cur,ctx);if(!n.q||vus.has(n.q.id))break;vus.add(n.q.id);out.push(n.q);cur=n.q;}return out;}
+function n2De(p,ctx){const id=n2Id(p);if(id){const q=activePeople(ctx).find(x=>x.id===id);if(q)return {q,regle:false};}const n=n1De(p,ctx);if(!n.q)return {q:null,regle:true};const m=n1De(n.q,ctx);return {q:m.q&&m.q.id!==p.id?m.q:null,regle:true,lab:m.lab};}
+function chaineDe(p,ctx){const out=[];const vus=new Set([p&&p.id]);let cur=p;for(let i=0;i<8&&cur;i++){const n=i===1?n2De(p,ctx):n1De(cur,ctx);if(!n.q||vus.has(n.q.id))break;vus.add(n.q.id);out.push(n.q);cur=n.q;}return out;}
 /** boucle dans les N+1 réglés : A → B → … → A (null sinon) */
 function boucleN1(n1){for(const a of Object.keys(n1||{})){const vus=[a];let cur=n1[a];for(let i=0;i<20&&cur;i++){if(cur===a)return vus.concat([a]);if(vus.includes(cur))break;vus.push(cur);cur=n1[cur];}}return null;}
-const ORG={q:'',fam:'',sect:'',man:false,draft:null,sects:null,base:null};
+const ORG={q:'',fam:'',sect:'',man:false,draft:null,d2:null,sects:null,base:null};
 let CSSORG=false;function cssOrg(){if(CSSORG||typeof document==='undefined')return;CSSORG=true;const st=document.createElement('style');st.id='css-orga-0812';st.textContent=`
 .org-ch{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 4px}.org-ch .pc{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:#fff;border:1.5px solid var(--c,#1f6fd0);font-size:12.5px;font-weight:700;color:#1c2a3a}
 .org-inv{display:inline-block;font-size:11px;font-weight:700;color:#7a5200;background:#fff4d6;border-radius:6px;padding:1px 6px;margin-left:4px}.org-ch .pc b{font-weight:800;color:var(--c,#1f6fd0)}.org-ch i{font-style:normal;color:#8a877f;font-weight:700}
@@ -799,41 +806,42 @@ let CSSORG=false;function cssOrg(){if(CSSORG||typeof document==='undefined')retu
 @media(max-width:640px){.org-tab .c-ch,.org-tab th.c-ch{display:none}}`;document.head.appendChild(st);}
 /** Administration → 🏛 Organisation (administrateur) */
 function orgaRender(el,me,ctx){cssOrg();const api=ctx.api||A;const adm=!!(me&&me.admin);
-  const saved=Object.assign({},(HIER&&HIER.n1)||{});if(!ORG.draft||ORG.base!==JSON.stringify(saved)){ORG.draft=Object.assign({},saved);ORG.base=JSON.stringify(saved);ORG.sects={};}
-  const D=ORG.draft,DS=ORG.sects;
+  const saved=Object.assign({},(HIER&&HIER.n1)||{}),saved2=Object.assign({},(HIER&&HIER.n2)||{});if(!ORG.draft||!ORG.d2||ORG.base!==JSON.stringify([saved,saved2])){ORG.draft=Object.assign({},saved);ORG.d2=Object.assign({},saved2);ORG.base=JSON.stringify([saved,saved2]);ORG.sects={};}
+  const D=ORG.draft,D2=ORG.d2,DS=ORG.sects; /* 23/12 : D2 = N+2 */
   const ctx2=Object.assign({},ctx,{people:(ctx.people||[]).map(p=>DS[p.id]!==undefined?Object.assign({},p,{secteur:DS[p.id]||null}):p)});
-  const sv=HIER;HIER={v:1,n1:D};let html='';
+  const sv=HIER;HIER={v:1,n1:D,n2:D2};let html='';
   const large=(el.clientWidth||0)>=720; /* tableau sur un écran large, cartes sur un écran étroit (téléphone, colonne de l'appli) */
   try{const P=(ctx2.people||[]).filter(p=>p.active!==false&&p.poste!=='visiteur').sort((a,b)=>nomDe(a).localeCompare(nomDe(b),'fr')); /* 09/12 soir (Ethan, L16 : « avoir aussi ceux pour qui le compte n'est pas encore actif ») : les invités et les fiches sans compte aussi */const fam=po=>(POSTES_DEF.find(x=>x[0]===po)||[])[2]||'exterieur';const pIdx=po=>{const i=POSTES_DEF.findIndex(x=>x[0]===po);return i<0?999:i;};
-    const nChg=Object.keys(Object.assign({},saved,D)).filter(k=>(saved[k]||'')!==(D[k]||'')).length+Object.keys(DS).length;
+    const nChg=Object.keys(Object.assign({},saved,D)).filter(k=>(saved[k]||'')!==(D[k]||'')).length+Object.keys(Object.assign({},saved2,D2)).filter(k=>(saved2[k]||'')!==(D2[k]||'')).length+Object.keys(DS).length;
     const q=String(ORG.q||'').toLowerCase();
-    const L=P.filter(p=>(!ORG.fam||fam(p.poste)===ORG.fam)&&(!ORG.sect||(ORG.sect==='_'?!p.secteur:p.secteur===ORG.sect))&&(!ORG.man||!!D[p.id])&&(!q||(nomDe(p)+' '+posteLab(p)+' '+(p.email||'')).toLowerCase().includes(q)))
+    const L=P.filter(p=>(!ORG.fam||fam(p.poste)===ORG.fam)&&(!ORG.sect||(ORG.sect==='_'?!p.secteur:p.secteur===ORG.sect))&&(!ORG.man||!!D[p.id]||!!D2[p.id])&&(!q||(nomDe(p)+' '+posteLab(p)+' '+(p.email||'')).toLowerCase().includes(q)))
       .sort((a,b)=>Object.keys(FAMILLES).indexOf(fam(a.poste))-Object.keys(FAMILLES).indexOf(fam(b.poste))||pIdx(a.poste)-pIdx(b.poste)||nomDe(a).localeCompare(nomDe(b),'fr'));
     const choix=P.filter(p=>p.poste!=='visiteur'&&!OPERATEURS.includes(p.poste)).sort((a,b)=>pIdx(a.poste)-pIdx(b.poste)||nomDe(a).localeCompare(nomDe(b),'fr'));
     const nb=po=>P.filter(p=>po.includes(p.poste)).length;
     const chaine=`<div class="org-ch" aria-label="La chaîne terrain">${CHAINE_TERRAIN.map(([k,t,pos],i)=>`${i?'<i>→</i>':''}<span class="pc" style="--c:${FAM_COLOR[fam(pos[0])]||'#1f6fd0'}">${esc(t)} <b>${nb(pos)}</b></span>`).join('')}</div>`;
     let curFam='';const rowsH=L.map(p=>{const f=fam(p.poste);let h='';if(f!==curFam){curFam=f;h+=`<tr class="fam"><td colspan="5"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${FAM_COLOR[f]||'#888'};margin-right:6px"></span>${esc(FAMILLES[f]||f)}</td></tr>`;}
-      const n=n1De(p,ctx2);const a=n1Auto(p,ctx2);const ch=chaineDe(p,ctx2);const V=valideurDe(p,ctx2);const chg=(saved[p.id]||'')!==(D[p.id]||'')||DS[p.id]!==undefined;
+      const n=n1De(p,ctx2);const a=n1Auto(p,ctx2);const ch=chaineDe(p,ctx2);const V=valideurDe(p,ctx2);const chg=(saved[p.id]||'')!==(D[p.id]||'')||(saved2[p.id]||'')!==(D2[p.id]||'')||DS[p.id]!==undefined;const n2=n2De(p,ctx2);
       const autoTxt='D\'après le métier : '+a.lab+(a.q?' — '+nomDe(a.q):'');
       const sel=adm?`<select class="f" data-orgn1="${esc(p.id)}" aria-label="N+1 de ${esc(nomDe(p))}"><option value="">${esc(autoTxt)}</option>${choix.filter(o=>o.id!==p.id).map(o=>`<option value="${esc(o.id)}"${D[p.id]===o.id?' selected':''}>${esc(nomDe(o))} · ${esc(posteLab(o))}${o.secteur?' · '+esc(SECTEURS[o.secteur]||o.secteur):''}</option>`).join('')}</select>`:'';
+      const sel2=adm&&n.q?`<select class="f" data-orgn2="${esc(p.id)}" aria-label="N+2 de ${esc(nomDe(p))}"><option value="">${esc('Le N+1 de '+nomDe(n.q)+(()=>{const m=n1De(n.q,ctx2);return m.q?' — '+nomDe(m.q):' — personne';})())}</option>${choix.filter(o=>o.id!==p.id&&o.id!==n.q.id).map(o=>`<option value="${esc(o.id)}"${D2[p.id]===o.id?' selected':''}>${esc(nomDe(o))} · ${esc(posteLab(o))}${o.secteur?' · '+esc(SECTEURS[o.secteur]||o.secteur):''}</option>`).join('')}</select>`:'';
       const n1Txt=n.q?`<b>${esc(nomDe(n.q))}</b> <span class="dim">· ${esc(posteLab(n.q))}</span>${n.regle?'':' <span class="man">réglé</span>'}`:`<span class="regle">${esc(n.lab)}</span>`;
       const secSel=adm?`<select class="f" data-orgsect="${esc(p.id)}" aria-label="Secteur de ${esc(nomDe(p))}" style="min-width:110px"><option value="">—</option>${Object.keys(SECTEURS).map(k=>`<option value="${k}"${(p.secteur||'')===k?' selected':''}>${esc(SECTEURS[k])}</option>`).join('')}</select>`:esc(SECTEURS[p.secteur]||p.secteur||'—');
-      const au=ch.length>1?ch.slice(1).map(x=>esc(nomDe(x))).join(' → '):'—',cg=V.q?esc(nomDe(V.q)):'la RH';
+      const n2Txt=n2.q?`<b>${esc(nomDe(n2.q))}</b>${n2.regle?'':' <span class="man">réglé</span>'}`:'—';const au=ch.length>2?ch.slice(2).map(x=>esc(nomDe(x))).join(' → '):'',cg=V.q?esc(nomDe(V.q)):'la RH';
       if(!large){h=h.replace(/<tr class="fam"><td colspan="5">/,'<div class="org-famc">').replace(/<\/td><\/tr>$/,'</div>');
         return h+`<div class="org-it${chg?' chg':''}" data-orgp="${esc(p.id)}"><div class="who"><b>${esc(nomDe(p))}</b>${p.type==='interim'?' <span class="dim">· intérim</span>':''}${p.invite||p.prov?' <span class="org-inv">compte pas encore actif</span>':''} <span class="dim">· ${esc(posteLab(p))}${n.regle&&a.ou?' · '+esc(a.ou):''}</span></div>
-          ${adm?`<div class="org-2"><label><span class="dim">Secteur</span>${secSel}</label><label><span class="dim">N+1</span>${sel}</label></div>`:''}<div class="dim" style="margin-top:4px">N+1 : ${n1Txt}${n.regle&&a.via?' · '+esc(a.via):''}${ch.length>1?' · au-dessus : '+au:''} · congés : ${cg}</div></div>`;}
+          ${adm?`<div class="org-2"><label><span class="dim">Secteur</span>${secSel}</label><label><span class="dim">N+1</span>${sel}</label>${sel2?`<label style="grid-column:1/-1"><span class="dim">N+2</span>${sel2}</label>`:''}</div>`:''}<div class="dim" style="margin-top:4px">N+1 : ${n1Txt}${n.regle&&a.via?' · '+esc(a.via):''} · N+2 : ${n2Txt}${au?' · puis '+au:''} · congés : ${cg}</div></div>`;}
       h+=`<tr data-orgp="${esc(p.id)}"${chg?' class="chg"':''}><td class="who"><b>${esc(nomDe(p))}</b>${p.type==='interim'?' <span class="dim">· intérim</span>':''}${p.invite||p.prov?' <span class="org-inv">compte pas encore actif</span>':''}<div class="dim">${esc(posteLab(p))}${n.regle&&a.ou?' · '+esc(a.ou):''}</div></td><td>${secSel}</td>
         <td>${adm?sel+(n.q?`<div class="dim" style="margin-top:3px">${n1Txt}${n.regle&&a.via?' · '+esc(a.via):''}</div>`:''):n1Txt}</td>
-        <td class="c-ch dim">${au}</td>
+        <td class="c-ch">${adm?sel2+(n2.q?`<div class="dim" style="margin-top:3px">${n2Txt}${au?' · puis '+au:''}</div>`:''):n2Txt+(au?' <span class="dim">· puis '+au+'</span>':'')}</td>
         <td class="dim">${cg}</td></tr>`;return h;}).join('');
     const sects=Object.keys(SECTEURS).map(k=>`<option value="${k}"${ORG.sect===k?' selected':''}>${esc(SECTEURS[k])}</option>`).join('');
-    html=`<div class="card org" data-orga="1"><h3 style="margin:0 0 2px">🏛 Organisation <span class="hint">· le N+1 de chacun</span></h3>
-      <div class="hint" style="margin:0 0 4px">Laisse « d'après le métier » : la chaîne se fait toute seule (le chef de chantier et le conducteur sont ceux du chantier où la personne est placée). Choisis une personne pour la régler à la main. Les congés partent au premier au-dessus qui a le droit « Absences » (${large?'colonne de droite':'« congés : … » sous chaque personne'}). Les postes (dont <b>Responsable de secteur</b> et <b>Référent DH national</b>) se donnent dans 👥 Personnes.</div>
+    html=`<div class="card org" data-orga="1"><h3 style="margin:0 0 2px">🏛 Organisation <span class="hint">· le N+1 et le N+2 de chacun</span></h3>
+      <div class="hint" style="margin:0 0 4px">Laisse « d'après le métier » : la chaîne se fait toute seule (le chef de chantier et le conducteur sont ceux du chantier où la personne est placée). Choisis une personne pour la régler à la main ; le N+2 est d'office le N+1 de son N+1. Un responsable d'un autre secteur n'est jamais proposé d'office. Les congés partent au premier au-dessus qui a le droit « Absences » (${large?'colonne de droite':'« congés : … » sous chaque personne'}). Les postes (dont <b>Responsable de secteur</b> et <b>Référent DH national</b>) se donnent dans 👥 Personnes.</div>
       ${chaine}
       <div class="org-tools${large?'':' org-tools-n'}"><input class="f" id="orgQ" placeholder="🔍 Nom, poste…" value="${esc(ORG.q)}" autocomplete="off"><select class="f" id="orgFam"><option value="">Toutes les familles</option>${Object.entries(FAMILLES).filter(([k])=>k!=='exterieur').map(([k,v])=>`<option value="${k}"${ORG.fam===k?' selected':''}>${esc(v)}</option>`).join('')}</select>
         <select class="f" id="orgSect"><option value="">Tous les secteurs</option>${sects}<option value="_"${ORG.sect==='_'?' selected':''}>Sans secteur</option></select></div>
-      <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:0 0 8px;min-height:32px"><input type="checkbox" id="orgMan"${ORG.man?' checked':''}> Seulement les N+1 réglés à la main (${Object.keys(D).length})</label>
-      ${large?`<div class="org-wrap"><table class="org-tab"><thead><tr><th>Personne</th><th>Secteur</th><th>N+1</th><th class="c-ch">Au-dessus (N+2…)</th><th>Ses congés</th></tr></thead><tbody>${rowsH||'<tr><td colspan="5" class="dim" style="padding:12px">Personne avec ces filtres.</td></tr>'}</tbody></table></div>`:`<div class="org-wrap org-list">${rowsH||'<div class="dim" style="padding:12px">Personne avec ces filtres.</div>'}</div>`}
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:0 0 8px;min-height:32px"><input type="checkbox" id="orgMan"${ORG.man?' checked':''}> Seulement ceux réglés à la main (${new Set(Object.keys(D).concat(Object.keys(D2))).size})</label>
+      ${large?`<div class="org-wrap"><table class="org-tab"><thead><tr><th>Personne</th><th>Secteur</th><th>N+1</th><th class="c-ch">N+2</th><th>Ses congés</th></tr></thead><tbody>${rowsH||'<tr><td colspan="5" class="dim" style="padding:12px">Personne avec ces filtres.</td></tr>'}</tbody></table></div>`:`<div class="org-wrap org-list">${rowsH||'<div class="dim" style="padding:12px">Personne avec ces filtres.</div>'}</div>`}
       ${adm&&nChg?`<div class="org-bar"><span><b>${nChg} changement${nChg>1?'s':''}</b> pas encore enregistré${nChg>1?'s':''}</span><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="orgUndo" type="button">Annuler</button><button class="btn primary" id="orgSave" type="button">✓ Enregistrer</button></span></div>`:''}
       ${hierInfo(sv)}</div>`;}finally{HIER=sv;}
   el.innerHTML=html;
@@ -843,15 +851,16 @@ function orgaRender(el,me,ctx){cssOrg();const api=ctx.api||A;const adm=!!(me&&me
   const mC=el.querySelector('#orgMan');if(mC)mC.onchange=()=>{ORG.man=mC.checked;again(0);};
   el.querySelectorAll('[data-orgn1]').forEach(s=>s.onchange=()=>{const id=s.dataset.orgn1;const y=keepY();const v=s.value;const nx=Object.assign({},D);if(v)nx[id]=v;else delete nx[id];
     const b=boucleN1(nx);if(b){const P=ctx.people||[];const nm=i=>{const x=P.find(q=>q.id===i);return x?nomDe(x):i;};ctx.toast('Refusé : ça ferait une boucle ('+b.map(nm).join(' → ')+')');again(y);return;}
-    if(v)D[id]=v;else delete D[id];again(y);});
+    if(v)D[id]=v;else delete D[id];if(D2[id]&&D2[id]===v)delete D2[id];again(y);});
+  el.querySelectorAll('[data-orgn2]').forEach(s=>s.onchange=()=>{const id=s.dataset.orgn2;const y=keepY();if(s.value)D2[id]=s.value;else delete D2[id];again(y);}); /* 23/12 */
   el.querySelectorAll('[data-orgsect]').forEach(s=>s.onchange=()=>{const id=s.dataset.orgsect;const y=keepY();const P=ctx.people||[];const p0=P.find(q=>q.id===id);if(p0&&(p0.secteur||'')===s.value)delete DS[id];else DS[id]=s.value;again(y);});
-  const un=el.querySelector('#orgUndo');if(un)un.onclick=()=>{ORG.draft=null;ORG.sects={};again(keepY());};
+  const un=el.querySelector('#orgUndo');if(un)un.onclick=()=>{ORG.draft=null;ORG.d2=null;ORG.sects={};again(keepY());};
   const ok=el.querySelector('#orgSave');if(ok)ok.onclick=async()=>{if(!adm){ctx.toast('Réglage réservé à l\'administrateur');return;}const b=boucleN1(D);if(b){ctx.toast('Refusé : boucle dans les N+1');return;}
-    const n1={};Object.keys(D).forEach(k=>{if(D[k]&&D[k]!==k)n1[k]=D[k];});const v={v:1,at:new Date().toISOString(),par:nomDe(me),n1};
-    if(JSON.stringify(n1)!==JSON.stringify(saved)){if(api&&api.state&&api.state.cloudUser&&api.sync&&api.sync.setSetting){ok.disabled=true;const err=await api.sync.setSetting(HIER_KEY,v);ok.disabled=false;if(err){ctx.toast('N+1 pas enregistrés : '+(err==='hors ligne'?'connexion perdue, rien n\'a changé':err));return;}}
+    const n1={};Object.keys(D).forEach(k=>{if(D[k]&&D[k]!==k)n1[k]=D[k];});const n2={};Object.keys(D2).forEach(k=>{if(D2[k]&&D2[k]!==k&&D2[k]!==n1[k])n2[k]=D2[k];});const v={v:1,at:new Date().toISOString(),par:nomDe(me),n1,n2};
+    if(JSON.stringify([n1,n2])!==JSON.stringify([saved,saved2])){if(api&&api.state&&api.state.cloudUser&&api.sync&&api.sync.setSetting){ok.disabled=true;const err=await api.sync.setSetting(HIER_KEY,v);ok.disabled=false;if(err){ctx.toast('N+1 pas enregistrés : '+(err==='hors ligne'?'connexion perdue, rien n\'a changé':err));return;}}
       HIER=v;HIER_AT=Date.now();try{localStorage.setItem(HIER_LS,JSON.stringify(v));}catch(e){}}
     const nS=Object.keys(DS).length;if(nS&&ctx.setSecteur)Object.keys(DS).forEach(id=>{try{ctx.setSecteur(id,DS[id]);}catch(e){console.warn(e);}});
-    ORG.draft=null;ORG.sects={};ctx.toast('✓ Organisation enregistrée ('+Object.keys(n1).length+' N+1 réglé'+(Object.keys(n1).length>1?'s':'')+' à la main'+(nS?', '+nS+' secteur'+(nS>1?'s':''):'')+')');ctx.render();};}
+    ORG.draft=null;ORG.d2=null;ORG.sects={};ctx.toast('✓ Organisation enregistrée ('+Object.keys(n1).length+' N+1'+(Object.keys(n2).length?' et '+Object.keys(n2).length+' N+2':'')+' réglé'+(Object.keys(n1).length+Object.keys(n2).length>1?'s':'')+' à la main'+(nS?', '+nS+' secteur'+(nS>1?'s':''):'')+')');ctx.render();};}
 const hierInfo=h=>h&&h.at?`<div class="dim" style="margin-top:8px;font-size:11.5px">Dernier réglage des N+1 : ${esc(new Date(h.at).toLocaleString('fr-FR'))}${h.par?' par '+esc(h.par):''}.</div>`:'';
 function vMesConges(me,ctx){const y=todayIso().slice(0,4);const L=rows('rhabs').filter(a=>a.p===me.id&&String(a.du||'').slice(0,4)===y);const n=L.reduce((s,a)=>s+(+a.jours||0),0);
   return `<h2 class="vt">Mes congés <span class="hint">· demander, suivre, signer</span></h2>${warnDem()}${demCardsMoi(me,ctx)}${card('Mes absences en '+y+(n?' · '+nj(n)+' j':''),L.length?`<div class="eq-list">${L.map(a=>`<div class="eq-row"><span class="eq-grow"><span class="eq-t">${esc(DEF.rhabs.label(a))}</span><span class="eq-s">${esc(absExtra(a)||'')}</span></span></div>`).join('')}</div>`:'<div class="eq-s">Aucune absence enregistrée cette année.</div>')}`;}

@@ -1,8 +1,7 @@
 // e2e_magacc_1012.mjs — 10/12/2026 (Word de recette du 09/12 soir, retours L12 et L15). Démo hors connexion, personnages et données FICTIFS.
-//  k1  Magasin SANS stock : onglet Magasin (administrateur) = les demandes de matériel (14/12 : plus de 📥 Réceptions par défaut) — plus de Stock, À commander, Mouvements, Catalogue
-//  k2  une demande commandée sur un bon de commande envoyé ; 📥 Réceptions → le bon → reçu en partie (une ligne) → « reçue en partie », reliquat affiché ;
-//      ✅ Tout reçu → « reçue » ; la demande liée passe d'elle-même « 📥 Prête au magasin » (le demandeur la voit dans ses demandes)
-//  k3  une demande « envoyée » : « 📥 Prête au magasin » à la main ; puis « 📦 Remis » → livrée
+//  k1  Magasin SANS stock : à préparer, prêtes, reliquats, mes demandes — plus de Réceptions, Stock, À commander, Mouvements, Catalogue
+//  k2  une demande commandée chez un fournisseur arrive : on la prépare (tout est là) → prête (23/12 : plus de réception des bons)
+//  k3  une demande « envoyée » : prête à la main ; puis « Remis » → livrée
 //  k4  Accès par fonction : Pilotage rangé en rubriques (Planning & objectifs, Heures & production, Matériel & sécurité) avec ≥ 10 fonctions ;
 //      sans réglage, les nouvelles fonctions suivent les droits d'avant (chef : pas de notes de frais ni de demandes de matériel ; conducteur : oui)
 //  k5  RH : les comptes pas encore actifs (invités) apparaissent dans les listes de personnes ; console propre
@@ -33,28 +32,22 @@ await page.evaluate(()=>document.getElementById('htMag').click());await W(700);
 const k1=await page.evaluate(()=>({vis:getComputedStyle(document.getElementById('htMag')).display!=='none',chips:[...document.querySelectorAll('#homeBody .eq-filtres .chip')].map(c=>c.textContent.replace(/\s+/g,' ').trim()),h:(document.querySelector('#homeBody h2.vt')||{}).textContent||''}));
 console.log('k1 magasin :',J({me,k1}));
 /* 14/12 (Ethan, Word du 10/12 L23-L24 : « pas de réceptions après BDC, on s'en fout ») : plus de 📥 Réceptions par défaut — seulement les demandes */
-C.k1=k1.vis&&/Magasin/.test(k1.h)&&/sans stock/.test(k1.h)&&/demandes de matériel/.test(k1.h)&&!k1.chips.some(c=>/Réceptions/.test(c))&&!k1.chips.some(c=>/Stock|À commander|Mouvements|Catalogue/.test(c));
-/* l'écran des réceptions reste dans le code (réglage caché trace:magRec) : le circuit est encore vérifié ci-dessous */
-await page.evaluate(()=>{localStorage.setItem('trace:magRec','1');});await page.evaluate(()=>document.getElementById('htMag').click());await W(500);
-/* k2 — réception en deux fois */
-await click('dem|mseg|rec');const k2a=await txt();await click('dem|ropen|BC-2612-91');
-await page.evaluate(()=>{const i=document.querySelector('#homeBody [data-xin="dem|rq|0"]');i.value='6';i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));});await W(150);
-await click('dem|recok|BC-2612-91');const c1=await page.evaluate(()=>{const c=window.TRACE.reg.get('commande','BC-2612-91');return {etat:c.etat,recu:c.lignes.map(l=>l.recu||0),n:(c.receptions||[]).length};});const k2b=await txt();
-await click('dem|rtout|BC-2612-91');const c2=await page.evaluate(()=>{const c=window.TRACE.reg.get('commande','BC-2612-91');const d=window.TRACE.reg.get('magdem','karim|d91');return {etat:c.etat,recu:c.lignes.map(l=>l.recu||0),d:d.statut,h:(d.histo||[]).slice(-1)[0]};});
-console.log('k2 réceptions :',J({a:k2a.slice(0,200),c1,b:k2b.slice(0,300),c2}));
-C.k2=/À réceptionner/.test(k2a)&&/BC-2612-91/.test(k2a)&&c1.etat==='partielle'&&J(c1.recu)===J([6,0])&&c1.n===1&&/reliquat/i.test(k2b)&&c2.etat==='recue'&&J(c2.recu)===J([10,4])&&c2.d==='prete'&&/BC-2612-91/.test((c2.h||{}).note||'');
+C.k1=k1.vis&&/Magasin/.test(k1.h)&&['À préparer','Prêtes','Reliquats','Mes demandes'].every(l=>k1.chips.some(c=>c.includes(l)))&&!k1.chips.some(c=>/Réceptions|Stock|À commander|Mouvements|Catalogue/.test(c)); /* 23/12 (Ethan : « les demandes des gars, la préparation, dire qu'elle est prête, les reliquats : c'est tout ») */
+/* k2 — commandée chez un fournisseur : arrivée → préparée → prête */
+await click('dem|mtab|prep');const k2a=await txt();await click('dem|gopen|karim|d91');await click('dem|prepok|karim|d91');await W(500);const c2=await page.evaluate(()=>{const d=window.TRACE.reg.get('magdem','karim|d91');return {d:d.statut,pret:d.lignes.map(l=>l.pret),h:(d.histo||[]).slice(-1)[0]};});await click('dem|mtab|pret');const k2b=await txt();
+console.log('k2 commandée puis prête :',J({a:k2a.slice(0,260),c2,b:k2b.slice(0,260)}));
+C.k2=/En commande chez un fournisseur/.test(k2a)&&/FOURNISSEUR FICTIF/.test(k2a)&&c2.d==='prete'&&J(c2.pret)===J([10])&&/complète/.test((c2.h||{}).note||'')&&/Disques fictifs × 10/.test(k2b);
 /* k3 — prête à la main, puis remise */
-await click('dem|mseg|dem');const k3a=await txt();await click('dem|gopen|karim|d92');
-await click('dem|prete|karim|d92');await W(400);const s1=await page.evaluate(()=>window.TRACE.reg.get('magdem','karim|d92').statut);
-await page.evaluate(()=>{const T=window.TRACE;});await click('dem|liv|karim|d92');await click('dem|livok|karim|d92');await W(400);const s2=await page.evaluate(()=>window.TRACE.reg.get('magdem','karim|d92').statut);
+await click('dem|mtab|prep');await click('dem|gopen|karim|d92');await click('dem|prepok|karim|d92');await W(400);const s1=await page.evaluate(()=>window.TRACE.reg.get('magdem','karim|d92').statut);
+await click('dem|mtab|pret');const k3a=await txt();await click('dem|gopen|karim|d92');await click('dem|livok|karim|d92');await W(400);const s2=await page.evaluate(()=>window.TRACE.reg.get('magdem','karim|d92').statut);
 console.log('k3 prête, remise :',J({a:k3a.slice(0,260),s1,s2}));
-C.k3=/Prêtes au magasin/.test(k3a)&&s1==='prete'&&s2==='cloturee';
+C.k3=/Rubalise fictive × 2/.test(k3a)&&s1==='prete'&&s2==='cloturee';
 /* k4 — Accès par fonction : Pilotage ; droits dérivés */
 const k4=await page.evaluate(()=>{const T=window.TRACE;const R=a=>T.acces.rights(a);const chef=R({poste:'chef',type:'salarie',active:true}),cond=R({poste:'conducteur',type:'salarie',active:true}),mag=R({poste:'referent_magasin',type:'salarie',active:true});
   return {chef:[chef['pil.frais'],chef['pil.dem'],chef['pil.secu'],chef['pil.prod']],cond:[cond['pil.frais'],cond['pil.dem'],cond['pil.secu'],cond['pil.prod']],mag:[mag['pil.dem'],mag['pil.frais']]};});
 await page.evaluate(()=>document.getElementById('htAdmin').click());await W(600);
 await page.evaluate(()=>{const b=[...document.querySelectorAll('#homeBody .admNav button')].find(x=>/Accès par fonction/.test(x.textContent));if(b)b.click();});await W(600);
-const k4b=await page.evaluate(()=>{const t=document.getElementById('homeBody').textContent.replace(/\s+/g,' ');return {heures:/Heures & production/.test(t),planning:/Planning & objectifs/.test(t),mat:/Matériel & sécurité/.test(t),frais:/Notes de frais à valider et classer/.test(t),prod:/Production par équipe/.test(t)};});
+const k4b=await page.evaluate(()=>{const t=document.getElementById('homeBody').textContent.replace(/\s+/g,' ');return {heures:/Heures & production/.test(t),planning:/Planning & objectifs/.test(t),mat:/Demandes de matériel : préparer, remettre/.test(t) /* 23/12 : rangé dans Magasin */,frais:/Notes de frais à valider et classer/.test(t),prod:/Production par équipe/.test(t)};});
 console.log('k4 accès par fonction :',J({k4,k4b}));
 C.k4=J(k4.chef)===J([false,false,true,true])&&J(k4.cond)===J([true,true,true,true])&&J(k4.mag)===J([true,false])&&k4b.heures&&k4b.planning&&k4b.mat&&k4b.frais&&k4b.prod;
 console.log('console :',J(logs));C.k5=!logs.length;

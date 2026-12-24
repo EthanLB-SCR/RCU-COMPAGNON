@@ -31,9 +31,9 @@ const SB='https://pghftlepduvfazbiavhq.supabase.co';
 const C={};const t0=Date.now();
 // ── c0 · fonctions pures (Node)
 {const ok=[];
-  ok.push(partOf({},'liste')==='separe'&&partOf({},'conv')==='commun'&&partOf({},'plan')==='commun'&&partOf({},'export')==='separe'&&partOf({mutu:{partage:{ts:'commun',plan:'separe',stock:'separe'}}},'ts')==='separe');
-  ok.push(partOf({mutu:{partage:{liste:'commun'}}},'liste')==='commun'&&partOf({mutu:{partage:{liste:'n\'importe quoi'}}},'liste')==='separe');
-  ok.push(partageClean({liste:'commun',ts:'commun',conv:'commun',fourniture:'separe'})&&JSON.stringify(partageClean({liste:'commun',ts:'commun',conv:'commun',fourniture:'separe'}))==='{"liste":"commun"}'&&partageClean({})===null);
+  ok.push(partOf({},'recap')==='separe'&&partOf({},'conv')==='commun'&&partOf({},'plan')==='commun'&&partOf({},'export')==='separe'&&partOf({mutu:{partage:{ts:'commun',plan:'separe',stock:'separe'}}},'ts')==='separe');
+  ok.push(partOf({mutu:{partage:{recap:'commun'}}},'recap')==='commun'&&partOf({mutu:{partage:{recap:'n\'importe quoi'}}},'recap')==='separe'&&partageClean({liste:'commun',catalogue:'separe'})===null /* 23/12 : la liste des soudures est dans le Récap ; un ancien réglage « liste » est ignoré */);
+  ok.push(partageClean({recap:'commun',ts:'commun',conv:'commun',fourniture:'separe'})&&JSON.stringify(partageClean({recap:'commun',ts:'commun',conv:'commun',fourniture:'separe'}))==='{"recap":"commun"}'&&partageClean({})===null);
   const la=id=>({L3:'O26',L4:'O26',L1:''})[id];ok.push(recAff({aff:'X'},['L1'],la,'O25')==='X'&&recAff({},['L3','L4'],la,'O25')==='O26'&&recAff({},['L1','L3'],la,'O25')==='O25'&&recAff({},[],la,'O25')==='O25');
   const E={lines:[{id:'L1',name:'Ligne fictive',dn:80,e:0.4,axis:[[0,0],[24,0]],cond:{A:{els:[{axis:[[[0,0.2],[12,0.2]]]},{axis:[[[12,0.2],[24,0.2]]]}],welds:[{idx:0,weldId:'S-0007',x:12,y:0.2}]},R:{els:[{axis:[[[0,-0.2],[12,-0.2]]]},{axis:[[[12,-0.2],[24,-0.2]]]}],welds:[{idx:0,weldId:'S-0008',x:12,y:-0.2}]}}}]};
   const D=etudePreview(E);const cols=new Set(D.filter(d=>d.pts).map(d=>d.c));ok.push(cols.has('#c8382f')&&cols.has('#2a5fb4')&&cols.has('#1d1b17')&&!cols.has('#3f3d39')&&D.some(d=>d.text==='7')&&D.some(d=>d.text==='Ligne fictive · DN80')&&D.some(d=>d.fill));
@@ -160,7 +160,7 @@ const st0=out.avant&&out.avant.st||{},st1=out.apres&&out.apres.st||{},fi1=out.ap
 C.c1=out.d26.btn&&out.d26.ctx==='aff:'+A26&&out.d26.ctxSaved==='etude'&&out.d26.sites.join()===EID&&out.d27.sites.join()===E27&&!out.never.sess&&!out.never.metas&&out.choice&&out.conf1
   &&Object.keys(st0).length>0&&Object.keys(st0).every(c=>c==='#3f3d39')&&!st0['#c8382f'] /* AVANT : rien que des traits noirs (« noir complet, sans détail ») */
   &&!!st1['#c8382f']&&!!st1['#2a5fb4']&&!!st1['#1d1b17']&&!st1['#3f3d39']&&!!fi1['#cbb8f2']&&out.apres.txt.some(t=>/Prolongement Nord 2026 · DN80/.test(t)) /* APRÈS : aller / retour, soudures, nom · DN, halo */
-  &&!!out.fold&&out.fold.rows.length===MV_PARTS.length&&out.fold.rows.find(r=>r.k==='liste').on==='liste|separe'&&out.fold.rows.find(r=>r.k==='conv').on==='conv|commun'&&/toujours/.test(out.fold.rows.find(r=>r.k==='plan').fix||'')&&out.fold.h.every(h=>h>=40)
+  &&!!out.fold&&out.fold.rows.length===MV_PARTS.length&&out.fold.rows.find(r=>r.k==='recap').on==='recap|separe'&&out.fold.rows.find(r=>r.k==='conv').on==='conv|commun'&&/toujours/.test(out.fold.rows.find(r=>r.k==='plan').fix||'')&&out.fold.h.every(h=>h>=40)
   &&out.res.aff.join()===[A25,A26].join()&&out.res.n26===2&&out.res.partage===undefined&&out.res.nom==='Villefictive'&&out.res.verse&&out.res.etat==='a_debuter';
 // ── c2 · rendu identique au plan d'ensemble
 await openSite(page,CID);
@@ -169,7 +169,7 @@ const lineStats=(pg,L,k)=>pg.evaluate(([L,k])=>{const T=window.TRACE;const l=T.l
   const g=document.getElementById('net');const els=[...g.querySelectorAll('g.el[data-line="'+L+'"]')];const mk=[...g.querySelectorAll('g.marker[data-line="'+L+'"]')];const st=new Set();els.forEach(x=>x.querySelectorAll('path,line').forEach(p=>{const s=p.getAttribute('stroke');if(s&&s!=='transparent'&&s!=='null')st.add(s);}));
   const J=['A','R'].reduce((n,c)=>n+((l.cond[c]&&l.cond[c].joints.length)||0),0);const B=(l.cond.R&&l.cond.R.joints.filter(j=>j.sst).length)||0; /* 07/12 : le point « retour » d'un bout de ligne n'est plus dessiné (un seul point) */return {st:[...st].sort(),els:els.length,mk:mk.length,J,B,nums:g.querySelectorAll('g.marker[data-line="'+L+'"] text.num').length,labs:els.reduce((n,x)=>n+x.querySelectorAll('text').length,0),dim:els.filter(x=>x.getAttribute('opacity')==='.16').length};},[L,k]);
 out={};for(const k of [8,20]){out['a'+k]=await lineStats(page,L26id,k);if(k===20)await shot(page,'pc_4_plan_ligne_2026_rattachee_zoom');out['b'+k]=await lineStats(page,'L1',k);if(k===20)await shot(page,'pc_5_plan_ligne_2025_zoom');}
-out.chips=await T(()=>[...document.querySelectorAll('#muChips button')].map(b=>b.textContent.trim()));
+out.chips=await T(()=>[...document.querySelectorAll('#muChips [data-muchip]')].map(b=>b.textContent.trim()));
 /* la même étude gagnée en « Nouveau chantier » (référence) */
 await openAff(page,A27,'offre');await page.evaluate(()=>{const b=document.querySelector('#eq-app [data-act=af][data-v="ogagne|"]');if(b)b.click();});await wait(600);
 out.c27=await T(()=>!!document.getElementById('muChoice'));await page.evaluate(()=>{const b=document.getElementById('muNew');if(b)b.click();});await wait(2500);
@@ -189,18 +189,19 @@ out={w:await T(L=>{const j=window.TRACE.lines[L].cond.A.joints[0];return {id:j.w
 out.srv=WELDS[CID+'|'+out.w.id]&&WELDS[CID+'|'+out.w.id].status;out.dup=await T(()=>{const a=window.TRACE.allJoints().map(x=>x.j.weldId);return a.length-new Set(a).size;});
 console.log('c3) soudure 2026 :',JSON.stringify(out));C.c3=out.w.st==='soudee'&&out.srv==='soudee'&&out.dup===0;
 // ── c4 · réglage par défaut, sélecteur
-const SEP=MV_PARTS.filter(p=>p[2]==='separe').map(p=>p[0]),COM=['bureau','conv','qse','admin','stock','catalogue'];
+const SEP=MV_PARTS.filter(p=>p[2]==='separe').map(p=>p[0]),COM=['bureau','conv','qse','admin']; /* 23/12 : Stock dans « Fournitures et stock » (le tas de tubes : commun), Catalogue retiré */
 out={part:await T(()=>window.TRACE.mutu.mv.parts().map(p=>[p[0],window.TRACE.mutu.mv.part(p[0])]))};
-await chip(page,-1);out.bars={};for(const t of ['liste','recap','export','ts','fourniture','phasage','hydro','bouclage',...COM,'plan']){await tab(page,t);out.bars[t]=await bar(page,t);}
+await chip(page,-1);out.bars={};for(const t of ['recap','export','ts','fourniture','phasage','hydro','bouclage',...COM,'plan']){if(t==='fourniture')await T(()=>{window.TRACE.state.matPart='cmd';});await tab(page,t);out.bars[t]=await bar(page,t);}
+out.mat={};for(const p of ['cmd','liv','stock','verif']){await T(p=>window.TRACE.matos.go(p),p);await wait(200);out.mat[p]=!!(await bar(page,'fourniture'));}await T(()=>{window.TRACE.state.matPart='cmd';}); /* 23/12 : une seule liste d'affaires à choisir, là où la commande est séparée */
 await tab(page,'liste');await shot(page,'pc_7_selecteur_dossier_separe');
 out.def=await T(()=>window.TRACE.mutu.mv.sel());await chip(page,1); /* puces : -1 = Toutes, 0 = 2025 (origine), 1 = 2026 */await wait(300);out.chip26=await T(()=>window.TRACE.mutu.mv.sel());await chip(page,-1);await wait(300);out.back=await T(()=>window.TRACE.mutu.mv.sel());
-await tab(page,'liste');await pick(page,'liste',A26);await wait(300);await tab(page,'recap');out.recapBar=await bar(page,'recap');await chip(page,0);await wait(300);out.chip25=await T(()=>window.TRACE.mutu.mv.sel());await chip(page,-1);await wait(200);out.toutes2=await T(()=>window.TRACE.mutu.mv.sel()); /* puce touchée → le choix fait dans un dossier est oublié : « Toutes » = l'origine */
+await tab(page,'liste');await pick(page,'recap',A26);await wait(300);await tab(page,'recap');out.recapBar=await bar(page,'recap');await chip(page,0);await wait(300);out.chip25=await T(()=>window.TRACE.mutu.mv.sel());await chip(page,-1);await wait(200);out.toutes2=await T(()=>window.TRACE.mutu.mv.sel()); /* puce touchée → le choix fait dans un dossier est oublié : « Toutes » = l'origine */
 const okBar=t=>!!(out.bars[t]&&out.bars[t].btns.join()==='2025,2026'&&out.bars[t].h.every(h=>h>=40)&&out.bars[t].on===A25&&!out.bars[t].btns.includes('Toutes')&&out.bars[t].dots===2&&out.bars[t].gear);
-const c4s={part:out.part.every(([k,v])=>v===MV_PARTS.find(p=>p[0]===k)[2]),sep:SEP.filter(t=>!okBar(t)),com:COM.filter(t=>!!out.bars[t]),plan:!out.bars.plan,ts:!!out.bars.ts&&/affaire 2025/.test(out.bars.ts.txt)&&/marché/.test(out.bars.ts.txt),doe:!!out.bars.export&&/DOE par marché/.test(out.bars.export.txt),def:out.def===A25,chip26:out.chip26===A26,back:out.back===A25,recap:!!out.recapBar&&out.recapBar.on===A26,chip25:out.chip25===A25,toutes2:out.toutes2===A25};
+const c4s={part:out.part.every(([k,v])=>v===MV_PARTS.find(p=>p[0]===k)[2]),sep:SEP.filter(t=>!okBar(t)),com:COM.filter(t=>!!out.bars[t]),plan:!out.bars.plan,mat:JSON.stringify(out.mat)==='{"cmd":true,"liv":true,"stock":false,"verif":false}',ts:!!out.bars.ts&&/affaire 2025/.test(out.bars.ts.txt)&&/marché/.test(out.bars.ts.txt),doe:!!out.bars.export&&/DOE par marché/.test(out.bars.export.txt),def:out.def===A25,chip26:out.chip26===A26,back:out.back===A25,recap:!!out.recapBar&&out.recapBar.on===A26,chip25:out.chip25===A25,toutes2:out.toutes2===A25};
 console.log('c4) défaut, sélecteur :',JSON.stringify({...out,bars:Object.fromEntries(Object.entries(out.bars).map(([k,b])=>[k,b&&{btns:b.btns.join(),on:b.on,h:b.h.join(),dots:b.dots,gear:b.gear}]))}),'· contrôles :',JSON.stringify(c4s));
-C.c4=c4s.part&&!c4s.sep.length&&!c4s.com.length&&c4s.plan&&c4s.ts&&c4s.doe&&c4s.def&&c4s.chip26&&c4s.back&&c4s.recap&&c4s.chip25&&c4s.toutes2;
+C.c4=c4s.part&&!c4s.sep.length&&!c4s.com.length&&c4s.plan&&c4s.mat&&c4s.ts&&c4s.doe&&c4s.def&&c4s.chip26&&c4s.back&&c4s.recap&&c4s.chip25&&c4s.toutes2;
 // ── c5 · Modifs / TS
-out={};await tab(page,'ts');await pick(page,'ts',A26);await wait(300);
+out={};await T(()=>window.TRACE.mod.api().tsGo('suivi'));await tab(page,'ts');await pick(page,'ts',A26);await wait(300);
 out.m26=await T(()=>{const M=window.TRACE.ts.marche();return {aff:M&&M.aff,n:M&&M.lines.length};});
 out.it=await T(L=>{const T=window.TRACE;const Mo=T.mod.of()||(T.net.modifs={v:1,seq:1,items:[],seen:{},vers:[]});const it={id:'mMV26',n:1,nom:'Coude supplémentaire fictif',devis:'DEV-FICTIF-26',els:[],q:{},at:new Date().toISOString(),by:'test',aff:T.mutu.scope()||undefined};Mo.items.push(it);T.mod.save();T.renderAll();const x=Mo.items.find(i=>i.devis==='DEV-FICTIF-26');return x?{aff:x.aff,line:L}:null;},L26id);await wait(300); /* 29/10 (lot 2910b) : une MODIF (éléments attribués) porte l'affaire de la puce active, comme les anciennes marques */
 out.see26=await T(()=>/DEV-FICTIF-26|Coude supplémentaire fictif/.test(document.getElementById('tsview').textContent));await shot(page,'pc_8_modifs_affaire_2026');
@@ -252,22 +253,22 @@ await pick(page,'bouclage',A25);await wait(300);out.list25=await T(()=>{const c=
 console.log('c9) DH :',JSON.stringify(out));
 C.c9=out.btn&&out.mes.length===1&&out.mes[0].aff===A26&&out.list26===1&&out.list25===0&&ids26.includes(out.main26)&&ids25.includes(out.main25);
 // ── c10 · liste / récap / DOE (dossiers séparés)
-out={};await tab(page,'liste');await pick(page,'liste',A26);await wait(300);out.l26=await T(()=>[...new Set([...document.querySelectorAll('#liste .wrow')].map(r=>r.dataset.line))]);
+out={};await tab(page,'liste');await pick(page,'recap',A26);await wait(300);out.l26=await T(()=>[...new Set([...document.querySelectorAll('#liste .wrow')].map(r=>r.dataset.line))]);
 await tab(page,'recap');await T(()=>{const b=document.querySelector('#recap [data-recapvue="avanc"]');if(b&&!b.classList.contains('on'))b.click();});await wait(250); /* 07/12 soir : le Récap a deux vues (📊 Avancement · 📋 Quantitatif), Quantitatif d'office tant que rien n'est soudé */
 out.r26=await T(()=>({lines:(()=>{const h=[...document.querySelectorAll('#recap h3')].find(x=>/par ligne/.test(x.textContent));const tb=h&&h.nextElementSibling;return tb?[...tb.querySelectorAll('tr')].slice(1,-1).map(r=>r.cells[0].textContent):[];})(),kpi:(document.querySelector('#recap .kpis .kpi:nth-child(3) b')||{}).textContent,title:(document.querySelector('#recap h2')||{}).textContent}));
 const nW=ids=>T(ids=>ids.reduce((n,L)=>n+['A','R'].reduce((x,c)=>x+((window.TRACE.lines[L].cond[c]||{joints:[]}).joints.length),0),0),ids);out.nW26=await nW(ids26);out.nW25=await nW(ids25);out.nB26=await T(ids=>ids.reduce((n,L)=>n+['A','R'].reduce((x,c)=>x+((window.TRACE.lines[L].cond[c]||{joints:[]}).joints.filter(j=>j.sst).length),0),0),ids26); /* 07/12 : les points de bout de ligne hors du total du Récap (même total partout) ; le DOE les garde */
 await tab(page,'export');out.doe26=await T(L=>{const D=window.TRACE.doe.data();return {lines:D.lines.map(l=>l.id),welds:D.welds.length,ts:D.ts.map(t=>t.devis),name:D.site.name,m:D.marche&&D.marche.at,adm:D.admin.length};},L26id);
 await pick(page,'export',A25);await wait(300);out.doe25=await T(()=>{const D=window.TRACE.doe.data();return {lines:D.lines.map(l=>l.id),welds:D.welds.length,ts:D.ts.map(t=>t.devis),name:D.site.name};});await shot(page,'pc_13_export_doe_affaire_2025');
-await pick(page,'liste',A25);await tab(page,'liste');out.l25=await T(()=>[...new Set([...document.querySelectorAll('#liste .wrow')].map(r=>r.dataset.line))]);
+await pick(page,'recap',A25);await tab(page,'liste');out.l25=await T(()=>[...new Set([...document.querySelectorAll('#liste .wrow')].map(r=>r.dataset.line))]);
 console.log('c10) liste / récap / DOE :',JSON.stringify(out));
 C.c10=out.l26.length===ids26.length&&out.l26.every(l=>ids26.includes(l))&&out.r26.lines.length===2&&+out.r26.kpi===out.nW26-out.nB26&&/affaire 2026/.test(out.r26.title)&&out.doe26.lines.every(l=>ids26.includes(l))&&out.doe26.lines.length===ids26.length&&out.doe26.welds===out.nW26
   &&out.doe26.ts.join()==='DEV-FICTIF-26'&&/· affaire 2026$/.test(out.doe26.name)&&!!out.doe26.m&&out.doe25.lines.every(l=>ids25.includes(l))&&out.doe25.lines.length===ids25.length&&out.doe25.welds===out.nW25&&out.doe25.ts.length===0&&/· affaire 2025$/.test(out.doe25.name)&&out.l25.every(l=>ids25.includes(l))&&out.l25.length===ids25.length;
 // ── c11 · ⚙ réglage : Liste → commun, Conversation → séparée ; puis retour
-out={};await tab(page,'liste');await page.evaluate(()=>{const b=document.querySelector('#view-liste .mv-sel [data-mvgear]');if(b)b.click();});await wait(400);
+out={};await tab(page,'liste');await page.evaluate(()=>{const b=document.querySelector('#view-recap .mv-sel [data-mvgear]');if(b)b.click();});await wait(400);
 out.modal=await T(()=>{const m=document.getElementById('mvPart');return m?{rows:m.querySelectorAll('.mv-prow').length,ro:!!m.querySelector('.warnbox'),h:[...m.querySelectorAll('.mv-seg button')].map(b=>Math.round(b.getBoundingClientRect().height))}:null;});
-await page.evaluate(()=>{['liste|commun','conv|separe'].forEach(k=>{const b=document.querySelector('#mvPart [data-mvp="'+k+'"]');if(b)b.click();});});await wait(150);await shot(page,'pc_14_reglage_commun_separe');
+await page.evaluate(()=>{['recap|commun','conv|separe'].forEach(k=>{const b=document.querySelector('#mvPart [data-mvp="'+k+'"]');if(b)b.click();});});await wait(150);await shot(page,'pc_14_reglage_commun_separe');
 await page.evaluate(()=>{const b=document.getElementById('mvPartGo');if(b)b.click();});await page.waitForFunction(()=>!document.querySelector('#modal.show'),null,{timeout:15000}).catch(()=>{});await wait(800);
-out.srv=SITES[CID].data.mutu&&SITES[CID].data.mutu.partage;await tab(page,'liste');out.bl=await bar(page,'liste');out.lAll=await T(()=>[...new Set([...document.querySelectorAll('#liste .wrow')].map(r=>r.dataset.line))].length);
+out.srv=SITES[CID].data.mutu&&SITES[CID].data.mutu.partage;await tab(page,'liste');out.bl=await bar(page,'recap');out.lAll=await T(()=>[...new Set([...document.querySelectorAll('#liste .wrow')].map(r=>r.dataset.line))].length);
 await tab(page,'conv');out.bc=await bar(page,'conv');
 /* conversation séparée : un message posté en 2026 → aff ; absent du fil 2025 ; un ancien message (sans aff) → l'origine */
 await page.evaluate(()=>{const C=window.TRACE.net.conv||(window.TRACE.net.conv={msgs:[],seq:1});C.msgs=C.msgs||[];C.msgs.push({id:'CMVold',at:'2026-10-15T08:00:00Z',upd:'2026-10-15T08:00:00Z',by:'Chef fictif',text:'Message fictif d\'avant',photos:[],kind:'msg'});window.TRACE.renderAll();});await wait(200);
@@ -277,11 +278,11 @@ await pick(page,'conv',A25);await wait(300);out.c25=await T(()=>document.getElem
 /* retour : Liste → séparée (défaut), Conversation → commune (défaut) : plus de réglage, tout revient à sa place, les aff restent */
 await openAff(page,A26,'sites');await wait(1200);await page.evaluate(id=>{const b=document.querySelector('#eq-app [data-v="mupart|'+id+'"]');if(b)b.click();},CID);await wait(400);
 out.fromAff=await T(()=>!!document.getElementById('mvPart'));await shot(page,'pc_15_reglage_depuis_trace_et_chantiers');
-await page.evaluate(()=>{['liste|separe','conv|commun'].forEach(k=>{const b=document.querySelector('#mvPart [data-mvp="'+k+'"]');if(b)b.click();});const g=document.getElementById('mvPartGo');if(g)g.click();});await page.waitForFunction(()=>!document.querySelector('#modal.show'),null,{timeout:15000}).catch(()=>{});await wait(800);
-out.srv2=SITES[CID].data.mutu&&('partage' in SITES[CID].data.mutu);await openSite(page,CID);await tab(page,'liste');out.bl2=await bar(page,'liste');
+await page.evaluate(()=>{['recap|separe','conv|commun'].forEach(k=>{const b=document.querySelector('#mvPart [data-mvp="'+k+'"]');if(b)b.click();});const g=document.getElementById('mvPartGo');if(g)g.click();});await page.waitForFunction(()=>!document.querySelector('#modal.show'),null,{timeout:15000}).catch(()=>{});await wait(800);
+out.srv2=SITES[CID].data.mutu&&('partage' in SITES[CID].data.mutu);await openSite(page,CID);await tab(page,'liste');out.bl2=await bar(page,'recap');
 out.affKept=await T(A26=>({ts:((window.TRACE.mod.of()||{}).items||[]).filter(i=>i.devis==='DEV-FICTIF-26').map(i=>i.aff).join(),fx:(window.TRACE.net.fourniture.extra||[]).map(x=>x.aff).join(),msg:(window.TRACE.net.conv.msgs||[]).filter(m=>m.text==='Message fictif affaire 2026').map(m=>m.aff).join()}),A26);
 console.log('c11) réglage :',JSON.stringify({modal:out.modal,srv:out.srv,bl:!!out.bl,lAll:out.lAll,bc:out.bc&&out.bc.btns,msgs:out.msgs,in26:[/Message fictif affaire 2026/.test(out.c26),/Message fictif d'avant/.test(out.c26)],in25:[/Message fictif affaire 2026/.test(out.c25),/Message fictif d'avant/.test(out.c25)],fromAff:out.fromAff,srv2:out.srv2,bl2:!!out.bl2,affKept:out.affKept}));
-C.c11=!!out.modal&&out.modal.rows===MV_PARTS.length&&!out.modal.ro&&out.modal.h.every(h=>h>=40)&&JSON.stringify(out.srv)===JSON.stringify({conv:'separe',liste:'commun'})&&!out.bl&&out.lAll===net.length&&!!out.bc&&out.bc.btns.join()==='2025,2026'
+C.c11=!!out.modal&&out.modal.rows===MV_PARTS.length&&!out.modal.ro&&out.modal.h.every(h=>h>=40)&&JSON.stringify(out.srv)===JSON.stringify({conv:'separe',recap:'commun'})&&!out.bl&&out.lAll===net.length&&!!out.bc&&out.bc.btns.join()==='2025,2026'
   &&out.msgs.find(m=>m.t==='Message fictif affaire 2026').aff===A26&&/Message fictif affaire 2026/.test(out.c26)&&!/Message fictif d'avant/.test(out.c26)&&!/Message fictif affaire 2026/.test(out.c25)&&/Message fictif d'avant/.test(out.c25)
   &&out.fromAff&&out.srv2===false&&!!out.bl2&&out.affKept.ts===A26&&out.affKept.fx===A26&&out.affKept.msg===A26;
 // ── c12 · ⚙ dans le Bureau ; hors connexion
@@ -294,7 +295,7 @@ await ctx.setOffline(false);await wait(300);
 console.log('c12) bureau, hors connexion :',JSON.stringify(out));
 C.c12=!!out.card&&/Chantier partagé par 2 affaires/.test(out.card.t)&&out.card.h>=40&&out.modal&&/connexion/.test(out.toast)&&out.same&&out.part==='separe';
 // ── c14 · chantier à une seule affaire : rien de nouveau
-await openSite(page,DID);out={bars:{}};for(const t of ['liste','recap','export','ts','fourniture','phasage','hydro','bouclage','conv','bureau']){await tab(page,t);out.bars[t]=await T(t=>!!document.querySelector('#view-'+t+' > .mv-sel'),t);}
+await openSite(page,DID);out={bars:{}};for(const t of ['recap','export','ts','fourniture','phasage','hydro','bouclage','conv','bureau']){await tab(page,t);out.bars[t]=await T(t=>!!document.querySelector('#view-'+t+' > .mv-sel'),t);}
 out.bur=await T(()=>!!document.getElementById('mvBur'));out.chips=await T(()=>!!document.getElementById('muChips'));out.doe=await T(()=>{const D=window.TRACE.doe.data();return {name:D.site.name,lines:D.lines.length};});
 await tab(page,'liste');out.liste=await T(()=>[...new Set([...document.querySelectorAll('#liste .wrow')].map(r=>r.dataset.line))].length);out.mu=await T(()=>{const n=window.TRACE.net;return {aff:n.affaires,mutu:n.mutu,ma:n.marchesAff};});
 console.log('c14) chantier à une affaire :',JSON.stringify(out));
@@ -303,7 +304,7 @@ C.c14=Object.values(out.bars).every(v=>!v)&&!out.bur&&!out.chips&&out.doe.name==
 const ovf=pg=>pg.evaluate(()=>{const W=innerWidth;const bad=[...document.querySelectorAll('.mv-sel,.mv-sel *,#mvBur,#mvBur *,#modal .box,#modal .box *,#siteHead,#siteHead *')].filter(e=>{const s=getComputedStyle(e);if(s.display==='none'||s.visibility==='hidden')return false;const r=e.getBoundingClientRect();return r.width>0&&r.right>W+1&&!e.closest('.mu-chips');}).slice(0,5).map(e=>(e.id||e.className||e.tagName)+':'+Math.round(e.getBoundingClientRect().right));return {sw:document.documentElement.scrollWidth,W,bad};});
 const ctxM=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});await route(ctxM,CHEF);const pm=await ctxM.newPage();watch(pm);
 await login(pm,CHEF);await pm.waitForTimeout(1200);await openSite(pm,CID);await tab(pm,'liste');
-out={liste:await ovf(pm),bar:await bar(pm,'liste')};await shot(pm,'tel_1_selecteur_dossier_separe');
+out={liste:await ovf(pm),bar:await bar(pm,'recap')};await shot(pm,'tel_1_selecteur_dossier_separe');
 await tab(pm,'bureau');await pm.evaluate(()=>{const c=document.getElementById('mvBur');if(c)c.scrollIntoView({block:'center'});});await pm.waitForTimeout(300);out.bur=await ovf(pm);await shot(pm,'tel_2_bureau_carte');
 await pm.evaluate(()=>{const b=document.querySelector('#mvBur [data-mvset]');if(b)b.click();});await pm.waitForTimeout(500);out.modal=await ovf(pm);out.mh=await pm.evaluate(()=>[...document.querySelectorAll('#mvPart .mv-seg button,#mvPart .actions .btn')].map(b=>Math.round(b.getBoundingClientRect().height)));await shot(pm,'tel_3_reglage_commun_separe');
 await pm.evaluate(()=>{const b=document.querySelector('#mvPart [data-close]');if(b)b.click();});await pm.waitForTimeout(300);
@@ -320,7 +321,7 @@ const ctxO=await browser.newContext({viewport:{width:390,height:844},isMobile:tr
 await login(po,SOUD);await po.waitForTimeout(1500);out={op:await po.evaluate(()=>window.TRACE.mutu.mv.operator()),list:await po.evaluate(()=>{window.TRACE.showScreen('home');window.TRACE.state.homeTab='list';window.TRACE.renderHome();return true;})};await po.waitForTimeout(700);
 out.home=await po.evaluate(()=>document.getElementById('homeBody').textContent);await openSite(po,CID);
 out.head=await po.evaluate(()=>({name:document.getElementById('shName').textContent,chips:!!document.getElementById('muChips'),halo:!!document.querySelector('#net g.mu-halo'),leg:document.querySelectorAll('#legend .mu-leg').length,dim:document.querySelectorAll('#net g.el[opacity=".16"]').length}));
-await shot(po,'tel_4_operateur_plan');await tab(po,'liste');out.bar=await bar(po,'liste');out.ovf=await ovf(po);await shot(po,'tel_5_operateur_dossier_separe');
+await shot(po,'tel_4_operateur_plan');await tab(po,'liste');out.bar=await bar(po,'recap');out.ovf=await ovf(po);await shot(po,'tel_5_operateur_dossier_separe');
 out.ro=await po.evaluate(id=>{window.TRACE.mutu.mv.open(id);const m=document.getElementById('mvPart');const r=m?{warn:!!m.querySelector('.warnbox'),dis:[...m.querySelectorAll('.mv-seg button')].every(b=>b.disabled),go:!!document.getElementById('mvPartGo')}:null;const c=document.querySelector('#modal [data-close]');if(c)c.click();return r;},CID);
 await tab(po,'plan');const L26j=await po.evaluate(L=>{const T=window.TRACE;const j=T.lines[L].cond.R.joints[0];return j?j.weldId:null;},L26id);
 await po.evaluate(([L,PNG])=>{const T=window.TRACE;const j=T.lines[L].cond.R.joints[0];j.steps=j.steps||{};j.steps[1]={photos:[PNG]};T.openJoint(L,'R',0);},[L26id,PNG]);await po.waitForTimeout(500);
@@ -333,7 +334,7 @@ await ctxO.close();
 /* … et le même soudeur sur un PC (1366) : pas de puce d'affaire non plus */
 {const ctxP=await browser.newContext({viewport:{width:1366,height:900}});await route(ctxP,SOUD);const pp=await ctxP.newPage();watch(pp);await login(pp,SOUD);await pp.waitForTimeout(1200);await openSite(pp,CID);
   const hp=await pp.evaluate(()=>({chips:!!document.getElementById('muChips'),halo:!!document.querySelector('#net g.mu-halo'),leg:document.querySelectorAll('#legend .mu-leg').length}));await shot(pp,'pc_17_operateur_plan');
-  await tab(pp,'liste');const bp=await bar(pp,'liste');await shot(pp,'pc_18_operateur_dossier_separe');console.log('c13) opérateur sur PC :',JSON.stringify({hp,bar:bp&&{dots:bp.dots,gear:bp.gear,txt:bp.txt}}));
+  await tab(pp,'liste');const bp=await bar(pp,'recap');await shot(pp,'pc_18_operateur_dossier_separe');console.log('c13) opérateur sur PC :',JSON.stringify({hp,bar:bp&&{dots:bp.dots,gear:bp.gear,txt:bp.txt}}));
   C.c13=C.c13&&!hp.chips&&!hp.halo&&hp.leg===0&&!!bp&&bp.dots===0&&!bp.gear;await ctxP.close();}
 // ── c16 · console
 console.log('c16) console :',JSON.stringify(logs));C.c16=logs.length===0;

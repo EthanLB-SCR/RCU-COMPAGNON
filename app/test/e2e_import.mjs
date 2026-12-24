@@ -51,7 +51,7 @@ const P2=makePdf([pdfLines([[[38,'Code Art.'],[199,'DESIGNATION'],[400,'QUANTITE
   [[30,'91000001'],[90,'TUBE ACIER 114,3x225 - 12m - DF Nord.'],[397,'48'],[416,'m']],[[30,'91000002'],[90,'COUDE ACIER 5D 114,3x225 - 90° DH Nord.'],[397,'2'],[416,'P.']],
   [[30,'91000006'],[90,'I3 : KIT DE JONCTION (Produits) 114,3 x 225'],[397,'6'],[416,'P.']],[[30,'91000007'],[90,'I2/ I3: MANCHETTE PEHD THERMO ø 225'],[397,'6'],[416,'P.']],
   [[30,'91000010'],[90,'I5 : KIT FIN DE LIGNE (Produits) 114,3 x 225'],[397,'1'],[416,'P.']],[[90,'LIVRAISON SUR CHANTIER HORS TAXES (HT) - NON DECHARGE :'],[397,'1'],[416,'Cam.']]])]);
-await page.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));document.querySelector('#tabbar [data-tab=stock]').click();await w(300);document.getElementById('stk-new').click();await w(250);});
+await page.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));document.querySelector('#tabbar [data-tab=fourniture]').click();window.TRACE.matos.go('liv');await w(300);document.getElementById('stk-new').click();await w(250);});
 await page.setInputFiles('#iq-file',{name:'devis_inpal.pdf',mimeType:'application/pdf',buffer:P2});await wait(2500);
 out={a:await shape()};
 await page.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));const T=window.TRACE;const st=T.net.stock;st.zones=st.zones&&st.zones.length?st.zones:[];document.getElementById('stk-prev').checked=true;document.getElementById('stk-ok').click();await w(400);});
@@ -62,7 +62,7 @@ C.c2=out.a.seg.join()==='file,paste,cat,nom'&&/Lecture automatique/.test(out.a.i
   &&out.a.lines.length===5&&out.a.lines.some(l=>/→ Barre 12 m DN100/.test(l.t))&&out.liv&&out.liv.status==='prevu'&&out.liv.lots.includes('Barre 12 m DN100×4 att.')&&out.liv.lots.includes('Kit fin de ligne DN100×1 att.')&&out.liv.lots.some(l=>/^Manchon DN100 · Ø225×6 att\.$/.test(l));
 // ── 3) téléphone : la fenêtre d'import (commande) tient dans l'écran — pas de défilement horizontal de la page ; la synthèse défile dans son cadre
 await page.setViewportSize({width:390,height:844});await wait(300);
-await page.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));window.TRACE.state.tab='fourniture';window.TRACE.renderAll();await w(250);document.querySelector('#fourniture [data-fa=cmd][data-v=""]').click();await w(250);});
+await page.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms));window.TRACE.state.tab='fourniture';window.TRACE.renderAll();window.TRACE.matos.go('cmd');await w(250);document.querySelector('#fourniture [data-fa=cmd][data-v=""]').click();await w(250);});
 await page.setInputFiles('#iq-file',{name:'devis_logstor.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from(X1)});await wait(1200);
 out=await page.evaluate(()=>{const M=document.querySelector('#modal .box');const T=document.querySelector('#modal table.iq-syn');return {page:document.documentElement.scrollWidth<=window.innerWidth+1,box:Math.round(M.getBoundingClientRect().width),tbl:T?(T.parentElement.scrollWidth>T.parentElement.clientWidth||T.scrollWidth>T.clientWidth):null}; /* 14/10 nuit : au téléphone le tableau défile lui-même (passe téléphone : table.rc en bloc défilant) ou dans son parent */});
 console.log('3) téléphone :',JSON.stringify(out));

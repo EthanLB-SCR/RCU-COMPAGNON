@@ -1,0 +1,59 @@
+// e2e_comparer_2312.mjs — 23/12/2026 (Ethan, dessin auto : « pour valider ou non des lignes il faut pouvoir comparer le plan et ce qui est dessiné ; et ce que j'ai importé
+// comme ça bug pas mal ») — Tracé Concepteur, plan DXF FICTIF écrit par le test (coudes arrondis, comme un plan de bureau d'études).
+//  k1 lecture propre : un coude arrondi = un coude ; aucun endroit impossible à poser ; départs « libres » (pas de fausse sous-station)
+//  k2 « ▶ Comparer une par une » : la ligne est cadrée à côté de l'encadré, écart au plan affiché, ◀ ▶
+//  k3 Plan seul (réseau masqué, traits du plan) / Dessin seul (fond masqué) / Les deux (traits du plan en fin par-dessus)
+//  k4 un sommet tiré de quelques mètres : l'écart le dit tout de suite, 🔍 y va, rond sur le plan ; Ctrl+Z : l'écart revient
+//  k5 ✓ Garder et suivante, ✕ Enlever ; suivre le tracé de près (PK)
+//  k6 traits du plan non repris : 🔍, ✏ Dessiner (ligne de plus, DN à vérifier), ✕ ignorer
+//  k7 F5 : la comparaison est toujours là ; k8 toutes contrôlées → encadré fermé ; aucune erreur de page
+import { chromium } from 'playwright';import { writeFileSync } from 'fs';import { tmpdir } from 'os';import { join } from 'path';
+const BASE = process.env.BASE || 'http://localhost:8826';const SH = process.env.SHOTS || '';
+const X0 = 400000, Y0 = 6800000;const f = v => (+v).toFixed(3);const E = [];
+const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const arrondi = (P, r, k = 10) => { const o = [P[0]]; for (let i = 1; i < P.length - 1; i++) { const a = P[i - 1], b = P[i], c = P[i + 1]; const u = [(a[0] - b[0]) / D(a, b), (a[1] - b[1]) / D(a, b)], v = [(c[0] - b[0]) / D(b, c), (c[1] - b[1]) / D(b, c)]; const th = Math.acos(-(u[0] * v[0] + u[1] * v[1])), l = r * Math.tan(th / 2); const T0 = [b[0] + u[0] * l, b[1] + u[1] * l], T1 = [b[0] + v[0] * l, b[1] + v[1] * l]; const m = [u[0] + v[0], u[1] + v[1]], mm = Math.hypot(...m), h = r / Math.cos(th / 2); const O = [b[0] + m[0] / mm * h, b[1] + m[1] / mm * h]; const a0 = Math.atan2(T0[1] - O[1], T0[0] - O[0]); let da = Math.atan2(T1[1] - O[1], T1[0] - O[0]) - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; for (let q = 0; q <= k; q++) o.push([O[0] + r * Math.cos(a0 + da * q / k), O[1] + r * Math.sin(a0 + da * q / k)]); } o.push(P[P.length - 1]); return o; };
+const poly = (lay, P) => { E.push('0', 'LWPOLYLINE', '8', lay, '90', String(P.length), '70', '0'); P.forEach(p => E.push('10', f(X0 + p[0]), '20', f(Y0 + p[1]))); };
+const text = (x, y, t) => E.push('0', 'TEXT', '8', 'RCU_TEXTE', '10', f(X0 + x), '20', f(Y0 + y), '30', '0', '40', '1', '1', t);
+const tube = (A, R) => { poly('RCU_PROJET_ALLER', arrondi(A, 0.45)); poly('RCU_PROJET_RETOUR', arrondi(R, 0.45)); };
+tube([[0, 0], [100, 0], [100, 30], [200, 30]], [[0, 0.5], [99.5, 0.5], [99.5, 30.5], [200, 30.5]]); [20, 60].forEach(x => text(x, 2, 'DN150')); [120, 170].forEach(x => text(x, 32, 'DN150')); // principale, 2 coudes
+tube([[40, 0], [40, -25], [60, -25]], [[40.4, 0.5], [40.4, -24.6], [60, -24.6]]); text(41.5, -12, 'DN65'); text(50, -23, 'DN65');   // antenne 1, 1 coude
+tube([[150, 30], [150, 70]], [[150.4, 30.5], [150.4, 70]]); text(151.6, 50, 'DN50');                                           // antenne 2
+poly('RCU_PROJET_ALLER', [[110, 31.2], [140, 31.2], [140, 40]]);                                                             // trait qui longe la principale puis part seul : 9 m non repris
+const FILE = join(tmpdir(), 'trace_e2e_comparer.dxf');writeFileSync(FILE, ['0', 'SECTION', '2', 'HEADER', '9', '$INSUNITS', '70', '6', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES', ...E, '0', 'ENDSEC', '0', 'EOF'].join('\n'));
+const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined });const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });const errs = [];
+page.on('pageerror', e => errs.push(e.message.slice(0, 200)));page.on('dialog', d => d.accept());await page.route(/supabase\.co|geopf|open-meteo|geo\.api|tile\.openstreetmap|arcgis|nominatim/, r => r.abort());
+const C = {}; const W = ms => page.waitForTimeout(ms);const J = x => JSON.stringify(x);const shot = n => SH ? page.screenshot({ path: `${SH}/${n}.png` }) : null;
+await page.goto(BASE + '/traceur.html');await W(400);await page.evaluate(() => { localStorage.clear(); indexedDB.deleteDatabase('trace-kv'); });await page.reload();await W(700);
+await page.setInputFiles('#bgAdd', FILE);await page.waitForSelector('#autoInvite [data-ab="invGo"]', { timeout: 60000 });await page.click('#autoInvite [data-ab="invGo"]');await page.waitForSelector('#autoGo');await page.click('#autoGo');await page.waitForFunction(() => window.MAQ.state.lines.length > 0, null, { timeout: 30000 });await W(700);
+const net = () => page.evaluate(() => { const S = window.MAQ.state; return { L: S.lines.map(l => ({ id: l.id, dn: l.dn, np: l.pts.length, auto: !!l.auto, par: !!l.parent, st: l.startType || null, len: +l.pts.reduce((s, p, i, a) => i ? s + Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) : 0, 0).toFixed(1), err: ['A', 'R'].reduce((s, c) => s + S.built[l.id][c].notes.filter(n => n.kind === 'err').length, 0), coudes: S.built[l.id].A.pieces.filter(p => p.kind === 'bend').length })) }; });
+const box = () => page.evaluate(() => { const b = document.querySelector('#autoBox'); if (!b) return null; const t = s => { const e = b.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; }; return { sum: t('.abSum'), nav: t('.abNav b'), nom: t('.abNom b'), mes: t('.abMes'), w: !!b.querySelector('.abMes.w'), pk: t('.abLong b'), oub: b.querySelectorAll('.abO').length, rows: b.querySelectorAll('.abRow').length, seg: [...b.querySelectorAll('.abSeg .on')].map(e => e.textContent).join() }; });
+const n1 = await net();const b1 = await box();await shot('k1');console.log('k1) lecture :', J(n1.L), J(b1));
+const main = n1.L.find(l => !l.par), ant = n1.L.filter(l => l.par);
+C.k1 = n1.L.length === 3 && main.np === 4 && main.coudes === 2 && ant.length === 2 && ant.some(a => a.np === 3 && a.coudes === 1 && a.dn === 65) && ant.some(a => a.np === 2 && a.dn === 50) && n1.L.every(l => l.err === 0) && main.st === 'libre' && b1.rows === 3 && /3 lignes/.test(b1.sum);
+// k2
+await page.click('[data-ab="revue"]');await W(600);const cadre = await page.evaluate(() => { const S = window.MAQ.state, l = S.lines.find(x => x.id === S.sel.id), v = S.view, r = document.querySelector('#svg').getBoundingClientRect(), b = document.querySelector('#autoBox').getBoundingClientRect(); const q = l.pts.map(p => [p[0] * v.k + v.tx + r.left, p[1] * v.k + v.ty + r.top]); return { sel: l.id, dansBoite: q.filter(p => p[0] > b.left && p[1] < b.bottom && p[1] > b.top).length, dehors: q.filter(p => p[0] < r.left || p[1] < r.top || p[1] > r.bottom).length }; });
+const b2 = await box();await page.click('[data-ab="suiv"]');await W(400);const b2b = await box();await page.click('[data-ab="prec"]');await W(400);const b2c = await box();await shot('k2');console.log('k2) une par une :', J({ cadre, b2, b2b: b2b.nav, b2c: b2c.nav }));
+C.k2 = b2.nav === '1 / 3' && b2b.nav === '2 / 3' && b2c.nav === '1 / 3' && b2b.nom !== b2.nom && cadre.dansBoite === 0 && cadre.dehors === 0 && /Écart avec le plan/.test(b2.mes) && !b2.w;
+// k3
+const vis = () => page.evaluate(() => { const o = s => { const e = document.querySelector(s); return e ? +getComputedStyle(e).opacity : null; }; return { net: o('#netLines'), fond: o('#svgBg'), traits: document.querySelectorAll('.autoTrait').length, fin: document.querySelectorAll('.autoFin').length }; });
+await page.click('[data-v="plan"]');await W(250);const vP = await vis();await shot('k3_plan');await page.click('[data-v="dessin"]');await W(250);const vD = await vis();await page.click('[data-v="deux"]');await W(250);const v2 = await vis();await shot('k3_deux');console.log('k3) vues :', J({ vP, vD, v2 }));
+C.k3 = vP.net === 0 && vP.traits >= 6 && vD.fond === 0 && vD.traits === 0 && v2.net === 1 && v2.fond === 1 && v2.traits >= 6 && v2.fin >= 6;
+// k4 : un sommet déplacé de quelques mètres (sur la ligne principale), puis Ctrl+Z
+const idM = main.id;for (let i = 0; i < 4; i++) { const s = await page.evaluate(() => window.MAQ.state.sel && window.MAQ.state.sel.id); if (s === idM) break; await page.click('[data-ab="suiv"]'); await W(250); }
+const av = await box();const sm = await page.evaluate(id => { const S = window.MAQ.state, l = S.lines.find(x => x.id === id), v = S.view, r = document.querySelector('#svg').getBoundingClientRect(); return [l.pts[1][0] * v.k + v.tx + r.left, l.pts[1][1] * v.k + v.ty + r.top, v.k]; }, idM);
+await page.mouse.move(sm[0], sm[1]);await page.mouse.down();await page.mouse.move(sm[0] + 4, sm[1] + 2, { steps: 3 });await page.mouse.move(sm[0] + 4 * sm[2], sm[1] + 7 * sm[2], { steps: 6 });await page.mouse.up();await W(700);const ap = await box();const rd = await page.evaluate(() => document.querySelectorAll('.autoRond').length);await page.click('.abMes [data-ab="voir"]');await W(500);const kz = await page.evaluate(() => window.MAQ.state.view.k);await shot('k4');await page.keyboard.press('Control+z');await W(700);const re = await box();console.log('k4) sommet tiré :', J({ av: av.mes, ap: ap.mes, rd, kz, re: re.mes }));
+C.k4 = !av.w && ap.w && /[3-8](,\d+)? m au plus/.test(ap.mes) && rd >= 1 && kz > 15 && !re.w;
+// k5
+const n5 = await net();await page.click('[data-ab="pkP"]');await W(300);const p1 = await box();await page.click('[data-ab="pkP"]');await W(300);const p2 = await box();await page.click('[data-ab="gardeS"]');await W(500);const n5b = await net();const b5 = await box();console.log('k5) garder :', J({ p1: p1.pk, p2: p2.pk, avant: n5.L.filter(l => l.auto).length, apres: n5b.L.filter(l => l.auto).length, nav: b5.nav }));
+C.k5 = /PK \d+/.test(p1.pk) && +p2.pk.slice(3) > +p1.pk.slice(3) && n5.L.filter(l => l.auto).length === 3 && n5b.L.filter(l => l.auto).length === 2 && n5b.L.length === 3 && b5.nav.endsWith('/ 2');
+// k6 : non repris
+await page.click('[data-ab="liste"]');await W(300);const b6 = await box();await page.click('.abO [data-ab="ouVoir"]');await W(400);await shot('k6');await page.click('.abO [data-ab="ouFaire"]');await W(700);const n6 = await net();const b6b = await box();const nv = n6.L[n6.L.length - 1];const why = await page.evaluate(id => { const l = window.MAQ.state.lines.find(x => x.id === id); return { par: l.parent && l.parent.line, w: window.MAQ.auto.doubts(l) }; }, nv.id);console.log('k6) non repris :', J({ avant: b6.oub, apres: b6b.oub, nv, why }));
+C.k6 = b6.oub === 1 && n6.L.length === 4 && nv.auto && nv.par && nv.len > 8.5 && nv.len < 11.5 && b6b.oub === 0 && /à vérifier/.test(why.w.join());
+// k7 : F5
+await page.reload();await W(1500);const b7 = await box();await page.click('[data-ab="revue"]');await W(500);const b7b = await box();const v7 = await vis();console.log('k7) après F5 :', J({ rows: b7 && b7.rows, mes: b7b.mes, v7 }));
+C.k7 = b7 && b7.rows === 3 && v7.traits >= 6 && /Écart avec le plan/.test(b7b.mes);
+// k8 : enlever une ligne, garder le reste
+await page.click('[data-ab="enleveS"]');await W(400);for (let i = 0; i < 4; i++) { if (!(await page.$('[data-ab="gardeS"]'))) break; await page.click('[data-ab="gardeS"]'); await W(400); }
+const n8 = await net();const b8 = await box();const cl = await page.evaluate(() => document.querySelector('#main').className);console.log('k8) fini :', J({ n: n8.L.length, auto: n8.L.filter(l => l.auto).length, box: b8, cl, errs }));
+C.k8 = n8.L.length === 3 && n8.L.every(l => !l.auto) && b8 === null && !/cmp/.test(cl) && errs.length === 0;
+await browser.close();console.log(J(C));const ko = Object.entries(C).filter(([, v]) => !v).map(([k]) => k);console.log(ko.length ? 'RESULTAT: ECHEC ' + ko.join(',') : 'RESULTAT: TOUT VERT');process.exit(ko.length ? 1 : 0);

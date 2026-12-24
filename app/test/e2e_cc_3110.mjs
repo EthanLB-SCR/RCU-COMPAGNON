@@ -3,7 +3,8 @@
 // l'encadrement / bureau (rôle chef / bureau) écrit le reste ; commande = encadrement / bureau ; lecture magdem = encadrement ou le demandeur). Comptes fictifs :
 // Bruno TESTSOUDEUR (soudeur, téléphone 390 puis 360 px), Claire TESTCHEF (chef de chantier), Denis TESTCONDUC (conducteur, PC 1366 px). Pack magasin fictif (2 listes).
 // Paliers ALLUMÉS : « demandes » et « comptechantier » passés au Socle, « magasin » reste Labo (Bruno, Socle, ne voit pas le Magasin).
-//  c1  le gars : Compagnon → Mes demandes (pas de Magasin), nouvelle demande = article de sa liste (Disque × 3) + taille (Moufles M × 2) + texte libre (Cales × 10),
+// 23/12 : tout se passe dans le module Magasin (« Mes demandes », « À préparer », « Prêtes », « Reliquats ») — plus rien dans Compagnon ni dans Pilotage.
+//  c1  le gars : Magasin → Mes demandes, nouvelle demande = article de sa liste (Disque × 3) + taille (Moufles M × 2) + texte libre (Cales × 10),
 //      chantier, ⚡ urgent, photo (stockage), note → au serveur : circuit achat, statut envoyée, 3 lignes, imputation chantier
 //  c2  le conducteur : « À faire » (1 demande à traiter, urgente), Pilotage → Achats & comptes → Demandes de matériel → Commandé (fournisseur, date prévue,
 //      bon de commande pré-rempli : brouillon, chantier, fournisseur, 3 lignes, livraison) → le bon s'ouvre dans Bons de commande
@@ -55,11 +56,13 @@ const txt=pg=>pg.evaluate(()=>{const R=document.getElementById('eq-app');if(!R)r
 const noOverflow=pg=>pg.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1);
 const minBtn=(pg,root)=>pg.evaluate(r=>{const L=[...document.querySelectorAll('#eq-app '+r+' button, #eq-app '+r+' .btn')].filter(b=>b.offsetParent!==null&&!b.classList.contains('chip')&&!b.classList.contains('ac-back')&&!b.closest('.dm-ph')).map(b=>Math.round(b.getBoundingClientRect().height));return L.length?Math.min(...L):99;},root);
 const subs=pg=>pg.evaluate(()=>[...document.querySelectorAll('#eq-app .eq-subs .chip')].map(c=>c.textContent.trim()));
-const goMoiSub=async(pg,re)=>{await pg.evaluate(async re=>{document.getElementById('htEspace').click();await new Promise(r=>setTimeout(r,300));const c=[...document.querySelectorAll('#eq-app .eq-subs .chip')].find(x=>new RegExp(re).test(x.textContent));if(!c)throw new Error('sous-onglet absent : '+re);c.click();},re);await W(pg,350);};
+/* 23/12 (Ethan, Word du 23/12, lignes 14 à 16) : les demandes ne sont plus dans Compagnon ni dans Pilotage — module Magasin : « Mes demandes », « À préparer » / « Prêtes » / « Reliquats » */
+const goMag=async(pg,k)=>{await pg.evaluate(async k=>{document.getElementById('htMag').click();await new Promise(r=>setTimeout(r,300));const b=document.querySelector(`#eq-app [data-act="x"][data-v="dem|mtab|${k}"]`);if(b)b.click();},k);await W(pg,350);};
+const goMoiSub=async(pg,re)=>{if(re==='Mes demandes')return goMag(pg,'moi');await pg.evaluate(async re=>{document.getElementById('htEspace').click();await new Promise(r=>setTimeout(r,300));const c=[...document.querySelectorAll('#eq-app .eq-subs .chip')].find(x=>new RegExp(re).test(x.textContent));if(!c)throw new Error('sous-onglet absent : '+re);c.click();},re);await W(pg,350);};
 const goHub=async pg=>{await pg.evaluate(()=>{document.getElementById('htEq').click();});await W(pg,450);};
 const goAff=async pg=>{await pg.evaluate(()=>{document.getElementById('htAff').click();});await W(pg,450);}; /* 31/10 matin (Ethan : « bons de commande et débours : pas avec le suivi opérationnel ») : le compte chantier est dans le module Affaire ; les demandes restent dans Pilotage */
 const goAccueil=async pg=>{await pg.evaluate(()=>{document.getElementById('htHome').click();});await W(pg,450);};
-const hubRow=async(pg,go)=>{await pg.evaluate(go=>{const b=document.querySelector(`#eq-app [data-act="xgo"][data-v="${go}"]`);if(!b)throw new Error('ligne du hub absente : '+go);b.click();},go);await W(pg,400);};
+const hubRow=async(pg,go,k)=>{if(go==='x:dem:file')return goMag(pg,k||'prep');await pg.evaluate(go=>{const b=document.querySelector(`#eq-app [data-act="xgo"][data-v="${go}"]`);if(!b)throw new Error('ligne du hub absente : '+go);b.click();},go);await W(pg,400);};
 
 /* ═════════════ PARTIE A : connecté, serveur simulé ═════════════ */
 const b64u=o=>Buffer.from(JSON.stringify(o)).toString('base64').replace(/=+$/,'').replace(/\+/g,'-').replace(/\//g,'_');
@@ -71,7 +74,7 @@ const USERS=[SOUD,CHEF,COND];const MGR=new Set([CHEF.email,COND.email]); /* rôl
 const PROFILES=USERS.map(u=>({id:u.id,email:u.email,name:u.prenom+' '+u.nom,prenom:u.prenom,nom:u.nom,role:u.role,active:true,poste:u.poste,admin:false,type:'salarie',rights:{},sites:null,created_at:'2026-10-08T09:00:00Z'}));
 const SITES=[{id:'SRV_A',name:'Chantier fictif Alpha',supplier:'LOGSTOR',updated_at:'2026-10-01T08:00:00Z',geo:null,origin:null,bgo:null,sat:null,w:null,h:null,bbox:null,nbox:null,nw:40,deleted:null,deletedAt:null,builtin:null,ville:'Villefictive',chef:CHEF.email,conducteur:COND.email,secteur:'ouest',etude:null},
   {id:'SRV_B',name:'Chantier fictif Bravo',supplier:'LOGSTOR',updated_at:'2026-10-01T08:00:00Z',geo:null,origin:null,bgo:null,sat:null,w:null,h:null,bbox:null,nbox:null,nw:20,deleted:null,deletedAt:null,builtin:null,ville:'Autreville',chef:null,conducteur:null,secteur:'ouest',etude:null}];
-const REG={};const PLAN={};const calls=[];const refus=[];const SETTINGS={paliers:{v:1,on:true,feat:{demandes:'socle',comptechantier:'socle'},people:{},extra:{},at:'2026-10-30T20:00:00Z',by:'test'}};
+const REG={};const PLAN={};const calls=[];const refus=[];const SETTINGS={paliers:{v:2,on:true,feat:{magasin:'labo'},people:{},extra:{},at:'2026-10-30T20:00:00Z',by:'test'}};
 const seed=(kind,id,data)=>{REG[kind+'|'+id]={kind,id,data,updated_at:'2026-10-10T10:00:00Z'};};
 /* pack magasin FICTIF (structure importée par magasin.js : catalogue = {réf: article}, config = {listes}) */
 const ART=(ref,label,unite)=>({ref,label,famille:'Fictif',unite,actif:true,stockInit:0,stockAt:'2026-10-01T00:00:00Z'});
@@ -133,7 +136,7 @@ let o;
 /* ── c1 : le gars au téléphone ── */
 const Bx=await mkCtx(SOUD,{width:390,height:844},true);const B=Bx.page;await login(B,SOUD.email);
 await goMoiSub(B,'Mes demandes');
-o={subs:await subs(B),on:await B.evaluate(()=>window.TRACE.paliers.on())};
+o={mag:await B.evaluate(()=>getComputedStyle(document.getElementById('htMag')).display!=='none'),on:await B.evaluate(()=>window.TRACE.paliers.on())};await B.evaluate(()=>document.getElementById('htEspace').click());await W(B,300);o.subs=await subs(B);await goMoiSub(B,'Mes demandes');
 o.list0=await noOverflow(B);await shot(B,'cc_tel_mes_demandes_vide');
 await xclick(B,'dem|new|');
 o.lists=await B.evaluate(()=>[...document.querySelectorAll('#eq-app .dm-lh b')].map(b=>b.textContent.trim()));
@@ -155,14 +158,14 @@ const d1=demsSrv().find(d=>d.byKey===SOUD.email);
 o.srv=d1?{id:d1.id.startsWith(SOUD.email+'|'),circuit:d1.circuit,statut:d1.statut,urgent:d1.urgent,imp:d1.imputation,lignes:d1.lignes.map(l=>[l.ref,l.label,l.qte]),photo:String((d1.photos||[])[0]||'').slice(0,140),note:d1.note}:null;
 o.listAfter=(await txt(B)).slice(0,300);
 console.log('c1) demande du gars :',J(o));
-C.c1=o.on===true&&o.subs.some(s=>/Mes demandes/.test(s))&&!o.subs.some(s=>/Magasin/.test(s))&&o.list0&&o.lists.join('|')==='📋 Liste fictive soudure|📋 Liste fictive pour tous|✏️ Autre chose'&&o.n1==='3'&&o.step1.over&&o.step1.btn>=44&&o.optg.some(g=>/^Mes chantiers:1/.test(g))
+C.c1=o.on===true&&o.mag&&!o.subs.some(s=>/Mes demandes|Magasin/.test(s))&&o.list0&&o.lists.join('|')==='📋 Liste fictive soudure|📋 Liste fictive pour tous|✏️ Autre chose'&&o.n1==='3'&&o.step1.over&&o.step1.btn>=44&&o.optg.some(g=>/^Mes chantiers:1/.test(g))
   &&/sign\/photos\//.test(o.thumb)&&o.step2.over&&o.step2.btn>=44&&o.step2.x>=34&&!!o.srv&&o.srv.id&&o.srv.circuit==='achat'&&o.srv.statut==='envoyee'&&o.srv.urgent===true&&o.srv.imp&&o.srv.imp.id==='SRV_A'&&o.srv.imp.label==='Chantier fictif Alpha'
   &&J(o.srv.lignes)===J([['T-01','Disque A (fictif)',3],['T-04','Moufles (fictives) — M',2],[null,'Cales en bois fictives',10]])&&/storage\/v1\/object\/sign\/photos\//.test(o.srv.photo)&&o.srv.note==='Livrer au bungalow fictif'&&/Disque A \(fictif\) × 3/.test(o.listAfter)&&/Envoyée/.test(o.listAfter);
 const ID1=d1&&d1.id;
 /* ── c2 : le conducteur commande ── */
 const Dx=await mkCtx(COND,{width:1366,height:900});const D=Dx.page;await login(D,COND.email);
 await goAccueil(D);o={afaire:(await notifs(D)).filter(t=>/matériel/.test(t))};
-await goHub(D);o.row=await D.evaluate(()=>{const b=document.querySelector('#eq-app [data-act="xgo"][data-v="x:dem:file"]');return b?b.textContent.replace(/\s+/g,' ').trim():null;});
+await goHub(D);o.row=await has(D,'#eq-app [data-act="xgo"][data-v="x:dem:file"]');
 await goAff(D);o.rowCc=await has(D,'#eq-app [data-act="xgo"][data-v="x:cc:"]');await goHub(D); /* 31/10 matin : compte chantier → module Affaire ; les demandes restent dans Pilotage */
 await hubRow(D,'x:dem:file');o.file=(await txt(D)).slice(0,400);await shot(D,'cc_pc_file_demandes');
 await xclick(D,'dem|gopen|'+ID1);await xclick(D,'dem|cmd|'+ID1);
@@ -174,11 +177,11 @@ let dd=reg('magdem',ID1)||{};const BCN=(dd.commande||{}).bc;const bc=BCN?reg('co
 o.dem={statut:dd.statut,four:(dd.commande||{}).fournisseur,prevue:(dd.commande||{}).prevue,bc:BCN};
 o.bc=bc?{etat:bc.etat,site:bc.site,four:bc.fournisseur,liv:bc.livraison,lignes:bc.lignes.map(l=>[l.designation,l.qte,l.unite]),demande:bc.demande,objet:bc.objet}:null;
 o.detail=(await txt(D)).slice(0,500);await shot(D,'cc_pc_demande_commandee');
-await xclick(D,'dem|bc|'+BCN);await W(D,400);o.bcOpen=await D.evaluate(()=>({four:(document.querySelector('#eq-app [data-cmdf="fournisseur"]')||{}).value,num:(document.querySelector('#eq-app .af-num')||{}).textContent||''}));
+await xclick(D,'dem|bc|'+BCN);await W(D,400);o.bcOpen=await D.evaluate(()=>({four:(document.querySelector('#eq-app [data-cmdf="fournisseur"]')||{}).value,num:(document.querySelector('#eq-app .bdc-tete h2')||{}).textContent||''}));o.num=bc&&bc.num; /* 23/12 : le bon a un identifiant à lui et un numéro InitialesJJMMAA-00 */
 console.log('c2) le conducteur commande :',J(o));
-C.c2=o.afaire.some(t=>/1 demande de matériel à traiter \(dont 1 urgente\)/.test(t))&&!!o.row&&/Demandes de matériel/.test(o.row)&&/1/.test(o.row)&&o.rowCc&&/À traiter/.test(o.file)&&/Bruno TESTSOUDEUR · Disque A/.test(o.file)&&o.bcBox===true
-  &&o.dem.statut==='commandee'&&o.dem.four==='Fournisseur Fictif Delta'&&o.dem.prevue===PREVUE&&/^BC-\d{4}-\d{2}$/.test(o.dem.bc||'')&&!!o.bc&&o.bc.etat==='brouillon'&&o.bc.site==='SRV_A'&&o.bc.four==='Fournisseur Fictif Delta'&&o.bc.liv===PREVUE&&o.bc.demande===ID1&&/Demande de matériel · Bruno TESTSOUDEUR/.test(o.bc.objet||'')
-  &&J(o.bc.lignes)===J([['Disque A (fictif)',3,'u'],['Moufles (fictives) — M',2,'paire'],['Cales en bois fictives',10,'u']])&&/Commandée chez Fournisseur Fictif Delta/.test(o.detail)&&new RegExp(BCN).test(o.detail)&&o.bcOpen.four==='Fournisseur Fictif Delta'&&o.bcOpen.num.includes(BCN);
+C.c2=o.afaire.some(t=>/1 demande de matériel à préparer \(dont 1 urgente\)/.test(t))&&!o.row&&!o.rowCc /* 23/12 : « Compte d'un chantier (ancien calcul) » retiré */&&/À préparer/.test(o.file)&&/Bruno TESTSOUDEUR · Disque A/.test(o.file)&&o.bcBox===true
+  &&o.dem.statut==='commandee'&&o.dem.four==='Fournisseur Fictif Delta'&&o.dem.prevue===PREVUE&&/^bc~/.test(o.dem.bc||'')&&/^DT\d{6}-01$/.test(o.num||'')&&!!o.bc&&o.bc.etat==='brouillon'&&o.bc.site==='SRV_A'&&o.bc.four==='Fournisseur Fictif Delta'&&o.bc.liv===PREVUE&&o.bc.demande===ID1&&/Demande de matériel · Bruno TESTSOUDEUR/.test(o.bc.objet||'')
+  &&J(o.bc.lignes)===J([['Disque A (fictif)',3,'u'],['Moufles (fictives) — M',2,'paire'],['Cales en bois fictives',10,'u']])&&/Commandée chez Fournisseur Fictif Delta/.test(o.detail)&&o.detail.includes(o.num)&&o.bcOpen.four==='Fournisseur Fictif Delta'&&o.bcOpen.num.includes(o.num);
 /* ── c3 : livré en partie, puis le reste ── */
 await goHub(D);await hubRow(D,'x:dem:file');
 if(!(await has(D,`#eq-app [data-act="x"][data-v="dem|liv|${ID1}"]`)))await xclick(D,'dem|gopen|'+ID1);
@@ -187,15 +190,15 @@ await setv(D,'#eq-app input[data-xin="dem|f|q|0"]','2');await setv(D,'#eq-app in
 await shot(D,'cc_pc_livraison_partielle');
 await xclick(D,'dem|livok|'+ID1);await W(D,1600);dd=reg('magdem',ID1)||{};
 o.part={statut:dd.statut,remis:(dd.lignes||[]).map(l=>l.remis),remises:(dd.remises||[]).length,qui:((dd.remises||[])[0]||{}).qui,lignes:(((dd.remises||[])[0]||{}).lignes||[]).map(l=>l.qte)};console.log('   remise partielle (serveur) :',J(o.part),J(calls.filter(c=>c.kind==='magdem'&&c.who===COND.email).slice(-1).map(c=>c.patch&&{st:c.patch.statut,l:(c.patch.lignes||[]).map(l=>l.remis)})));
-await relaunch(B);await goAccueil(B);o.tile=(await kts(B)).find(k=>/Mes demandes/.test(k.t))||null;
-await goMoiSub(B,'Mes demandes');o.chip=(await subs(B)).find(s=>/Mes demandes/.test(s));o.row=await B.evaluate(id=>{const b=document.querySelector(`#eq-app [data-v="dem|open|${id}"]`);return b?b.textContent.replace(/\s+/g,' ').trim():null;},ID1);
+await goAccueil(B);await relaunch(B);await goAccueil(B);o.tile=(await kts(B)).find(k=>/Mes demandes/.test(k.t))||null;
+await goMoiSub(B,'Mes demandes');o.row=await B.evaluate(id=>{const b=document.querySelector(`#eq-app [data-v="dem|open|${id}"]`);return b?b.textContent.replace(/\s+/g,' ').trim():null;},ID1);
 await xclick(B,'dem|open|'+ID1);o.fiche=(await txt(B)).slice(0,600);o.ficheOver=await noOverflow(B);await shot(B,'cc_tel_suivi_partiel');
-await xclick(D,'dem|liv|'+ID1);o.def2=await D.evaluate(()=>[...document.querySelectorAll('#eq-app input[data-xin^="dem|f|q|"]')].map(i=>i.value));
+/* 23/12 : le reste se prépare depuis Reliquats, puis se remet depuis Prêtes */await goMag(D,'reste');await xclick(D,'dem|gopen|'+ID1);o.def2=await D.evaluate(()=>[...document.querySelectorAll('#eq-app input[data-xin^="dem|f|q|"]')].map(i=>i.value));await xclick(D,'dem|prepok|'+ID1);await W(D,1500);await goMag(D,'pret');await xclick(D,'dem|gopen|'+ID1);
 await xclick(D,'dem|livok|'+ID1);await W(D,1600);dd=reg('magdem',ID1)||{};o.fin={statut:dd.statut,remis:(dd.lignes||[]).map(l=>l.remis),remises:(dd.remises||[]).length};
 await relaunch(B);await goMoiSub(B,'Mes demandes');await openDem(B,ID1);o.fiche2=(await txt(B)).slice(0,300);
 console.log('c3) remises :',J(o));
 C.c3=J(o.defaults)===J(['3','2','10'])&&o.qui===SOUD.email&&o.part.statut==='remise'&&J(o.part.remis)===J([2,2,4])&&o.part.remises===1&&o.part.qui==='Bruno TESTSOUDEUR'&&J(o.part.lignes)===J([2,2,4])
-  &&!!o.tile&&/livrée en partie/.test(o.tile.t)&&/Mes demandes 1/.test(o.chip||'')&&/Livrée en partie/.test(o.row||'')&&/nouveau/.test(o.row||'')&&/Livrée en partie : le reste suit/.test(o.fiche)&&/remis 2/.test(o.fiche)&&o.ficheOver
+  &&!!o.tile&&/livrée en partie/.test(o.tile.t)&&/Livrée en partie/.test(o.row||'')&&/nouveau/.test(o.row||'')&&/Livrée en partie : le reste suit/.test(o.fiche)&&/remis 2/.test(o.fiche)&&o.ficheOver
   &&J(o.def2)===J(['1','6'])&&o.fin.statut==='cloturee'&&J(o.fin.remis)===J([3,2,10])&&o.fin.remises===2&&/✅ Livrée\./.test(o.fiche2);
 /* ── c4 : refus avec motif ; annulation par le gars ── */
 const newDem=async(lib,q,site)=>{await goMoiSub(B,'Mes demandes');if(!(await has(B,'#eq-app [data-v="dem|new|"]')))await xclick(B,'dem|list|');await xclick(B,'dem|new|');await setv(B,'#dm-lib',lib);await setv(B,'#dm-libq',String(q));await xclick(B,'dem|libadd|');await xclick(B,'dem|step|2');await setv(B,'#dm-site',site,['change']);await xclick(B,'dem|send|');await W(B,1500);
@@ -203,24 +206,24 @@ const newDem=async(lib,q,site)=>{await goMoiSub(B,'Mes demandes');if(!(await has
 const ID2=await newDem('Échafaudage fictif',1,'SRV_B');const ID3=await newDem('Gants fictifs',2,'SRV_A');
 await xclick(B,'dem|open|'+ID3);await xclick(B,'dem|cancel|'+ID3);await W(B,1500);
 o={id2:!!ID2,id3:reg('magdem',ID3)&&reg('magdem',ID3).statut};
-await relaunch(D);await goHub(D);await hubRow(D,'x:dem:file');if(await has(D,'#eq-app [data-v="dem|gback|"]'))await xclick(D,'dem|gback|');
+await relaunch(D);await hubRow(D,'x:dem:file');if(await has(D,'#eq-app [data-v="dem|gback|"]'))await xclick(D,'dem|gback|');
 o.file=(await txt(D)).slice(0,500);
 await xclick(D,'dem|gopen|'+ID2);await xclick(D,'dem|refus|'+ID2);await xclick(D,'dem|refusok|'+ID2);o.sansMotif=await D.evaluate(()=>document.getElementById('toast').textContent);
 await setv(D,'#dm-motif','Matériel déjà sur le chantier fictif');await xclick(D,'dem|refusok|'+ID2);await W(D,1500);dd=reg('magdem',ID2)||{};o.refus={statut:dd.statut,motif:dd.motifRefus};
-await relaunch(B);await goAccueil(B);o.tile=(await kts(B)).find(k=>/Mes demandes/.test(k.t))||null;
+await goAccueil(B);await relaunch(B);await goAccueil(B);o.tile=(await kts(B)).find(k=>/Mes demandes/.test(k.t))||null;
 await goMoiSub(B,'Mes demandes');if(!(await has(B,'#eq-app [data-v="dem|open|'+ID2+'"]')))await xclick(B,'dem|mfini|');o.fini=(await txt(B)).slice(0,700);await openDem(B,ID2);o.fiche=(await txt(B)).slice(0,400);
 console.log('c4) refus / annulation :',J(o));
-C.c4=o.id2&&o.id3==='annulee'&&/Échafaudage fictif/.test(o.file)&&!/Gants fictifs/.test(o.file.split('Commandées')[0])&&/motif du refus est obligatoire/i.test(o.sansMotif)&&o.refus.statut==='refusee'&&o.refus.motif==='Matériel déjà sur le chantier fictif'
+C.c4=o.id2&&o.id3==='annulee'&&/Échafaudage fictif/.test(o.file)&&!/Gants fictifs/.test(o.file.split('Livrées · refusées')[0])&&/motif du refus est obligatoire/i.test(o.sansMotif)&&o.refus.statut==='refusee'&&o.refus.motif==='Matériel déjà sur le chantier fictif'
   &&!!o.tile&&/\bbad\b/.test(o.tile.cls)&&/refusée/.test(o.tile.t)&&/Refusée/.test(o.fini)&&/Annulée/.test(o.fini)&&/Refusée : Matériel déjà sur le chantier fictif/.test(o.fiche);
 /* ── c5 : le chef de chantier (droits) ── */
 const Cx=await mkCtx(CHEF,{width:1366,height:900});const CH=Cx.page;await login(CH,CHEF.email);
 await goHub(CH);o={hub:await CH.evaluate(()=>!!document.querySelector('#eq-app .eq-hubsec')),dem:await has(CH,'#eq-app [data-act="xgo"][data-v="x:dem:file"]'),cc:await has(CH,'#eq-app [data-act="xgo"][data-v="x:cc:"]')};
 await goAff(CH);o.cc=o.cc||await has(CH,'#eq-app [data-act="xgo"][data-v="x:cc:"]'); /* 31/10 matin : compte chantier → module Affaire */
-await goMoiSub(CH,'Mes demandes');o.mes=/Nouvelle demande/.test(await txt(CH));o.aTraiter=/Demandes à traiter/.test(await txt(CH));
-await goHub(D);o.condDem=await has(D,'#eq-app [data-act="xgo"][data-v="x:dem:file"]');await goAff(D);o.condCc=await has(D,'#eq-app [data-act="xgo"][data-v="x:cc:"]'); /* 31/10 matin : compte chantier → module Affaire */
-await D.evaluate(()=>{const b=document.querySelector('#eq-app [data-act="xgo"][data-v="x:cc:"]');if(b)b.click();});await W(D,400);o.choix=(await txt(D)).slice(0,800); /* 10/11 soir : bandeau « ancien calcul → Tracé Affaire » en tête */await shot(D,'cc_pc_compte_choix');
+await goMoiSub(CH,'Mes demandes');o.mes=/Demander du matériel/.test(await txt(CH));o.aTraiter=await has(CH,'#eq-app [data-v="dem|mtab|prep"]');await goMag(CH,'equipe');o.equipe=/Bruno TESTSOUDEUR · Disque A/.test(await txt(CH))||/Livrées · refusées/.test(await txt(CH)); /* 23/12 : le chef suit les demandes de son chantier, sans les préparer */
+await goMag(D,'prep');o.condDem=await has(D,'#eq-app [data-v="dem|mtab|prep"]');await goAff(D);o.condCc=await has(D,'#eq-app [data-act="xgo"][data-v="x:cc:"]'); /* 31/10 matin : compte chantier → module Affaire */
+/* 23/12 : l'écran de l'ancien calcul est retiré */
 console.log('c5) chef / conducteur :',J(o));
-C.c5=o.hub&&!o.dem&&!o.cc&&o.mes&&!o.aTraiter&&o.condDem&&o.condCc&&/Compte d'un chantier/.test(o.choix)&&/Chantier fictif Alpha/.test(o.choix);
+C.c5=o.hub&&!o.dem&&!o.cc&&o.mes&&!o.aTraiter&&o.equipe&&o.condDem&&!o.condCc; /* 23/12 : plus de « Compte d'un chantier (ancien calcul) » dans Affaire */
 /* ── c6 : paliers éteints — Magasin ET Mes demandes ; le Magasin ignore les demandes sans magasin ── */
 SETTINGS.paliers=Object.assign({},SETTINGS.paliers,{on:false});
 await relaunch(B);o={subs:await B.evaluate(async()=>{document.getElementById('htEspace').click();await new Promise(r=>setTimeout(r,300));return [...document.querySelectorAll('#eq-app .eq-subs .chip')].map(c=>(c.dataset.v||'')+'='+c.textContent.trim());})};
@@ -286,76 +289,33 @@ const goPil=async()=>{await page.evaluate(()=>document.getElementById('htEq').cl
 const goAffP=async()=>{await page.evaluate(()=>document.getElementById('htAff').click());await wait(400);}; /* 31/10 matin : le compte chantier (x:cc:) est dans le module Affaire */
 const ptxt=()=>txt(page);
 const card=t=>page.evaluate(t=>{const c=[...document.querySelectorAll('#eq-app .cc-card')].find(c=>((c.querySelector('h3')||{}).textContent||'').startsWith(t));return c?[...c.querySelectorAll('tr')].map(tr=>[...tr.children].map(td=>td.textContent.replace(/[  ]/g,' ').replace(/\s+/g,' ').trim()).join(' | ')):null;},t);
-/* ── c8 : Sophie (bureau) ── */
-await asUser('sophie');await goAffP();
-o={row:await has(page,'#eq-app [data-act="xgo"][data-v="x:cc:"]')};
-await page.evaluate(()=>document.querySelector('#eq-app [data-act="xgo"][data-v="x:cc:"]').click());await wait(400);
-o.choix=(await ptxt()).slice(0,900); /* 10/11 soir : un bandeau « ancien calcul → Tracé Affaire » précède la liste */await shot(page,'cc_pc_choix_chantier');
-await xclick(page,'cc|open|cc_nord');await wait(300);
-const T0=await page.evaluate(()=>window.TRACE.compteCh.totaux('cc_nord',{k:'tout'}));
-o.tot={mo:T0.mo,h:T0.h,hConf:T0.hConf,ach:T0.ach,nf:T0.nf,st:T0.st,loc:T0.loc,aut:T0.aut,dep:T0.dep,total:T0.total,postes:T0.postes.map(g=>[g.poste,g.h,g.taux,g.cout,g.src])};
-o.tiles=await page.evaluate(()=>[...document.querySelectorAll('#eq-app .cc-tile')].map(t=>t.textContent.replace(/[  ]/g,' ').replace(/\s+/g,' ').trim()));
-o.postes=await card('Heures par poste');o.bons=await card('Bons de commande');o.dep=await card('Dépenses');o.nat=await card('Totaux par nature');
-o.warn=(await ptxt()).match(/1 dépense \([^)]*\) de l'affaire O2610-82 n'est rattachée à aucun chantier/)?true:false;
-await shot(page,'cc_pc_compte_chantier');
-console.log('c8) compte (tout) :',J(o));
-C.c8=o.row&&/Villefictive — Chantier Nord/.test(o.choix)&&/9 jours pointés · 4 bons · 3 notes de frais/.test(o.choix)
-  /* 10/11 nuit (Ethan : « les débours prennent le RÉEL, pas la navette ») : le dimanche 11/10 pointé (6 h de Julien) compte maintenant → manchonneur 30 h */
-  &&o.tot.mo===10100&&o.tot.h===114&&o.tot.hConf===8&&o.tot.ach===4230&&o.tot.nf===140&&o.tot.st===1500&&o.tot.loc===900&&o.tot.aut===250&&o.tot.dep===2790&&o.tot.total===17120
-  &&J(o.tot.postes)===J([['soudeur',64,100,6400,'base'],['manchonneur',30,80,2400,'base'],['chef',20,65,1300,'affaire']])
-  &&/^17 120 € ?total HT/.test(o.tiles[0]||'')&&/10 100 € ?main-d'œuvre · 114 h \(dont 8 h à confirmer\)/.test(o.tiles[1]||'')&&/4 230 € ?bons/.test(o.tiles[2]||'')&&/2 790 € ?dépenses/.test(o.tiles[3]||'')
-  &&!!o.postes&&o.postes.some(r=>/^Soudeur ?1 personne/.test(r)&&/64 h ?dont 8 h à confirmer \| 100 €\/h \| 6 400 €/.test(r))&&o.postes.some(r=>/^Chef de chantier/.test(r)&&/20 h \| 65 €\/h ?taux de l'affaire \| 1 300 €/.test(r))&&o.postes.some(r=>/^Total \| 114 h \| +\| 10 100 €/.test(r))
-  &&!!o.bons&&o.bons.some(r=>/BC-2610-03/.test(r)&&/Brouillon/.test(r)&&/non compté/.test(r))&&o.bons.some(r=>/BC-2609-04/.test(r)&&/330,00 € ?facture/.test(r))&&!o.bons.some(r=>/BC-2610-05/.test(r))&&o.bons.some(r=>/^Total engagé \|.*4 230,00 €/.test(r))
-  &&!!o.dep&&o.dep.some(r=>/Karim B\./.test(r)&&/120,00 €/.test(r)&&/100,00 €/.test(r))&&o.dep.some(r=>/En attente de validation \(non comptées\) : 1/.test(r))&&o.dep.some(r=>/Mini-pelle fictive/.test(r))&&o.dep.some(r=>/Clôture fictive/.test(r))&&!o.dep.some(r=>/Sans chantier fictif|Sud fictif/.test(r))
-  &&!!o.nat&&o.nat.some(r=>/^Total général \| 17 120 € \| 100 %/.test(r))&&o.nat.some(r=>/^Location \| 900 €/.test(r))&&o.warn;
-/* ── c9 : période ── */
-await xclick(page,'cc|per|mois');o={oct:(await page.evaluate(()=>(document.querySelector('#eq-app .cc-tile')||{}).textContent||'')).replace(/[  ]/g,' '),lab:await page.evaluate(()=>(document.querySelector('#eq-app .cc-nav b')||{}).textContent)};
-await xclick(page,'cc|m|2026-09');o.sep=(await page.evaluate(()=>(document.querySelector('#eq-app .cc-tile')||{}).textContent||'')).replace(/[  ]/g,' ');o.labS=await page.evaluate(()=>(document.querySelector('#eq-app .cc-nav b')||{}).textContent);
-o.postesSep=await card('Heures par poste');
-o.api={oct:(await page.evaluate(()=>window.TRACE.compteCh.totaux('cc_nord',{k:'mois',m:'2026-10',lab:''}))).total,sep:(await page.evaluate(()=>window.TRACE.compteCh.totaux('cc_nord',{k:'mois',m:'2026-09',lab:''}))).total};
-await xclick(page,'cc|per|tout');o.back=(await page.evaluate(()=>(document.querySelector('#eq-app .cc-tile')||{}).textContent||'')).replace(/[  ]/g,' ');
-console.log('c9) période :',J(o));
-C.c9=/^13 650 €/.test(o.oct)&&o.lab==='octobre 2026'&&/^3 470 €/.test(o.sep)&&o.labS==='septembre 2026'&&!!o.postesSep&&o.postesSep.some(r=>/^Soudeur/.test(r)&&/16 h/.test(r))&&o.api.oct===13650&&o.api.sep===3470&&/^17 120 €/.test(o.back);
-/* ── c10 : impression ── */
-await page.evaluate(()=>{window.__docs=[];window.open=()=>({document:{write:h=>{window.__docs.push(h);},close(){}}});});
-await xclick(page,'cc|print|cc_nord');
-o=await page.evaluate(()=>{const h=(window.__docs||[])[0]||'';const t=h.replace(/<[^>]+>/g,' ').replace(/[  ]/g,' ').replace(/\s+/g,' ');return {n:(window.__docs||[]).length,title:/<title>Compte chantier — Villefictive — Chantier Nord<\/title>/.test(h),tot:/17 120 € total HT/.test(t),nat:/Totaux par nature/.test(t),postes:/Heures par poste · 114 h · 10 100 €/.test(t),chef:/Chef de chantier 1 20 h — 65,00 € 1 300 €/.test(t),per:/Période depuis le début/.test(t),nocompta:/ni facturation, ni marge/.test(t),charte:/Pilotage · compte chantier/.test(t)};});
-console.log('c10) impression :',J(o));
-C.c10=o.n===1&&o.title&&o.tot&&o.nat&&o.postes&&o.chef&&o.per&&o.nocompta&&o.charte;
-/* ── c11 : depuis le Bureau du chantier ── */
+/* ── c8 : 23/12 — l'ancien calcul est retiré : plus de ligne dans Affaire ; la tuile du Bureau mène à la fiche de l'affaire du chantier, ou dit qu'il n'est lié à aucune affaire ── */
 const openBureau=async id=>{await page.evaluate(async id=>{const T=window.TRACE;T.showScreen('site');if(T.state.siteId!==id)await T.switchSite(id);T.state.tab='bureau';T.renderAll();},id);await wait(700);};
-await openBureau('cc_nord');o={tile:await page.evaluate(()=>{const b=document.querySelector('#bureau [data-bur="__compte"]');return b?b.textContent.replace(/\s+/g,' ').trim():null;})};
-await page.evaluate(()=>{const b=document.querySelector('#bureau [data-bur="__compte"]');if(b)b.scrollIntoView({block:'center'});});await wait(250);await shot(page,'cc_pc_bureau_tuile');
-await page.evaluate(()=>document.querySelector('#bureau [data-bur="__compte"]').click());await wait(700);
-o.screen=await page.evaluate(()=>window.TRACE.state.screen);o.compte=(await ptxt()).slice(0,200);
-console.log('c11) Bureau → compte :',J(o));
-C.c11=!!o.tile&&/Compte chantier/.test(o.tile)&&o.screen==='home'&&/💶 Compte chantier · Villefictive — Chantier Nord/.test(o.compte);
-/* ── c12 : droits et paliers ── */
-await asUser('karim');o={pil:await page.evaluate(()=>{const b=document.getElementById('htEq');return !!b&&b.style.display!=='none';})};
-await openBureau('cc_nord');o.tileKarim=await has(page,'#bureau [data-bur="__compte"]');
+await asUser('ethan');await openBureau('cc_nord');o={};/* module Affaire jamais ouvert depuis le chargement */await page.evaluate(()=>document.querySelector('#bureau [data-bur="__compte"]').click());await wait(700);o.avant=(await page.evaluate(()=>(document.querySelector('#eq-app .cc-root')||{}).innerText||'')).replace(/\s+/g,' ').slice(0,200);
+await asUser('sophie');await goAffP();o.menu=await has(page,'#eq-app [data-v="x:cc:"]');
+await openBureau('cc_nord');await page.evaluate(()=>document.querySelector('#bureau [data-bur="__compte"]').click());await wait(700);o.sansDroit=(await page.evaluate(()=>(document.querySelector('#eq-app .cc-root')||{}).innerText||'')).replace(/\s+/g,' ').slice(0,260);o.btnSans=await page.evaluate(()=>!!document.querySelector('#eq-app .cc-root .btn.primary')); /* chargée d'affaires : pas la sienne → on le dit, pas de bouton qui mène à un refus */
+await asUser('ethan');await openBureau('cc_nord');o.tile=await page.evaluate(()=>{const b=document.querySelector('#bureau [data-bur="__compte"]');return b?b.textContent.replace(/\s+/g,' ').trim():null;});
+await page.evaluate(()=>document.querySelector('#bureau [data-bur="__compte"]').click());await wait(900);o.ecran=(await page.evaluate(()=>(document.querySelector('#eq-app .cc-root')||{}).innerText||'')).replace(/\s+/g,' ');
+o.ouvre=await page.evaluate(()=>{const b=document.querySelector('#eq-app .cc-root .btn.primary');if(!b)return null;const v=b.dataset.v;b.click();return v;});await wait(900);o.apres=(await ptxt()).slice(0,400);
+console.log('c8) compte chantier → fiche de l\'affaire :',J(o));
+C.c8=/O2610-8[12]/.test(o.avant)&&!o.menu&&/O2610-8[12]/.test(o.sansDroit)&&/pas accès à cette fiche/.test(o.sansDroit)&&!o.btnSans&&/Compte chantier/.test(o.tile||'')&&/O2610-8[12]/.test(o.ecran)&&!/ancien calcul|heures par poste/i.test(o.ecran)&&/^af\|fiche\|O2610-8[12]$/.test(o.ouvre||'')&&/O2610-8[12]/.test(o.apres);
+/* ── c12 : droits et paliers de la tuile ── */
+await asUser('karim');await openBureau('cc_nord');o={tileKarim:await has(page,'#bureau [data-bur="__compte"]')};
 await page.evaluate(()=>window.TRACE.showScreen('home'));await asUser('sophie');
-await page.evaluate(async()=>{await window.TRACE.paliers.setOn(true);});await wait(200);await goAffP();o.labo={row:await has(page,'#eq-app [data-act="xgo"][data-v="x:cc:"]')};await openBureau('cc_nord');o.labo.tile=await has(page,'#bureau [data-bur="__compte"]');
-await page.evaluate(async()=>{await window.TRACE.paliers.setFeat('comptechantier','socle');});await page.evaluate(()=>window.TRACE.showScreen('home'));await asUser('sophie');await goAffP();o.socle={row:await has(page,'#eq-app [data-act="xgo"][data-v="x:cc:"]')};await openBureau('cc_nord');o.socle.tile=await has(page,'#bureau [data-bur="__compte"]');
-await page.evaluate(async()=>{await window.TRACE.paliers.setFeat('comptechantier','labo');await window.TRACE.paliers.setOn(false);});await page.evaluate(()=>window.TRACE.showScreen('home'));await asUser('sophie');
+await page.evaluate(async()=>{await window.TRACE.paliers.setFeat('comptechantier','labo');});await wait(200);await openBureau('cc_nord');o.labo=await has(page,'#bureau [data-bur="__compte"]');
+await page.evaluate(async()=>{await window.TRACE.paliers.setFeat('comptechantier','socle');});await wait(200);await openBureau('cc_nord');o.socle=await has(page,'#bureau [data-bur="__compte"]');
+await page.evaluate(()=>window.TRACE.showScreen('home'));await asUser('sophie');
 console.log('c12) droits / paliers :',J(o));
-C.c12=!o.pil&&!o.tileKarim&&!o.labo.row&&!o.labo.tile&&o.socle.row&&o.socle.tile;
-/* ── c13 : téléphone 390 / 360 ── */
-const passB=async w=>{await page.setViewportSize({width:w,height:800});await wait(300);await goAffP();await page.evaluate(()=>document.querySelector('#eq-app [data-act="xgo"][data-v="x:cc:"]').click());await wait(300);const r={choix:await noOverflow(page)};await xclick(page,'cc|open|cc_nord');await wait(300);r.compte=await noOverflow(page);
-  r.btn=await page.evaluate(()=>{const L=[...document.querySelectorAll('#eq-app .cc-root .btn, #eq-app .cc-root .chip')].filter(b=>b.offsetParent!==null).map(b=>Math.round(b.getBoundingClientRect().height));return L.length?Math.min(...L):99;});
-  if(w===390){await shot(page,'cc_tel_compte_chantier');await page.evaluate(()=>{const c=[...document.querySelectorAll('#eq-app .cc-card')].find(c=>/Heures par poste/.test(c.textContent));if(c)c.scrollIntoView({block:'start'});});await wait(200);await shot(page,'cc_tel_compte_postes');await page.evaluate(()=>{const c=[...document.querySelectorAll('#eq-app .cc-card')].find(c=>/Bons de commande/.test(c.textContent));if(c)c.scrollIntoView({block:'start'});});await wait(200);await shot(page,'cc_tel_compte_bons');await page.evaluate(()=>{const c=[...document.querySelectorAll('#eq-app .cc-card')].find(c=>/^Dépenses/.test((c.querySelector('h3')||{}).textContent||''));if(c)c.scrollIntoView({block:'start'});});await wait(200);await shot(page,'cc_tel_compte_depenses');}
-  await xclick(page,'cc|per|mois');r.mois=await noOverflow(page);await xclick(page,'cc|per|tout');return r;};
-o={w390:await passB(390),w360:await passB(360)};await page.setViewportSize({width:1366,height:900});await wait(200);await goAffP();await page.evaluate(()=>document.querySelector('#eq-app [data-act="xgo"][data-v="x:cc:"]').click());await wait(300);await xclick(page,'cc|open|cc_nord');o.w1366=await noOverflow(page);
-console.log('c13) largeurs :',J(o));
-C.c13=['w390','w360'].every(k=>o[k].choix&&o[k].compte&&o[k].mois&&o[k].btn>=34)&&o.w1366;
+C.c12=!o.tileKarim&&!o.labo&&o.socle;
 /* ── c15 : hors connexion (personnages de démo) : demande avec photo GARDÉE dans la demande (pas de stockage), traitée par le bureau, rien dans la file d'envoi ── */
-await page.setViewportSize({width:390,height:844});await wait(200);await page.evaluate(()=>window.TRACE.band.setModules(['magasin'])); /* 31/10 : démo sans le module Magasin → « Mes demandes » = demandes à l'encadrement */await asUser('karim');await goMoiSub(page,'Mes demandes');if(!(await has(page,'#eq-app [data-v="dem|new|"]')))await xclick(page,'dem|list|');
+await page.setViewportSize({width:390,height:844});await wait(200);await page.evaluate(()=>{localStorage.removeItem('trace:modAll');window.TRACE.renderHome();}); /* 23/12 : le stock du magasin masqué, comme chez SCR → module Magasin = les demandes */await asUser('karim');await goMoiSub(page,'Mes demandes');if(!(await has(page,'#eq-app [data-v="dem|new|"]')))await xclick(page,'dem|list|');
 await xclick(page,'dem|new|');await setv(page,'#dm-lib','Bâche fictive');await setv(page,'#dm-libq','2');await xclick(page,'dem|libadd|');await xclick(page,'dem|step|2');await setv(page,'#dm-site','cc_nord',['change']);
 await page.setInputFiles('#eq-app input[data-xin="dem|photo"]:not([capture])',{name:'photo-fictive.png',mimeType:'image/png',buffer:PNG});await wait(1500);
 o={thumb:(await page.evaluate(()=>(document.querySelector('#eq-app .dm-ph img')||{}).src||'')).slice(0,15),over:await noOverflow(page)};
 await xclick(page,'dem|send|');await wait(400);
 o.dem=await page.evaluate(()=>window.TRACE.reg.all('magdem').filter(d=>d.byKey==='l:karim').map(d=>{const p=(d.photos||[])[0]||{};return {id:d.id,st:d.statut,circuit:d.circuit,photo:String(p.u||p).slice(0,15),local:!!p.local,site:(d.imputation||{}).id};}));
 o.pend=await page.evaluate(()=>window.TRACE.reg.pending().filter(w=>w.kind==='magdem').length);const IDK=(o.dem[0]||{}).id;
-await asUser('sophie');await goPil();await hubRow(page,'x:dem:file');if(await has(page,'#eq-app [data-v="dem|gback|"]'))await xclick(page,'dem|gback|');o.file=/Karim B\. · Bâche fictive × 2/.test(await ptxt());
+await asUser('sophie');await hubRow(page,'x:dem:file');if(await has(page,'#eq-app [data-v="dem|gback|"]'))await xclick(page,'dem|gback|');o.file=/Karim B\. · Bâche fictive × 2/.test(await ptxt());
 await xclick(page,'dem|gopen|'+IDK);await xclick(page,'dem|liv|'+IDK);await xclick(page,'dem|livok|'+IDK);await wait(300);
 o.after=await page.evaluate(id=>{const d=window.TRACE.reg.get('magdem',id)||{};return {st:d.statut,remis:(d.lignes||[]).map(l=>l.remis),qui:((d.remises||[])[0]||{}).qui};},IDK);
 await asUser('karim');await goMoiSub(page,'Mes demandes');await openDem(page,IDK);o.fiche=/✅ Livrée\./.test(await ptxt());o.pend2=await page.evaluate(()=>window.TRACE.reg.pending().filter(w=>w.kind==='magdem').length);

@@ -7,7 +7,7 @@
 //      ↑ ↓ ✕, impression A4 (5 étapes, cases ☐)
 //  c2  soudeur (téléphone 390) : 📍 Points → le mode opératoire ; « ✓ Fait » sur « Ouvrir V1 » → constat 🔓 au serveur (byKey = lui), fiche ouverte avec la photo
 //      proposée, pastille 🔓 sur le plan, étape suivante « Rincer » ; « Fait » sur Rincer → marque sans constat ; vanne déjà ouverte signalée sur une étape « ouvrir »
-//  c3  chef : Hydro → vanne 1 « 🔓 Ouverte depuis le … par Dominique FICTIF » ; opération du jour sur T1 → alerte « Vanne de coupe OUVERTE » (bloc + carte) ;
+//  c3  chef : Hydro → vanne 1 « 🔓 Ouverte depuis le … par Dominique FICTIF » ; opération du jour sur T1 → alerte « Vanne de coupe ouverte » (bloc + carte) ;
 //      DOE : « Modes opératoires hydrauliques » ; ↶ sur l'étape 1 → constat retiré, vanne sans état ; « Dupliquer pour un autre tronçon »
 //  c4  390 px : aucun débordement ; c5 : zéro erreur console
 import { chromium } from 'playwright';
@@ -74,7 +74,7 @@ const glyphs=page=>page.evaluate(()=>Object.fromEntries([...document.querySelect
 const toast=page=>page.evaluate(()=>(document.getElementById('toast')||{}).textContent||'');
 
 const scrollTo=async(pg,sel)=>{await pg.evaluate(sel=>{const el=document.querySelector(sel);if(el)el.scrollIntoView({block:'start'});},sel);await pg.waitForTimeout(250);}; /* captures : le bloc est sous le pli */
-const tabHydro=pg=>pg.evaluate(()=>{window.TRACE.state.tab='hydro';window.TRACE.renderAll();});
+const tabHydro=pg=>pg.evaluate(()=>{window.TRACE.state.tab='hydro';window.TRACE.renderAll();const b=document.querySelector('#hyNav [data-ptgo=real]');if(b)b.click();}); /* 23/12 : l'onglet est en parties ; vannes et étapes sont dans « Réaliser » */
 const hyTxt=pg=>pg.evaluate(()=>document.getElementById('hydro').textContent.replace(/\s+/g,' '));
 const VK='L1|vanne@20.0',VK2='L1|vanne@70.0';
 // ══ c1 · chef (PC) : chantier, coupe sur la vanne 1, bloc Vannes, mode opératoire de rinçage composé, impression
@@ -86,10 +86,10 @@ const CID=await page.evaluate(()=>window.MAQ.state.siteRef&&window.MAQ.state.sit
 await page.goto(BASE+'/index.html');await page.waitForTimeout(1500);await openSite(page,CID);
 let out={cid:CID,srv:!!SITES[CID]};
 /* coupe de sectorisation sur la vanne 1 + rinçage coché (comme ✂ Sectoriser sur le plan) */
-out.cut=await page.evaluate(()=>{const T=window.TRACE;const h=T.hydro.of();h.prest.rincage=true;h.cuts.push({line:'L1',m:20});T.hydro.save();T.state.tab='hydro';T.renderAll();const H=T.hydro.build();return {valve:H.cuts[0]&&H.cuts[0].valve,tr:H.troncons.length};});
+out.cut=await page.evaluate(()=>{const T=window.TRACE;const h=T.hydro.of();h.prest.rincage=true;h.cuts.push({line:'L1',m:20});T.hydro.save();T.state.tab='hydro';T.renderAll();const b=document.querySelector('#hyNav [data-ptgo=real]');if(b)b.click();const H=T.hydro.build();return {valve:H.cuts[0]&&H.cuts[0].valve,tr:H.troncons.length};});
 await page.waitForTimeout(400);
-out.bloc=await page.evaluate(()=>{const el=document.getElementById('hydro');const t=el.textContent.replace(/\s+/g,' ');const i=t.indexOf('2 bis');const h3=[...el.querySelectorAll('h3')].map(x=>x.textContent.replace(/\s+/g,' ').trim().slice(0,30));
-  return {txt:t.slice(i,i+330),rows:[...el.querySelectorAll('.pt-vannes .pt-row')].map(r=>r.dataset.pt),pv:el.querySelectorAll('.pt-pv .pt-row').length,pvOpen:!!(el.querySelector('.pt-pv')&&el.querySelector('.pt-pv').open),order:h3,modop:!!el.querySelector('.pt-modop'),tools:el.querySelectorAll('.pt-tools [data-pact=h-add]').length,hyTr:el.querySelectorAll('.hyTr').length,chips:el.querySelectorAll('.hyChip').length};});
+out.bloc=await page.evaluate(()=>{const el=document.getElementById('hydro');const t=el.textContent.replace(/\s+/g,' ');const i=0;const h3=[...el.querySelectorAll('h3')].map(x=>x.textContent.replace(/\s+/g,' ').trim().slice(0,30));
+  return {txt:t.slice(i,i+900),rows:[...el.querySelectorAll('.pt-vannes .pt-row')].map(r=>r.dataset.pt),pv:el.querySelectorAll('.pt-pv .pt-row').length,pvOpen:!!(el.querySelector('.pt-pv')&&el.querySelector('.pt-pv').open),order:h3,modop:!!el.querySelector('.pt-modop'),tools:el.querySelectorAll('.pt-tools [data-pact=h-add]').length,hyTr:el.querySelectorAll('.hyTr').length,chips:el.querySelectorAll('.hyChip').length};});
 await scrollTo(page,'#hydro .pt-vannes');await shot(page,'ph_pc_1_hydro_vannes');
 /* composer : fenêtres « + Ouvrir une vanne » (V1), « + Opération » (rincer T1, consigne), « + Fermer » (V1), « + Ouvrir » (V2), « + Note » */
 const add=async(type,fn)=>{await page.evaluate(t=>document.querySelector(`#hydro [data-pact=h-add][data-v="${t}"]`).click(),type);await page.waitForTimeout(250);const r=await page.evaluate(fn);await page.evaluate(()=>document.getElementById('pm-ok').click());await page.waitForTimeout(350);return r;};
@@ -118,8 +118,8 @@ await page.evaluate(k=>document.querySelector(`#hydro .pt-vannes [data-pact=goto
 out.goto=await page.evaluate(k=>{const T=window.TRACE;return {tab:T.state.tab,sel:T.state.sel&&T.state.sel.pt,show:document.getElementById('sheet').classList.contains('show')};},VK2);
 await page.evaluate(()=>window.TRACE.closeSheet());
 console.log('c1) chef : Hydro, vannes, mode opératoire :',JSON.stringify(out));
-C.c1=out.srv&&out.cut.valve==='V1'&&out.cut.tr===2&&/2 vannes · 2 sans état/.test(out.bloc.txt)&&/✂ coupe de sectorisation : T1 \| T2/.test(out.bloc.txt)&&out.bloc.rows.join('|')===VK+'|'+VK2&&out.bloc.pv===2&&!out.bloc.pvOpen&&out.bloc.modop&&out.bloc.tools===6&&out.bloc.hyTr===4&&out.bloc.chips===1
-  &&out.bloc.order.findIndex(x=>/2 bis/.test(x))>out.bloc.order.findIndex(x=>/2 · Sectorisation/.test(x))&&out.bloc.order.findIndex(x=>/2 ter/.test(x))<out.bloc.order.findIndex(x=>/3 · Calendrier/.test(x))
+C.c1=out.srv&&out.cut.valve==='V1'&&out.cut.tr===2&&/2 sans état/.test(out.bloc.txt)&&/✂ coupe de sectorisation : T1 \| T2/.test(out.bloc.txt)&&out.bloc.rows.join('|')===VK+'|'+VK2&&out.bloc.pv===2&&!out.bloc.pvOpen&&out.bloc.modop&&out.bloc.tools===6
+  &&out.bloc.order.join('|')==="Les vannes|Les étapes|Les fiches d'essai"
   &&out.modal.show&&out.modal.picks.length===2&&/Vanne DN100 · PK 20 · Rue Fictive/.test(out.modal.picks[0])&&out.modal.tron&&/Choisis l'opération/.test(out.refus)
   &&out.steps.data.join('|')==='ouvrir:'+VK+':-:|op:rincer:0:|fermer:'+VK+':-:|ouvrir:'+VK2+':-:|note::-:'&&out.steps.ui[0]==='🔓 Ouvrir — Vanne DN100 · PK 20'&&out.steps.ui[1]==='🌊 Rincer — Tronçon 1 — Rue Fictive'&&out.steps.ui[2]==='🔒 Fermer — Vanne DN100 · PK 20'&&out.steps.ui[4]==='📝 prévenir l\'exploitant fictif'&&out.steps.next===out.steps.ui[0]&&/Fait : 0 \/ 5/.test(out.steps.prog)&&out.srvModop===5
   &&out.moved==='op>ouvrir>fermer>ouvrir>note'&&out.back==='ouvrir>op>fermer>ouvrir>note'&&out.del===4
@@ -154,11 +154,11 @@ await ctx.close();
 // ══ c3 · chef : états dans Hydro, alerte vanne de coupe ouverte (bloc + carte), DOE, ↶, duplication
 ({ctx,page}=await mkCtx(CHEF,{width:1366,height:900}));
 await openSite(page,CID);await tabHydro(page);await page.waitForTimeout(500);
-out={v1:await page.evaluate(k=>{const r=document.querySelector(`#hydro .pt-vannes .pt-row[data-pt="${k}"]`);return r?r.textContent.replace(/\s+/g,' '):'';},VK),cnt:(await hyTxt(page)).match(/2 vannes · \d sans état/)};
-out.alert0=/Vanne de coupe OUVERTE/.test(await hyTxt(page));
+out={v1:await page.evaluate(k=>{const r=document.querySelector(`#hydro .pt-vannes .pt-row[data-pt="${k}"]`);return r?r.textContent.replace(/\s+/g,' '):'';},VK),cnt:(await hyTxt(page)).match(/(\d ouvertes?) · (\d fermées?)( · \d sans état)?/)};
+out.alert0=/Vanne de coupe ouverte/.test(await hyTxt(page));
 /* opération du jour sur T1 (calendrier) → la vanne 1 (ouverte) isole T1 : alerte en clair, et sur la carte */
 await page.evaluate(()=>{const T=window.TRACE;const h=T.hydro.of();const d=new Date();const iso=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');h.cal.push({op:'rincage',t:0,d:iso});T.hydro.save();T.renderAll();});await page.waitForTimeout(700);
-out.alert=await page.evaluate(()=>{const T=window.TRACE;const el=document.getElementById('hydro');const cs=T.ptseq.modop.cut(T.hydro.build().cuts[0]);return {bloc:/Vanne de coupe OUVERTE/.test(el.textContent),map:(document.querySelector('#hyOv')||{innerHTML:''}).innerHTML.includes('vanne OUVERTE'),glyph:(document.querySelector('#hyOv')||{innerHTML:''}).innerHTML.includes('vanne V1 🔓'),cs};});
+out.alert=await page.evaluate(()=>{const T=window.TRACE;const el=document.getElementById('hydro');const cs=T.ptseq.modop.cut(T.hydro.build().cuts[0]);return {bloc:/Vanne de coupe ouverte/.test(el.textContent),map:(document.querySelector('#hyOv')||{innerHTML:''}).innerHTML.includes('vanne OUVERTE'),glyph:(document.querySelector('#hyOv')||{innerHTML:''}).innerHTML.includes('vanne V1 🔓'),cs};});
 await scrollTo(page,'#hydro .pt-vannes');await shot(page,'ph_pc_3_alerte_vanne_ouverte');
 if(SHOTS){await page.evaluate(()=>{const b=document.querySelector('#hydroMap .hyCtl [data-a="fit"]');if(b)b.click();});await page.waitForTimeout(500);await scrollTo(page,'#hydroMap');await shot(page,'ph_pc_3b_carte_hydro_alerte');
   const prHtml=await page.evaluate(()=>window.TRACE.ptseq.modop.printHTML('rincage'));await ctx.route(u=>u.href===BASE+'/_modop_pa.html',r=>r.fulfill({status:200,contentType:'text/html; charset=utf-8',body:prHtml}));const pp=await ctx.newPage();await pp.setViewportSize({width:1000,height:1100});await pp.goto(BASE+'/_modop_pa.html');await pp.waitForTimeout(500);await shot(pp,'ph_pc_5_impression_mode_operatoire');await pp.close();}
@@ -166,14 +166,14 @@ if(SHOTS){await page.evaluate(()=>{const b=document.querySelector('#hydroMap .hy
 out.doe=await page.evaluate(()=>{const T=window.TRACE;const D=T.doe.data();const h=T.doe.carnet(D,{all:true});return {sec:/Modes opératoires hydrauliques/.test(h),title:/Rinçage dynamique — 2 \/ 5 étapes faites/.test(h),who:(h.match(/Dominique FICTIF/g)||[]).length>=2,pts:D.points.length};});
 /* ↶ sur l'étape 1 (chef) → constat retiré, vanne 1 sans état ; duplication des étapes du tronçon 1 vers le tronçon 2 */
 await page.evaluate(()=>document.querySelector('#hydro .pt-modop .pt-step [data-pact=h-undone]').click());await page.waitForTimeout(600);await flushed(page);
-out.undo={srvDel:!!(REG['pteq|'+rO.id]&&REG['pteq|'+rO.id].data.deleted),step:pteq().some(r=>r.step===STEPS[0].id)?'encore':null,v1:await page.evaluate(k=>document.querySelector(`#hydro .pt-vannes .pt-row[data-pt="${k}"]`).textContent.replace(/\s+/g,' '),VK),alert:/Vanne de coupe OUVERTE/.test(await hyTxt(page))};
+out.undo={srvDel:!!(REG['pteq|'+rO.id]&&REG['pteq|'+rO.id].data.deleted),step:pteq().some(r=>r.step===STEPS[0].id)?'encore':null,v1:await page.evaluate(k=>document.querySelector(`#hydro .pt-vannes .pt-row[data-pt="${k}"]`).textContent.replace(/\s+/g,' '),VK),alert:/Vanne de coupe ouverte/.test(await hyTxt(page))};
 await page.evaluate(()=>document.querySelector('#hydro [data-pact=h-tron][data-v="0"]').click());await page.waitForTimeout(300);
 out.dup=await page.evaluate(()=>{const el=document.getElementById('hydro');const shown=el.querySelectorAll('.pt-modop .pt-step').length;const b=el.querySelector('[data-pact=h-dup]');if(!b)return {shown,btn:false};b.click();return {shown,btn:true};});await page.waitForTimeout(300);
 await page.evaluate(()=>{document.getElementById('pm-tron').value='1';document.getElementById('pm-ok').click();});await page.waitForTimeout(1700);await flushed(page);
 out.dup.after=await page.evaluate(()=>{const st=window.TRACE.hydro.of().modop.rincage;const mk=window.TRACE.ptseq.modop.marks();return {n:st.length,t2:st.filter(s=>s.tron===1).map(s=>s.type+':'+(mk[s.id]?'fait':'')),view:[...document.querySelectorAll('#hydro .pt-modop .pt-step')].length,srvN:0};});out.dup.after.srvN=(SITES[CID].data.hydro.modop.rincage||[]).length;
 await scrollTo(page,'#hydro .pt-modop');await shot(page,'ph_pc_4_duplique_t2');
 console.log('c3) chef : états, alerte, DOE, annulation, duplication :',JSON.stringify(out));
-C.c3=/🔓 Ouverte depuis le \d\d\/\d\d \d\d:\d\d par Dominique FICTIF/.test(out.v1)&&/✂ coupe de sectorisation : T1 \| T2/.test(out.v1)&&out.cnt&&/2 vannes · 0 sans état/.test(out.cnt[0])&&!out.alert0
+C.c3=/🔓 Ouverte depuis le \d\d\/\d\d \d\d:\d\d par Dominique FICTIF/.test(out.v1)&&/✂ coupe de sectorisation : T1 \| T2/.test(out.v1)&&out.cnt&&/2 ouvertes · 0 fermée/.test(out.cnt[0])&&!out.cnt[3]&&!out.alert0
   &&out.alert.bloc&&out.alert.map&&out.alert.glyph&&out.alert.cs&&out.alert.cs.alert&&out.alert.cs.etat==='ouverte'&&/en cours sur T1/.test(out.alert.cs.txt)
   &&out.doe.sec&&out.doe.title&&out.doe.who&&out.doe.pts===2
   &&out.undo.srvDel&&out.undo.step===null&&/état non renseigné/.test(out.undo.v1)&&!out.undo.alert

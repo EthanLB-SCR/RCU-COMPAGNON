@@ -99,17 +99,17 @@ for(const P of [Cp,Ch,Co])await home(P.page,'htHome');
 
 // ── 1) POINTAGE → VALIDATION : Bruno pointe sa journée (début, pause, reprise, fin) → le chef voit « 1 pointage à valider » sans recharger → le lien mène à la
 //       validation → il valide → Bruno voit « validée » ; la conductrice ne le voit qu'APRÈS le chef (2e étape) → elle valide → Bruno voit « Validé par le conducteur »
-let out={card0:await Cp.page.evaluate(()=>!!document.querySelector('#eq-app [data-act=pointer][data-v=start]'))};
-for(const k of ['start','pause','resume','end'])await tapAct(Cp.page,'pointer',k,350);
+await tap(Cp.page,'[data-act=ptopen]',400); /* 23/12 : le pointage s'ouvre en plein écran */let out={card0:await Cp.page.evaluate(()=>!!document.querySelector('#pt-hors [data-act=pointer][data-v=start]'))};
+for(const k of ['start','pause','resume','end'])await tap(Cp.page,'#pt-hors [data-act=pointer][data-v='+k+']',1000);
 await W(Cp.page,1200);const PK=COMP.email+'|'+TODAY;out.srv=PTS[PK]&&{st:PTS[PK].status,ev:PTS[PK].events.map(e=>e.t).join(),site:PTS[PK].site};
-out.cardFin=await Cp.page.evaluate(()=>{const c=document.querySelector('#eq-app .ptc');return c?c.textContent.replace(/\s+/g,' '):'';});
+out.cardFin=await Cp.page.evaluate(()=>{const c=document.querySelector('#pt-hors .ptc');return c?c.textContent.replace(/\s+/g,' '):'';});
 out.chefSeen=await until(Ch.page,()=>[...document.querySelectorAll('#eq-app [data-act=notif]')].map(x=>x.textContent.replace(/\s+/g,' ')).find(t=>/pointage.* à valider/.test(t))||null);
-out.condAvant=(await notifs(Co.page)).filter(t=>/pointage.* à valider/.test(t)); /* 08/12 (lot C, Ethan L18) : le conducteur peut valider sans le visa du chef → il le voit tout de suite (avant : pas avant le chef) */
+await until(Co.page,()=>[...document.querySelectorAll('#eq-app [data-act=notif]')].some(x=>/pointage.* à valider/.test(x.textContent))||null); /* 23/12 : sa page relit le serveur à son rythme : on lui laisse le temps */out.condAvant=(await notifs(Co.page)).filter(t=>/pointage.* à valider/.test(t)); /* 08/12 (lot C, Ethan L18) : le conducteur peut valider sans le visa du chef → il le voit tout de suite (avant : pas avant le chef) */
 out.chefLink=await clickNotif(Ch.page,/pointage.* à valider/);await W(Ch.page,600);
 out.chefLanded=await Ch.page.evaluate(k=>({tab:window.TRACE.state.homeTab,btn:!!document.querySelector(`#eq-app [data-act=valider][data-v="${k}"]`),head:((document.querySelector('#eq-app .card h3')||{}).textContent||'').replace(/\s+/g,' ')}),PK);
 await tapAct(Ch.page,'valider',PK,800);await W(Ch.page,1200);out.srv2=PTS[PK]&&{st:PTS[PK].status,val:(PTS[PK].val||[]).map(v=>v.by)};
 await home(Ch.page,'htHome');out.chefApres=(await notifs(Ch.page)).filter(t=>/pointage.* à valider/.test(t));
-out.compVal=await until(Cp.page,()=>{const c=document.querySelector('#eq-app .ptc');const t=c?c.textContent.replace(/\s+/g,' '):'';return /validée/.test(t)?t:null;});
+out.compVal=await until(Cp.page,()=>{const c=document.querySelector('#pt-hors .ptc');const t=c?c.textContent.replace(/\s+/g,' '):'';return /validée/.test(t)?t:null;});
 out.condSeen=await until(Co.page,()=>[...document.querySelectorAll('#eq-app [data-act=notif]')].map(x=>x.textContent.replace(/\s+/g,' ')).find(t=>/pointage.* à valider/.test(t))||null);
 await home(Co.page,'htEq');out.condHub=await Co.page.evaluate(()=>{const k=[...document.querySelectorAll('#eq-app .eq-kpi')].find(x=>/pointages à valider/.test(x.textContent));const r=[...document.querySelectorAll('#eq-app .ac-row')].find(x=>/Pointages à valider/.test(x.textContent));return {kpi:k?k.textContent.replace(/\s+/g,' ').trim():'',row:r?r.textContent.replace(/\s+/g,' ').trim():''};}); /* compteurs du hub Équipes */
 await home(Co.page,'htHome');out.condTous=(await notifs(Co.page)).filter(t=>/pointage/.test(t));out.condLink=await clickNotif(Co.page,/pointage.* à valider/);await W(Co.page,600);

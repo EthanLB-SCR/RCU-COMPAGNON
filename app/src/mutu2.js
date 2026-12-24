@@ -105,7 +105,7 @@ export function mvStockView(s){if(!s||!mvSep('fourniture'))return s;const net=cu
   const okLiv=new Set((s.livs||[]).filter(v=>v&&livAff(v)===sel).map(v=>v.id));
   return Object.assign({},s,{livs:(s.livs||[]).filter(v=>v&&okLiv.has(v.id)),lots:(s.lots||[]).filter(l=>l&&(l.aff?String(l.aff)===sel:(l.liv?okLiv.has(l.liv):sel===origOf(net)))),takes:(s.takes||[]).filter(t=>t&&mvRecAff(t,[t.line],net)===sel)});}
 /* ═════════ 4 · SÉLECTEUR EN TÊTE D'UN DOSSIER SÉPARÉ, CARTE DU BUREAU ═════════ */
-const HOST={liste:'view-liste',recap:'view-recap',export:'view-export',ts:'view-ts',fourniture:'view-fourniture',phasage:'view-phasage',hydro:'view-hydro',bouclage:'view-bouclage',conv:'view-conv'};
+const HOST={recap:'view-recap',export:'view-export',ts:'view-ts',fourniture:'view-fourniture',phasage:'view-phasage',hydro:'view-hydro',bouclage:'view-bouclage',conv:'view-conv'};
 const SIMPLE='Ce dossier est rangé par affaire : choisis celle de ton travail.';
 function sentence(net,tab,sel){const lab=labOf(net,sel);const n=sel?' ('+sel+')':'';
   if(tab==='ts'){const M=sel===origOf(net)?net.marche:(net.marchesAff&&net.marchesAff[sel]);return `🔗 Chantier partagé : modifications et marché de l'affaire <b>${esc(lab)}</b>${esc(n)} seulement${M&&M.at?' — marché figé le '+esc(dFR(M.at)):''}. Jamais de TS d'une affaire sur l'autre.`;}
@@ -118,7 +118,7 @@ function barHTML(net,tab){let L=[];try{L=H.labelsOf(net);}catch(e){L=[];}const s
 /* après chaque rendu du chantier (renderAll) : sélecteurs des dossiers séparés (posés AU-DESSUS du contenu de l'onglet : un re-rendu de l'onglet ne les efface pas), carte du Bureau */
 export function mvAfterRender(){try{if(!A)return;const net=curNet();const on=A.state.screen==='site'&&!!net&&isMutu(net);
   Object.entries(HOST).forEach(([tab,hid])=>{const host=document.getElementById(hid);if(!host)return;let bar=null;for(const ch of host.children){if(ch.classList&&ch.classList.contains('mv-sel')){bar=ch;break;}}
-    if(!(on&&partOf(net,tab)==='separe')){if(bar)bar.remove();return;}
+    if(!(on&&partOf(net,tab)==='separe'&&(tab!=='fourniture'||['cmd','liv'].includes(A.state.matPart)))){if(bar)bar.remove();return;} /* 23/12 : dans « Fournitures et stock », seules les commandes et les camions à prévoir sont par affaire (le stock, lui, est commun) */
     if(!bar){bar=document.createElement('div');bar.className='mv-sel';bar.dataset.mvtab=tab;bar.setAttribute('role','group');bar.setAttribute('aria-label','Affaire montrée par ce dossier');host.insertBefore(bar,host.firstChild);
       bar.addEventListener('click',e=>{const g=e.target.closest('[data-mvgear]');if(g){const n=curNet();if(n)mvOpenPartage(n.id,{from:'onglet'});return;}const b=e.target.closest('[data-mvaff]');if(b)mvSetSel(b.dataset.mvaff);});}
     const html=barHTML(net,tab);if(bar.innerHTML!==html)bar.innerHTML=html;});
@@ -167,5 +167,7 @@ async function savePartage(id,map,nom){if(busy)return {ok:false,why:'un enregist
     try{const mt=(A.state.serverMetas||[]).find(x=>x.id===id);if(mt){mt.name=base.name;if(base.updated_at)mt.updated_at=base.updated_at;}if(A.addSiteOption&&A.SITES[id])A.addSiteOption(A.SITES[id]);}catch(e){}
     return {ok:true,sep:MV_PARTS.filter(p=>p[3]&&partOf(base,p[0])==='separe').map(p=>p[0])};}
   catch(e){console.warn(e);return {ok:false,why:(e&&e.message)||String(e)};}finally{busy=false;}}
+/** 23/12 : seulement le nom du chantier fusionné (le réglage commun / séparé reste tel quel) */
+export function mvRename(id,nom){const net=(A&&A.SITES&&A.SITES[id])||curNet();const cur=(net&&net.mutu&&net.mutu.partage)||{};return savePartage(id,cur,nom);}
 /* ═════════ 6 · TESTS ═════════ */
 export function mvTestApi(){return {sel:()=>mvSel(),setSel:a=>mvSetSel(a),sep:t=>mvSep(t),part:t=>{const n=curNet();return n?partOf(n,t):null;},operator:()=>mvOperator(),canSet:()=>mvCanSet(),tag:t=>mvTag(t),open:id=>mvOpenPartage(id),save:(id,map,nom)=>savePartage(id,map,nom),parts:()=>MV_PARTS.map(p=>p.slice())};}

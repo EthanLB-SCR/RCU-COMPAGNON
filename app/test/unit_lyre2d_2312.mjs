@@ -1,0 +1,20 @@
+// unit_lyre2d_2312.mjs — 23/12/2026 : le dessin d'une lyre verticale (src/lyre2d.js), sans navigateur. Pièces FICTIVES.
+//  u1 groupes : les 4 coudes repérés, soudures rangées par tronçon (avant, jambe, fond, jambe, après) ; une lyre incomplète (coupée) est ignorée
+//  u2 soudures cachées sur le plan = jambes + fond seulement ; pièces sans étiquette = du 1er au 4e coude
+//  u3 vignette : 2 conduites, chaque soudure une fois, cotes vraies (hauteur, longueur), avancement ; passage : angle écrit ; vers le haut : le fond est au-dessus
+//  u4 placement : côté libre, jamais sur une vignette déjà posée, trait de rappel au bord de la vignette ; plus de place → rien
+//  u5 en grand : un profil par conduite, tous les numéros
+import * as L from '../src/lyre2d.js';
+const C={};const J=x=>JSON.stringify(x);
+const lyre=(id,dir,A,extra)=>{const v=k=>({kind:'bend',lyreV:{id,k,H:1.6,W:6,dir,A}});return [v(1),...(extra||[]),v(2),{kind:'tube',lv:{id,part:'dos'}},v(3),...(extra||[]),v(4)];};
+const T={kind:'tube'};const els=[T,...lyre('a','down'),T,T,...lyre('b','up',45,[{kind:'tube'}]),T];
+const G=L.lyGroupes(els);C.u1=G.length===2&&G[0].id==='a'&&G[0].vert&&J(G[0].w)===J({pre:[0],j1:[1],fond:[2,3],j2:[4],post:[5]})&&G[1].dir==='up'&&!G[1].vert&&G[1].w.j1.length===2&&L.lyGroupes(els.slice(3)).length===1&&L.lyGroupes(null).length===0;if(!C.u1)console.log('u1',J(G));
+const H=[...L.lyCachees(els)],P=[...L.lyPieces(els)];C.u2=J(H.slice(0,4).sort((a,b)=>a-b))===J([1,2,3,4])&&!H.includes(0)&&!H.includes(5)&&P.includes(1)&&P.includes(5)&&!P.includes(0)&&!P.includes(6);if(!C.u2)console.log('u2',J(H),J(P));
+const sou=c=>i=>({fill:'#fff',titre:c+i,attr:`data-t="${c}${i}"`});const V=L.lyVignette({A:{g:G[0],sou:sou('A')},R:{g:G[0],sou:sou('R')}},{fait:3,tot:12});const at=(V.svg.match(/data-t="[AR]\d+"/g)||[]);const V2=L.lyVignette({A:{g:G[1],sou:sou('A')}});
+const y=d=>{const m=/class="lyU" data-c="A" d="M([\d.-]+) ([\d.-]+)L([\d.-]+) ([\d.-]+)Q([\d.-]+) ([\d.-]+)/.exec(d);return m?+m[2]:null;};const fond=d=>{const m=/class="lyU" data-c="A" d="([^"]+)"/.exec(d);const n=m[1].match(/-?[\d.]+ -?[\d.]+/g).map(s=>+s.split(' ')[1]);return [Math.min(...n),Math.max(...n)];};
+C.u3=at.length===12&&new Set(at).size===12&&/↕ 1,6 m/.test(V.svg)&&/↔ 6 m/.test(V.svg)&&/3 \/ 12/.test(V.svg)&&(V.svg.match(/class="lyU"/g)||[]).length===2&&V.w<240&&V.h<150&&/coudes 45°/.test(V2.svg)&&/Passage ↑/.test(V2.svg)&&fond(V.svg)[1]>y(V.svg)+20&&fond(V2.svg)[0]<y(V2.svg)-20&&!/NaN|undefined/.test(V.svg+V2.svg);if(!C.u3)console.log('u3',at.length,V.w,V.h,V.svg.slice(0,300));
+const base={x:50,y:50,th:0,w:180,h:110,k:20,dmin:2,occ:[],lignes:[[[0,50],[100,50]]]};const p1=L.lyPlacer(base);const p2=L.lyPlacer({...base,occ:[p1.R]});const p3=L.lyPlacer({...base,lignes:[[[0,50],[100,50]],[[0,45],[100,45]]]});const bouche=L.lyPlacer({...base,occ:[[-1000,-1000,1000,1000]]});const pb=L.lyPlacer({...base,th:Math.PI/4});const surBord=(p)=>Math.abs(p.bx-p.R[0])<1e-6||Math.abs(p.bx-p.R[2])<1e-6||Math.abs(p.by-p.R[1])<1e-6||Math.abs(p.by-p.R[3])<1e-6;
+C.u4=p1.R[3]<50&&p2.R[1]>50&&p3.R[1]>50&&bouche===null&&[p1,p2,p3,pb].every(surBord)&&!/NaN/.test(L.lyPoser(V,p1,50,50,20,'x',''));if(!C.u4)console.log('u4',J(p1),J(p2),J(p3),J(bouche),J(pb));
+const g=L.lyGrand({A:{g:G[0],sou:i=>({num:'S-'+i,fill:'#999'})},R:{g:G[0],sou:i=>({num:'R-'+i,fill:'#999'})}});C.u5=(g.match(/class="lyG"/g)||[]).length===2&&['S-0','S-1','S-2','S-3','S-4','S-5','R-0','R-5'].every(n=>g.includes('>'+n+'<'))&&/Aller/.test(g)&&/Retour/.test(g)&&!/NaN|undefined/.test(g);
+C.u6=L.lyCourt(G[0])==='Lyre ↓ 1,6 m'&&/^Lyre verticale : la conduite descend de 1,6 m, 6 m au fond$/.test(L.lyLong(G[0]))&&/monte de 1,6 m \(coudes 45°\), 6 m en haut/.test(L.lyLong(G[1]))&&/lyX/.test(L.lySigne(G[0],[{x:0,y:0,th:0,A:[0,-.2],R:[0,.2]}],{e:.4,k:40,cas:.25}))&&/lyPt/.test(L.lySigne({...G[1],vert:true},[{x:0,y:0,th:0,A:[0,-.2],R:[0,.2]}],{e:.4,k:40,cas:.25}));
+console.log('RÉSULTATS',J(C));const ko=Object.entries(C).filter(([,v])=>!v).map(([k])=>k);console.log(ko.length?'RESULTAT: ECHEC '+ko.join(','):'RESULTAT: TOUT VERT');process.exit(ko.length?1:0);

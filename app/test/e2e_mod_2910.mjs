@@ -51,7 +51,7 @@ await page.click('#svGo');await wait(1500);await page.selectOption('#roleSel','e
 await page.evaluate(()=>{const T=window.TRACE;const l=T.lines.L1;const cd=l.cond.A;const j=cd.joints.find(x=>{const e=cd.els[x.idx];return e&&e.m1>300&&e.m1<330;});j.extru={cause:'angle',by:'test',at:new Date().toISOString()};T.renderAll();});await wait(300);
 o=await dump();const v2=E.filter(e=>e.v===2).length;const vanne=o.els.find(e=>e.k==='valve'),extru=o.els.find(e=>e.kind==='extru');const nEls=o.n;console.log('c2) versions :',J({n:o.n,v:o.els.map(e=>e.v),free:o.free,sum:o.sum,d:o.d,vanne:vanne&&vanne.q,adj:o.els.filter(e=>e.kind==='adj').map(e=>e.lab)}));
 C.c2=!!vanne&&vanne.v===3&&vanne.s>0&&vanne.dn===150&&vanne.q.vannes===2&&!!extru&&extru.v===3&&extru.q.extru===1 /* l'extrusion arrive après la version 3 sans nouvel enregistrement du traceur : version 3 */&&o.els.filter(e=>e.v===2).length>=12&&o.sum.soud===o.d.soud;
-await page.evaluate(()=>{const T=window.TRACE;T.state.tab='ts';T.renderAll();});await wait(400);
+await page.evaluate(()=>{const T=window.TRACE;T.state.tab='ts';T.renderAll();document.querySelector('#tsview [data-mod="reg"]').click();});await wait(400); /* 23/12 : l'ancien mode est dans ⚙ Réglages */
 await page.evaluate(()=>{const b=document.querySelector('#tsview [data-mod="adv"]');if(b&&!document.querySelector('#tsview .mdAdv'))b.click();});await wait(300); /* 31/10 (lot MD) : l'ancien mode « attribuer par éléments » est replié dans « Avancé » (par défaut tout est compris) */
 o=await page.evaluate(()=>{const v=document.getElementById('tsview');const sp=s=>String(s||'').replace(/\s+/g,' ').trim();return {chips:[...v.querySelectorAll('.mdVers .chip')].map(x=>sp(x.textContent)),todo:sp((v.querySelector('h4.mdH')||{}).textContent),grp:[...v.querySelectorAll('.mdGrp')].map(x=>sp(x.textContent)),rows:v.querySelectorAll('.mdRow').length,start:!!v.querySelector('[data-mod="start"]'),old:!!v.querySelector('.tsCard, [data-tsmap], [data-tsgrp]'),badge:(document.querySelector('#tabbar [data-tab=ts] .tsBadge')||{}).textContent};});
 await shot('2_onglet');console.log('c2) onglet :',J(o));console.log('   c2 parts :',J({a:!!vanne&&vanne.v===3&&vanne.s>0&&vanne.dn===150&&vanne.q.vannes===2,b:!!extru&&extru.v===3&&extru.q.extru===1,c:o.chips.length>=2&&/Version 2/.test(o.chips[0])&&/Version 3/.test(o.chips[1]),d:/À attribuer/.test(o.todo)&&o.grp.length===2&&/Tout prendre/.test(o.grp[0]),e:o.rows,f:o.start&&!o.old,g:+o.badge}));
@@ -74,7 +74,7 @@ o=await page.evaluate(()=>{const T=window.TRACE;const Mo=T.mod.of();const m=Mo.i
 console.log('c4) modif :',J(o));
 const qv=Object.values(o.m?o.m.q:{});
 C.c4=o.n===1&&!!o.m&&o.m.n===1&&o.m.els===v2&&o.m.devis==='DEV-2026-046'&&o.m.by&&o.m.at&&qv.length>=10&&qv.filter(x=>x==='propose').length>=7&&Object.entries(o.m.q).filter(([k])=>k.startsWith('soud|')).every(([,v])=>v==='forfait')&&o.m.q['reduc|150']==='note'&&o.free===2&&o.sel===0&&/n°1/.test(o.note)&&o.badges>=3&&o.seen>=o.m.els;
-await page.evaluate(()=>{const T=window.TRACE;T.state.tab='ts';T.renderAll();});await wait(300);
+await page.evaluate(()=>{const T=window.TRACE;T.state.tab='ts';T.mod.api().tsGo('suivi');});await wait(300);
 o=await page.evaluate(()=>{const v=document.getElementById('tsview');const sp=s=>String(s||'').replace(/\s+/g,' ').trim();const c=v.querySelector('.mdCard');return {card:!!c,hd:sp((c&&c.querySelector('.mdHd')||{}).textContent),meta:sp((c&&c.querySelector('.mdMeta')||{}).textContent),chips:[...(c?c.querySelectorAll('.mdChip'):[])].map(x=>sp(x.textContent)),recap:sp((v.querySelector('.mdRecap')||{}).textContent),todo:sp((v.querySelector('h4.mdH')||{}).textContent)};});
 await shot('4_carte');console.log('c4) carte :',J(o));
 C.c4=C.c4&&o.card&&/n°1/.test(o.hd)&&/Suppression antenne A/.test(o.hd)&&/DEV-2026-046/.test(o.hd)&&/créée le/.test(o.meta)&&/Version 3/.test(o.meta)&&o.chips.includes('TS proposé')&&o.chips.includes('Compris')&&o.chips.includes('Pour mémoire')&&/TS proposé/.test(o.recap)&&!/À attribuer/.test(o.recap)&&/(Non rangés dans une modif|À attribuer).*2/.test(o.todo); /* 31/10 (lot MD) : le récap n'a plus de colonne « à attribuer » (ce qui n'est pas rangé est compris) */
@@ -89,7 +89,7 @@ o=await page.evaluate(()=>{const T=window.TRACE;const Mo=T.mod.of();return {n:Mo
 console.log('c5) modif 2 :',J(o));C.c5=c5a&&o.n===2&&!!o.m2&&o.m2.n===2&&o.m2.els===2&&o.m2.devis===''&&Object.values(o.m2.q).every(x=>x==='forfait')&&o.free===0;
 await page.evaluate(()=>window.TRACE.mod.end());await wait(300);
 /* ── c6) modifier n°1 (pré-rempli), retirer un élément ; supprimer n°2 */
-await page.evaluate(()=>{const T=window.TRACE;T.state.tab='ts';T.renderAll();});await wait(300);
+await page.evaluate(()=>{const T=window.TRACE;T.state.tab='ts';T.mod.api().tsGo('suivi');});await wait(300);
 await page.evaluate(()=>document.querySelector('#tsview [data-mod^="edit:"]').click());await wait(500);
 o=await page.evaluate(()=>{const T=window.TRACE;const M=T.mod.state();const P=document.getElementById('modPanel');return {edit:M.edit,sel:M.sel.length,qual:Object.keys(M.qual).length,nom:(P.querySelector('#modNom')||{}).value,dev:(P.querySelector('#modDev')||{}).value,btn:(P.querySelector('[data-mod="create"]')||{}).textContent};});
 console.log('c6) modifier :',J(o));const c6a=!!o.edit&&o.sel===v2&&o.qual>=10&&/Suppression antenne A/.test(o.nom)&&o.dev==='DEV-2026-046'&&/Enregistrer la modif n°1/.test(o.btn);
@@ -98,7 +98,7 @@ await page.evaluate(()=>document.querySelector('#modPanel [data-mod="create"]').
 o=await page.evaluate(()=>{const T=window.TRACE;const Mo=T.mod.of();const m=Mo.items.find(x=>x.n===1);return {els:m.els.length,log:(m.log||[]).map(x=>x.txt),free:T.mod.free().map(e=>e.k),edit:T.mod.state().edit};});
 console.log('c6) après retrait :',J(o));const c6b=o.els===v2-1&&o.log.some(t=>/modifiée/.test(t))&&o.free.length===1&&o.free[0]==='bend'&&!o.edit;
 await page.evaluate(()=>window.TRACE.mod.end());await wait(300);
-await page.evaluate(()=>{const T=window.TRACE;T.state.tab='ts';T.renderAll();});await wait(200);
+await page.evaluate(()=>{const T=window.TRACE;T.state.tab='ts';T.mod.api().tsGo('suivi');});await wait(200);
 await page.evaluate(()=>{const b=[...document.querySelectorAll('#tsview [data-mod^="del:"]')].pop();b.click();});await wait(200);
 o=await page.evaluate(()=>({confirm:[...document.querySelectorAll('#tsview [data-mod^="del:"]')].some(b=>/Confirmer/.test(b.textContent))}));
 await page.evaluate(()=>{const b=[...document.querySelectorAll('#tsview [data-mod^="del:"]')].find(b=>/Confirmer/.test(b.textContent));b.click();});await wait(300);

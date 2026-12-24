@@ -13,9 +13,16 @@
 // SERVEUR : règles inchangées (registre_set, sql/retours_19-10vh.sql : la personne crée / annule SA demande, encadrement / bureau / magasin écrivent le reste) — aucun SQL.
 // Aucune lecture nouvelle (incident du 30/10) : magdem / magcat sont chargés au démarrage (module magasin) et suivis par le rafraîchissement léger de l'appli ; avant une
 // décision de l'encadrement, une relecture INCRÉMENTALE (regRefresh : seulement les lignes changées depuis la dernière) pour ne pas écraser une annulation.
+// 23/12 (Ethan, Word du 23/12, lignes 14 à 16 : « je ne vois pas mes demandes, nouvelle demande » ; « ça ne doit pas être dans Compagnon, ça doit être facile à trouver » ;
+//   « magasin : la seule chose qu'on doit traiter, c'est les demandes des gars, la préparation de la commande, dire qu'elle est prête pour que le gars la voie prête et ses
+//   chefs, et une gestion des reliquats : c'est tout ce que j'attends du module magasin ») :
+//   · l'ACCUEIL porte « 📦 Demander du matériel » (un toucher → le formulaire) et « Suivre mes demandes » ; le module MAGASIN s'ouvre à tout le monde (chacun ses demandes) ;
+//   · qui prépare a trois rubriques : À PRÉPARER (cocher ce qui est là, ligne par ligne) → PRÊTES (remettre) → RELIQUATS (ce qui manque, par demande et par article) ;
+//   · le chef de chantier et le conducteur voient les demandes de LEURS chantiers et sont prévenus quand l'une est prête ; commander et refuser sont rangés dans « Autre » ;
+//   · un seul endroit : la rubrique « Demandes de matériel » de Pilotage (la même liste) et « Mes demandes » du Compagnon n'existent plus.
 import {regAll,regGet,regSet,regLoad,regLoaded,regPending,regRefresh} from './reg.js';
 import {espaceToday,espacePlanning,espacePlannedSites} from './espace.js';
-import {cmdAll,cmdNextNum,cmdState,cmdTotal,bcSet,BC_ETATS} from './commandes.js'; /* 10/12 : + réceptions des bons au magasin */
+import {cmdAll,cmdState,cmdTotal,bcSet,bcGet,bcNew,BC_ETATS} from './commandes.js'; /* 10/12 : + réceptions des bons au magasin */
 import {affAll} from './affaires.js';
 /* ── outils ── */
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -50,6 +57,9 @@ const stOf=d=>d.statut==='cloturee'&&d.clos?['Terminée','#55524c','#efeee9']:(S
 export const demAll=()=>regAll('magdem').filter(d=>d&&d.byKey&&d.statut&&d.circuit==='achat');
 const servi=l=>+l.remis||0;
 const reste=l=>Math.max(0,r3((+l.qte||0)-servi(l)));
+const pretQ=(l,d)=>d&&d.statut==='prete'&&l.pret===undefined?reste(l):Math.min(reste(l),Math.max(0,+l.pret||0)); /* préparé, pas encore remis ; une demande « prête » d'avant (sans détail) = tout est prêt */
+const manqueQ=(l,d)=>Math.max(0,r3(reste(l)-pretQ(l,d))); /* ce qui n'est ni remis ni préparé : le reliquat */
+const manqueTot=d=>r3((d.lignes||[]).reduce((x,l)=>x+manqueQ(l,d),0));
 const resteTot=d=>r3((d.lignes||[]).reduce((x,l)=>x+reste(l),0));
 const enAttente=id=>regPending().some(w=>w.kind==='magdem'&&w.id===id);
 const siteLab=d=>{const i=d.imputation||{};return i.label||i.id||'chantier ?';};
@@ -65,6 +75,7 @@ function listesPour(me){const mine=METIERS[me.poste]||[];const L=(conf().listes|
   return L.map((x,i)=>Object.assign({},x,{rang:rang(x),i})).filter(x=>x.rang<2).sort((a,b)=>a.rang-b.rang||a.i-b.i);} /* sa liste et celles « pour tous » */
 const resume=d=>{const L=d.lignes||[];if(!L.length)return d.note?String(d.note).slice(0,70):'Demande libre';const f=L[0];return (f.label||f.ref||'?')+' × '+nf(f.qte)+(L.length>1?' · +'+(L.length-1)+' autre'+(L.length>2?'s':''):'');};
 const suivi=d=>{const c=d.commande||{};if(d.statut==='commandee')return 'chez '+(c.fournisseur||'?')+(c.prevue?' · prévue le '+fDate(c.prevue):'');
+  if(d.statut==='prete')return manqueTot(d)>0?'en partie, le reste suit':'à venir chercher';
   if(d.statut==='remise'||d.statut==='cloturee'){const r=(d.remises||[]).slice(-1)[0];return r?'remis le '+fDate(r.date||r.at)+(r.qui?' · '+r.qui:''):(d.clos?'le reste ne viendra pas':'');}
   if(d.statut==='refusee')return d.motifRefus||'';return '';};
 /* ── état de l'écran (par appareil) ── */
@@ -138,6 +149,10 @@ table.dm-tab .dim{font-size:11px;color:var(--muted)}
 .dm-card h3{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .dm-form{border:2px solid var(--ink);margin-top:12px}
 .dm-kp{margin:6px 0 4px}
+.dm-acc{margin:0 0 12px;display:grid;gap:8px}.eq-app .dm-accb{display:flex;align-items:center;gap:12px;width:100%;min-height:70px;border-radius:16px;border:2px solid #e3c79b;background:#fff8ec;padding:10px 14px;font:inherit;color:var(--ink);text-align:left}.dm-accb .i{font-size:26px;flex:none}.dm-accb>span:nth-child(2){flex:1;min-width:0}.dm-accb b{display:block;font-size:17px}.dm-accb small{color:var(--ink2);font-size:13px}.dm-accb .p{flex:none;width:46px;height:46px;border-radius:50%;background:#b86200;color:#fff;display:grid;place-items:center;font-size:24px;font-weight:800}
+.eq-app .dm-accs{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--surface);padding:8px 14px;font:inherit;font-size:14.5px;text-align:left}.eq-app .dm-accs.pret{border-color:#9fd5b4;background:#f1faf4;color:#14532d}
+.dm-pr{padding:12px 10px;border-radius:12px;margin:0 -4px}.dm-pr.ok{background:#f6fbf7}.dm-pr.part{background:#fff8ec}.dm-pr.non{background:#fdf1ef}.dm-pr.non .dm-lt b{text-decoration:line-through;opacity:.7}.dm-root .dm-qn{width:64px!important;min-height:52px;text-align:center;font-size:19px;font-weight:800;padding:0 4px}.dm-root .dm-pasla{min-height:52px;min-width:74px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font-weight:700;font-size:14px;text-align:center;padding:0 10px}.dm-root .dm-pasla.on{border-color:#15924d;color:#15673a}
+.dm-pasp{margin:8px 0 2px;padding:10px 12px;border-radius:12px;border:1px dashed var(--line);font-size:14px}.dm-pasp>div{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}.dm-pasp span{min-width:0;overflow-wrap:anywhere}.dm-dit{font-size:14px;margin:10px 0 2px}.dm-prep h3{margin-bottom:4px}.dm-autre{margin:10px 0}.dm-autre>summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:700;color:var(--ink2)}.dm-bdc{margin:18px 0 0}
 .dm-root .dm-fold,.cc-root .dm-fold{display:flex;width:100%;min-height:44px;align-items:center;justify-content:space-between;gap:8px;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-weight:700;padding:8px 2px;margin-top:8px;color:var(--ink);text-align:left}
 .dm-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .cc-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0 6px}
@@ -164,7 +179,7 @@ const kpi=(v,l,k)=>`<div class="eq-kpi ${k||''}"><b>${v}</b><small>${esc(l)}</sm
 const topScroll=()=>{try{window.scrollTo(0,0);setTimeout(()=>{const hb=document.getElementById('homeBody');if(hb)hb.scrollTop=0;},0);}catch(e){}};
 const stepHTML=(key,D,lab)=>{const q=+D.lignes[key]||0;return `<div class="dm-step"><button class="mo" data-act="x" data-v="dem|dec|${esc(key)}" aria-label="Moins" ${q?'':'disabled'}>−</button><span class="n${q?'':' z'}">${nf(q)}</span><button class="pl" data-act="x" data-v="dem|inc|${esc(key)}" data-l="${esc(lab||'')}" aria-label="Plus">+</button></div>`;};
 const photosHTML=(L,rm)=>{const P=(L||[]).map((p,i)=>({u:safeUrl(typeof p==='string'?p:p&&p.u),i})).filter(p=>p.u);return P.length?`<div class="dm-phs">${P.map(p=>`<span class="dm-ph"><a href="${esc(p.u)}" target="_blank" rel="noopener"><img src="${esc(p.u)}" alt="photo"></a>${rm?`<button type="button" data-act="x" data-v="dem|phrm|${p.i}" aria-label="Retirer la photo">✕</button>`:''}</span>`).join('')}</div>`:'';};
-const HLAB={envoyee:'Envoyée',commandee:'Commandée',remise:'Livrée en partie',cloturee:'Livrée',refusee:'Refusée',annulee:'Annulée'};
+const HLAB={envoyee:'Envoyée',commandee:'Commandée',prete:'Prête au magasin',remise:'Livrée en partie',cloturee:'Livrée',refusee:'Refusée',annulee:'Annulée'};
 const histoHTML=d=>(d.histo||[]).length?`<div class="dm-histo">${d.histo.map(h=>`<div>${esc(fDT(h.at))} · <b>${esc(HLAB[h.statut]||h.statut)}</b>${h.by?' · '+esc(h.by):''}${h.note?' — '+esc(h.note):''}</div>`).join('')}</div>`:'';
 const remisesHTML=d=>(d.remises||[]).length?`<div class="dm-info" style="display:block">${d.remises.map(r=>`<div>📦 Remis le <b>${esc(fDate(r.date||r.at))}</b>${r.qui?' · '+esc(r.qui):''}${(r.lignes||[]).length?' : '+esc(r.lignes.map(l=>(l.label||l.ref||'?')+' × '+nf(l.qte)).join(', ')):r.partiel?' (une partie)':''}${r.note?' — '+esc(r.note):''}</div>`).join('')}</div>`:'';
 function rowDem(d,gest,fresh){return `<button class="ac-row dm-row" data-act="x" data-v="dem|${gest?'gopen':'open'}|${esc(d.id)}"><span class="ic" style="background:${stOf(d)[2]}">📦</span><span class="tx"><b>${gest?esc(d.byName||'?')+' · ':''}${esc(resume(d))}</b><small>🏗 ${esc(siteLab(d))} · ${esc(fDate(d.at))}${d.urgent?' · ⚡ urgent':''}${enAttente(d.id)?' · ⏳ pas encore partie':''}</small><small>${stLab(d)}${suivi(d)?' '+esc(suivi(d)):''}</small></span>${fresh?'<span class="dm-new">nouveau</span>':''}<span class="chev">›</span></button>`;}
@@ -177,27 +192,28 @@ function vDem(me,ctx){cssLotCC();if(!regLoaded('magdem')&&!S.loadAsked){S.loadAs
   return wrap(vListe(me,ctx));}
 function vListe(me,ctx){const L=demAll().filter(d=>d.byKey===me.id).sort((a,b)=>String(b.at).localeCompare(String(a.at)));const vu=VU(me);L.forEach(d=>{if(nouveau(d,vu))FRESH.add(d.id);});markSeen(me,L);
   const cours=L.filter(d=>ACTIFS.includes(d.statut)),fini=L.filter(d=>!ACTIFS.includes(d.statut));const nT=demCanHandle(ctx)&&!hasPilotage(ctx)?demAll().filter(d=>d.statut==='envoyee').length:-1;
-  return `<div class="dm-head"><h2 class="vt">Mes demandes <span class="hint">· matériel pour un chantier, commandé par l'encadrement</span></h2></div>
-    <button class="btn primary dm-big" data-act="x" data-v="dem|new|">＋ Nouvelle demande</button>
+  return `<div class="dm-head"><h2 class="vt">Mes demandes <span class="hint">· matériel pour un chantier</span></h2></div>
+    <button class="btn primary dm-big" data-act="x" data-v="dem|new|">＋ Demander du matériel</button>
     ${nT>=0?`<button class="btn dm-big sec" data-act="x" data-v="dem|file|">📋 Demandes à traiter${nT?' ('+nT+')':''}</button>`:''}
     <div class="ac-h"><b>En cours</b><span>${cours.length||''}</span></div>${cours.map(d=>rowDem(d,false,FRESH.has(d.id))).join('')||'<div class="eq-s dm-vide">Aucune demande en cours.</div>'}
     ${fini.length?`<button class="dm-fold" data-act="x" data-v="dem|mfini|"><span>${S.mfini?'▾':'▸'} Livrées · refusées · annulées</span><span class="hint">${fini.length}</span></button>${S.mfini?fini.slice(0,30).map(d=>rowDem(d,false,FRESH.has(d.id))).join(''):''}`:''}
-    <p class="hint">Tu demandes, ton conducteur ou le bureau commande et te fait livrer : tu suis ici chaque étape (commandée, livrée, en partie, refusée). Hors réseau, la demande reste sur le téléphone et part toute seule au retour du réseau.</p>`;}
-function vFiche(me,ctx,d){FRESH.delete(d.id);const c=d.commande||{};
-  const lignes=(d.lignes||[]).map(l=>`<div class="dm-li"><div class="dm-lt"><b>${esc(l.label||l.ref)}</b><small>demandé ${nf(l.qte)}${l.unite?' '+esc(l.unite):''}${servi(l)?' · remis '+nf(servi(l)):''}</small></div><div class="dm-q">${!reste(l)?'<b class="ok">✓</b><small>remis</small>':servi(l)&&ACTIFS.includes(d.statut)?`<b>${nf(reste(l))}</b><small>à venir</small>`:`<b>${nf(l.qte)}</b><small>${esc(l.unite||'demandé')}</small>`}</div></div>`).join('');
+    <p class="hint">Tu demandes, le magasin prépare et te prévient quand c'est prêt. S'il manque quelque chose, le reste suit. Sans réseau, la demande reste sur le téléphone et part toute seule au retour du réseau.</p>`;}
+function vFiche(me,ctx,d,chef){FRESH.delete(d.id);const c=d.commande||{};
+  const lignes=(d.lignes||[]).map(l=>`<div class="dm-li"><div class="dm-lt"><b>${esc(l.label||l.ref)}</b><small>demandé ${nf(l.qte)}${l.unite?' '+esc(l.unite):''}${servi(l)?' · remis '+nf(servi(l)):''}</small></div><div class="dm-q">${!reste(l)?'<b class="ok">✓</b><small>remis</small>':d.statut==='prete'&&pretQ(l,d)>0?`<b class="ok">${nf(pretQ(l,d))}</b><small>prêt${manqueQ(l,d)?' · '+nf(manqueQ(l,d))+' à venir':''}</small>`:d.statut==='prete'?`<b>${nf(manqueQ(l,d))}</b><small>à venir</small>`:servi(l)&&ACTIFS.includes(d.statut)?`<b>${nf(reste(l))}</b><small>à venir</small>`:`<b>${nf(l.qte)}</b><small>${esc(l.unite||'demandé')}</small>`}</div></div>`).join('');
   const box=d.statut==='commandee'?`<div class="okbox">🛒 Commandée${c.fournisseur?' chez '+esc(c.fournisseur):''}${c.prevue?' · livraison prévue le <b>'+esc(fDate(c.prevue))+'</b>':''}${c.note?' — '+esc(c.note):''}</div>`
+    :d.statut==='prete'?`<div class="okbox">✅ <b>Prête au magasin</b> : passe la prendre${manqueTot(d)>0?'. Une partie seulement, le reste suit':''}.</div>`
     :d.statut==='remise'?`<div class="okbox">📦 Livrée en partie : le reste suit${c.prevue?' (prévu le '+esc(fDate(c.prevue))+')':''}.</div>`
     :d.statut==='cloturee'?`<div class="okbox">✅ ${d.clos?'Terminée (le reste ne viendra pas)':'Livrée'}.</div>`
     :d.statut==='refusee'?`<div class="warnbox">Refusée : ${esc(d.motifRefus||'')}</div>`
-    :d.statut==='envoyee'?'<div class="eq-s">Envoyée : ton conducteur ou le bureau va la traiter.</div>':'';
-  return `<button class="ac-back" data-act="x" data-v="dem|list|">‹ Mes demandes</button>
-    <div class="card dm-card"><h3>Demande du ${esc(fDate(d.at))} ${stLab(d)}${d.urgent?' <span class="dm-st dm-urg">⚡ urgent</span>':''}</h3>
+    :d.statut==='envoyee'?'<div class="eq-s">Envoyée : le magasin va la préparer.</div>':'';
+  return `<button class="ac-back" data-act="x" data-v="${chef?'dem|eback|':'dem|list|'}">‹ ${chef?'Mes chantiers':'Mes demandes'}</button>
+    <div class="card dm-card"><h3>${chef?esc(d.byName||'')+' · ':''}Demande du ${esc(fDate(d.at))} ${stLab(d)}${d.urgent?' <span class="dm-st dm-urg">⚡ urgent</span>':''}</h3>
     <div class="eq-s">🏗 ${esc(siteLab(d))}</div>
     ${enAttente(d.id)?`<div class="warnbox">⏳ Pas encore reçue par le serveur : elle part toute seule (sans réseau, dès son retour).</div>`:''}
     ${box}${remisesHTML(d)}
     <div>${lignes||'<div class="eq-s">Aucun article (demande libre : voir la note).</div>'}</div>
     ${photosHTML(d.photos)}${d.note?`<div class="dm-note">📝 ${esc(d.note)}</div>`:''}${histoHTML(d)}
-    ${d.statut==='envoyee'?`<button class="btn danger dm-big" style="margin-top:12px" data-act="x" data-v="dem|cancel|${esc(d.id)}">Annuler la demande</button><div class="hint">Possible tant qu'elle n'est pas commandée.</div>`:''}</div>`;}
+    ${!chef&&d.statut==='envoyee'?`<button class="btn danger dm-big" style="margin-top:12px" data-act="x" data-v="dem|cancel|${esc(d.id)}">Annuler la demande</button><div class="hint">Possible tant qu'elle n'est pas commandée.</div>`:''}</div>`;}
 /* nouvelle demande — étape 1 : les articles (sa liste du pack, texte libre) ; étape 2 : chantier, urgent, photo, note, envoyer */
 function ligneHTML(l,key,D,C){
   if(Array.isArray(l.variantes)&&l.variantes.length){const V=l.variantes.filter(v=>!(C[v.ref]&&C[v.ref].actif===false));if(!V.length)return '';
@@ -247,7 +263,7 @@ function send(me,ctx){if(RO(ctx))return;const D=draft(me);const C=cat();const ke
   regSet('magdem',id,Object.assign({byKey:me.id,byName:by,at,statut:'envoyee',circuit:'achat',lignes,imputation:{type:'chantier',id:D.site,label:s?s.name:D.site},note,histo:[{at,by,statut:'envoyee'}]},D.urgent?{urgent:true}:{},D.photos.length?{photos:D.photos.map(p=>p.local?{u:p.u,local:true}:p.u)}:{}),{quiet:true,local:isLocal(me.id)});
   const vu=VU(me);vu[id]=1;LS(vuKey(me),vu);LS('trace:dem:site:'+me.id,D.site);
   S.draft=null;LS('trace:dem:draft:'+me.id,null);S.v='list';S.cur=null;S.step=1;S.sel={};S.lib='';S.libq='1';topScroll();
-  ctx.toast(offline()?'✓ Demande gardée sur le téléphone : elle partira au retour du réseau':'✓ Demande envoyée à l\'encadrement');ctx.render();}
+  ctx.toast(offline()?'✓ Demande gardée sur le téléphone : elle partira au retour du réseau':'✓ Demande envoyée au magasin');ctx.render();}
 async function cancel(id,me,ctx){if(RO(ctx))return;let d=regGet('magdem',id);if(!d||d.byKey!==me.id)return;
   try{await fresh();}catch(e){}d=regGet('magdem',id); /* l'état du serveur d'abord (relecture légère) : l'encadrement a peut-être déjà commandé */
   if(!d||d.statut!=='envoyee'){ctx.toast('Trop tard : la demande est déjà prise en charge. Vois avec ton conducteur.');ctx.render();return;}
@@ -263,34 +279,71 @@ async function addPhoto(el,me,ctx){const f=el.files&&el.files[0];el.value='';if(
   finally{S.busy=false;}
   if(u&&safeUrl(u)){D.photos.push(local?{u,local:true}:{u});saveDraft(me);ctx.toast(local?'Photo gardée dans la demande (pas de réseau)':'Photo ajoutée');}else ctx.toast('Photo illisible : non ajoutée');ctx.render();}
 /* ══════════ ENCADREMENT : Pilotage → Demandes de matériel ══════════ */
+/* 23/12 (Ethan, Word V5 « Ok ») : chacun traite les demandes de son périmètre (responsable : son secteur ; conducteur, chef : leurs chantiers) ; le magasin, la direction : toutes */
+const dansPerim=(ctx,taches)=>{let P=null;try{P=ctx&&ctx.perim?ctx.perim(taches):null;}catch(e){P=null;}return d=>{if(!P||P.k==='tout')return true;const s=siteId(d);return s?P.site(s):P.pers(d.byKey);};};
+/* les trois rubriques de qui prépare : À préparer · Prêtes · Reliquats (les mêmes dans Magasin et dans Pilotage → Demandes de matériel) */
+const aPreparer=d=>d.statut==='envoyee'||d.statut==='commandee';const estPrete=d=>d.statut==='prete';const enReliquat=d=>d.statut==='remise'||(d.statut==='prete'&&manqueTot(d)>0);
+const FILE_T=[['prep','📋 À préparer',aPreparer],['pret','✅ Prêtes',estPrete],['reste','⏳ Reliquats',enReliquat]];
+/** ce qui manque, article par article, toutes demandes réunies (pour savoir quoi commander) */
+export function reliquats(D){const m=new Map();D.filter(enReliquat).forEach(d=>(d.lignes||[]).forEach(l=>{const q=manqueQ(l,d);if(!(q>0))return;const k=String(l.label||l.ref||'?').trim().toLowerCase();const o=m.get(k)||{label:l.label||l.ref||'?',unite:l.unite||'',q:0,n:0,qui:new Set()};o.q=r3(o.q+q);o.n++;o.qui.add(d.byName||'?');m.set(k,o);}));return [...m.values()].map(o=>Object.assign({},o,{qui:[...o.qui]})).sort((a,b)=>b.n-a.n||String(a.label).localeCompare(String(b.label),'fr'));}
 function vFile(me,ctx,inMoi,mag){if(S.gcur){const d=regGet('magdem',S.gcur);if(d&&d.circuit==='achat')return vGest(me,ctx,d,inMoi);S.gcur=null;S.form=null;}
-  const all=demAll();const sites=[...new Map(all.filter(d=>ACTIFS.includes(d.statut)&&siteId(d)).map(d=>[siteId(d),siteLab(d)])).entries()].sort((a,b)=>String(a[1]).localeCompare(String(b[1]),'fr'));
-  if(S.fsite&&!sites.some(([k])=>k===S.fsite))S.fsite='';const D=S.fsite?all.filter(d=>siteId(d)===S.fsite):all;
-  const env=D.filter(d=>d.statut==='envoyee').sort(byAt),cmd=D.filter(d=>d.statut==='commandee').sort(byPrevue),pret=D.filter(d=>d.statut==='prete').sort(byAt),part=D.filter(d=>d.statut==='remise').sort(byAt),fin=D.filter(d=>!ACTIFS.includes(d.statut)).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
-  const nU=env.filter(d=>d.urgent).length;const late=cmd.filter(d=>d.commande&&d.commande.prevue&&d.commande.prevue<auj()).length;
-  const sec=(t,L,vide)=>`<div class="ac-h"><b>${t}</b><span>${L.length||''}</span></div>${L.map(d=>rowDem(d,true)).join('')||`<div class="eq-s dm-vide">${vide}</div>`}`;
-  return `${inMoi?'<button class="ac-back" data-act="x" data-v="dem|list|">‹ Mes demandes</button>':''}${mag?'':`<h2 class="vt">Demandes de matériel <span class="hint">· sans stock : commander, recevoir au magasin, remettre</span></h2>`}
-    <div class="eq-kpis dm-kp">${kpi(env.length,'à traiter',env.length?'warn':'ok')}${kpi(nU,'urgentes',nU?'bad':'')}${kpi(cmd.length,'commandées'+(late?' · '+late+' en retard':''),late?'bad':'')}${kpi(pret.length,'prêtes au magasin',pret.length?'ok':'')}${kpi(part.length,'livrées en partie (reliquats)')}</div>
-    ${sites.length>1||S.fsite?`<select class="f" data-xin="dem|fsite" aria-label="Chantier"><option value="">Tous les chantiers</option>${sites.map(([k,l])=>`<option value="${esc(k)}"${S.fsite===k?' selected':''}>${esc(l)}</option>`).join('')}</select>`:''}
-    ${sec('À traiter',env,'Rien de nouveau.')}${sec('Commandées · en attente de livraison',cmd,'Aucune.')}${pret.length?sec('📥 Prêtes au magasin · à remettre',pret,''):''}${part.length?sec('Reliquats · livrées en partie, le reste à venir',part,''):''}
-    ${fin.length?`<button class="dm-fold" data-act="x" data-v="dem|fini|"><span>${S.fini?'▾':'▸'} Livrées · refusées · annulées</span><span class="hint">${fin.length}</span></button>${S.fini?fin.slice(0,40).map(d=>rowDem(d,true)).join(''):''}`:''}
-    <p class="hint">Les demandes arrivent des téléphones (Compagnon → Mes demandes). « Commandé » : fournisseur, date prévue et, si tu veux, un bon de commande pré-rempli (rubrique « Bons de commande »). « 📥 Prête au magasin » : reçue au dépôt, le demandeur est prévenu (automatique quand son bon de commande est reçu en entier). « Livré / remis » : date, à qui, en partie si tout n'est pas là (reliquat). Aucun stock n'est tenu ici.</p>`;}
+  const all=demAll().filter(dansPerim(ctx));const sites=[...new Map(all.filter(d=>ACTIFS.includes(d.statut)&&siteId(d)).map(d=>[siteId(d),siteLab(d)])).entries()].sort((a,b)=>String(a[1]).localeCompare(String(b[1]),'fr'));
+  if(S.fsite&&!sites.some(([k])=>k===S.fsite))S.fsite='';const D=S.fsite?all.filter(d=>siteId(d)===S.fsite):all;const seg=FILE_T.some(x=>x[0]===S.mtab)?S.mtab:'prep';const n=k=>D.filter(FILE_T.find(x=>x[0]===k)[2]).length;
+  const fin=D.filter(d=>!ACTIFS.includes(d.statut)).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+  const bar=mag?'':`<div class="eq-filtres">${FILE_T.map(([k,l])=>`<button class="chip${seg===k?' active':''}" data-act="x" data-v="dem|mtab|${k}">${l}${n(k)?` <span class="eq-badge">${n(k)}</span>`:''}</button>`).join('')}</div>`;
+  const choix=sites.length>1||S.fsite?`<select class="f" data-xin="dem|fsite" aria-label="Chantier"><option value="">Tous les chantiers</option>${sites.map(([k,l])=>`<option value="${esc(k)}"${S.fsite===k?' selected':''}>${esc(l)}</option>`).join('')}</select>`:'';
+  let corps='';
+  if(seg==='prep'){const env=D.filter(d=>d.statut==='envoyee').sort(byAt),cmd=D.filter(d=>d.statut==='commandee').sort(byPrevue);corps=`${env.map(d=>rowDem(d,true)).join('')||'<div class="ac-empty">✓ Rien à préparer.</div>'}${cmd.length?`<div class="ac-h"><b>🛒 En commande chez un fournisseur</b><span>${cmd.length}</span></div>${cmd.map(d=>rowDem(d,true)).join('')}`:''}`;}
+  else if(seg==='pret'){const P=D.filter(estPrete).sort(byAt);corps=P.map(d=>rowDem(d,true)).join('')||'<div class="ac-empty">Aucune commande prête à remettre.</div>';}
+  else{const R=D.filter(enReliquat).sort(byAt);const art=reliquats(D);corps=R.length?`<div class="card"><h3 style="margin-top:0">Ce qui manque en tout</h3><div class="dm-tw"><table class="dm-tab"><tr><th class="txt">Article</th><th class="num">Manque</th><th class="txt">Pour</th></tr>${art.map(o=>`<tr><td class="txt">${esc(o.label)}</td><td class="num"><b>${nf(o.q)}</b>${o.unite?' '+esc(o.unite):''}</td><td class="txt">${esc(o.qui.slice(0,3).join(', '))}${o.qui.length>3?'…':''}</td></tr>`).join('')}</table></div></div><div class="ac-h"><b>Par demande</b><span>${R.length}</span></div>${R.map(d=>rowDem(d,true)).join('')}`:'<div class="ac-empty">✓ Aucun reliquat.</div>';}
+  return `${inMoi?'<button class="ac-back" data-act="x" data-v="dem|list|">‹ Mes demandes</button>':''}${mag?'':'<h2 class="vt">Demandes de matériel <span class="hint">· préparer, dire que c\'est prêt, suivre ce qui manque</span></h2>'}${bar}${choix}
+    ${corps}
+    ${fin.length?`<button class="dm-fold" data-act="x" data-v="dem|fini|"><span>${S.fini?'▾':'▸'} Livrées · refusées · annulées</span><span class="hint">${fin.length}</span></button>${S.fini?fin.slice(0,40).map(d=>rowDem(d,true)).join(''):''}`:''}`;}
+/* chef de chantier, conducteur : les demandes de leurs chantiers, en lecture (« pour que le gars la voie prête, et ses chefs ») */
+const chefDe=(me,ctx)=>['chef','conducteur'].includes(me.poste);
+const deMesChantiers=(me,ctx)=>{const f=dansPerim(ctx,true);return demAll().filter(d=>d.byKey!==me.id&&f(d));};
+const ordreChef=d=>({prete:0,remise:1,envoyee:2,commandee:3})[d.statut]??9;
+function vEquipe(me,ctx){if(S.ecur){const d=regGet('magdem',S.ecur);if(d&&d.circuit==='achat')return vFiche(me,ctx,d,true);S.ecur=null;}
+  const L=deMesChantiers(me,ctx);const act=L.filter(d=>ACTIFS.includes(d.statut)).sort((a,b)=>ordreChef(a)-ordreChef(b)||byAt(a,b));const fin=L.filter(d=>!ACTIFS.includes(d.statut)).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+  const row=d=>rowDem(d,true).replace('dem|gopen|','dem|eopen|');
+  return `<p class="hint" style="margin-top:0">Les demandes de tes équipes, sur tes chantiers : où elles en sont.</p>${act.map(row).join('')||'<div class="ac-empty">Aucune demande en cours sur tes chantiers.</div>'}
+    ${fin.length?`<button class="dm-fold" data-act="x" data-v="dem|efini|"><span>${S.efini?'▾':'▸'} Livrées · refusées · annulées</span><span class="hint">${fin.length}</span></button>${S.efini?fin.slice(0,30).map(row).join(''):''}`:''}`;}
+/** le module MAGASIN : ses demandes pour tout le monde ; préparer, prêtes, reliquats pour qui s'en occupe ; mes chantiers pour les chefs */
+function magTabs(me,ctx){const L=[];const D=demAll();const vu=VU(me);if(demCanHandle(ctx)&&(!ctx.can||ctx.can('ong.magasin.dem'))){const P=D.filter(dansPerim(ctx));FILE_T.forEach(([k,l,f])=>L.push([k,l,P.filter(f).length]));}
+  if(chefDe(me,ctx))L.push(['equipe','👷 Mes chantiers',deMesChantiers(me,ctx).filter(d=>ACTIFS.includes(d.statut)).length]);if(canAsk(me))L.push(['moi','📦 Mes demandes',D.filter(d=>d.byKey===me.id&&nouveau(d,vu)).length]);return L;}
+function vMagasin(me,ctx){const T=magTabs(me,ctx);if(!T.length)return wrap('<h2 class="vt">Magasin</h2><div class="card"><div class="eq-s">Les demandes de matériel sont réservées aux comptes SCR.</div></div>');
+  if(!T.some(x=>x[0]===S.mtab))S.mtab=T[0][0];const k=S.mtab;const seul=T.length<2;const dedans=k==='moi'?S.v!=='list':k==='equipe'?!!S.ecur:!!S.gcur;
+  const bar=seul?'':`<div class="eq-filtres">${T.map(([x,l,n])=>`<button class="chip${k===x?' active':''}" data-act="x" data-v="dem|mtab|${x}">${l}${n?` <span class="eq-badge">${n}</span>`:''}</button>`).join('')}</div>`;
+  const tete=seul||dedans?'':`<h2 class="vt">Magasin <span class="hint">· ${({prep:'les demandes à préparer',pret:'prêtes, à remettre',reste:'ce qui manque encore',equipe:'tes équipes',moi:'mes demandes'})[k]}</span></h2>`;
+  if(k==='moi')return (seul?'':wrap(tete+bar))+vDem(me,ctx);
+  const bdc=!dedans&&k==='prep'&&ctx.row&&ctx.can&&ctx.can('achats.bdc')&&!hasPilotage(ctx)?`<div class="dm-bdc">${ctx.row('Mes bons de commande','Commander chez un fournisseur, dans ton plafond','🧾','#fdebe3','cmd',null)}</div>`:''; /* 23/12 : le référent magasin n'a ni Pilotage ni Affaire : ses bons restent ouverts d'ici, en bas */
+  return wrap(tete+bar+(k==='equipe'?vEquipe(me,ctx):vFile(me,ctx,false,true))+bdc);}
+/** l'accueil : demander du matériel en un toucher, suivre ses demandes */
+export function demAccueil(me,ctx){cssLotCC();if(!canAsk(me)||!ctx.api||!ctx.api.feat||!ctx.api.feat('demandes')||ctx.api.feat('magasin')||(ctx.api.magLite&&!ctx.api.magLite()) /* module Magasin pas pris par l'entreprise */)return '';const L=demAll().filter(d=>d.byKey===me.id&&ACTIFS.includes(d.statut));const pr=L.filter(estPrete).length;
+  return `<div class="dm-acc"><button type="button" class="dm-accb" data-act="x" data-v="dem|accnew|"><span class="i" aria-hidden="true">📦</span><span><b>Demander du matériel</b><small>pour ton chantier, préparé par le magasin</small></span><span class="p" aria-hidden="true">＋</span></button>${L.length?`<button type="button" class="dm-accs${pr?' pret':''}" data-act="x" data-v="dem|acclist|"><span>${pr?`✅ <b>${pr} prête${pr>1?'s':''} au magasin</b>${L.length>pr?' · '+(L.length-pr)+' en cours':''}`:`Suivre ${L.length>1?'mes '+L.length+' demandes':'ma demande'} : ${esc(stOf(L[0])[0].toLowerCase())}${L.length>1?'…':''}`}</span><span aria-hidden="true">›</span></button>`:''}</div>`;}
 const bcEtat=c=>((BC_ETATS.find(e=>e[0]===c.etat)||[])[1])||c.etat||'';
-function vGest(me,ctx,d,inMoi){const c=d.commande||{};const bc=c.bc?regGet('commande',c.bc):null;const st=d.statut;
+/* la fiche de qui prépare : une demande à préparer ouvre tout de suite la liste à cocher ; une demande prête, la remise ; un reliquat, le reste à préparer */
+const formDe=d=>aPreparer(d)||d.statut==='remise'?{id:d.id,k:'prep',q:(d.lignes||[]).map(reste),note:''}:d.statut==='prete'?{id:d.id,k:'liv',date:auj(),qui:d.byKey,q:(d.lignes||[]).map(l=>pretQ(l,d)),note:'',part:false}:null;
+function vGest(me,ctx,d,inMoi){const c=d.commande||{};const bc=c.bc?bcGet(c.bc):null;const st=d.statut;if(!S.form||S.form.id!==d.id)S.form=formDe(d);const F=S.form;
   const rows=(d.lignes||[]).map(l=>`<tr><td class="txt">${esc(l.label||l.ref)}${l.ref&&!/^X-/.test(l.ref)?`<div class="dim">${esc(l.ref)}</div>`:''}</td><td class="num">${nf(l.qte)}${l.unite?' '+esc(l.unite):''}</td><td class="num">${servi(l)?nf(servi(l)):'—'}</td><td class="num"><b>${reste(l)?nf(reste(l)):'✓'}</b></td></tr>`).join('');
   const B=(k,t,cls)=>`<button class="btn ${cls||''}" data-act="x" data-v="dem|${k}|${esc(d.id)}">${t}</button>`;
-  const acts=st==='envoyee'?B('cmd','🛒 Commandé','primary')+B('prete','📥 Prête au magasin','')+B('liv','📦 Livré / remis','')+B('refus','Refuser','danger'):st==='commandee'?B('prete','📥 Reçue au magasin · prête','primary')+B('liv','📦 Livré / remis','')+B('refus','Refuser','danger'):st==='prete'?B('liv','📦 Remis au demandeur','primary')+B('refus','Refuser','danger'):st==='remise'?B('liv','📦 Livré / remis (le reste)','primary')+B('cmd','🛒 Commander le reste','')+B('clore','Clore sans le reste',''):'';
+  const autre=!ACTIFS.includes(st)?'':[st==='envoyee'||st==='remise'?B('cmd','🛒 Pas en stock : commander'):st==='commandee'?B('cmd','🛒 Changer la commande'):'',st==='prete'?B('prep','↩ Reprendre la préparation'):'',aPreparer(st?d:{})?B('liv','📦 Remis tout de suite'):'',st==='remise'||(st==='prete'&&manqueTot(d)>0)?B('clore','Clore sans le reste'):'',['envoyee','commandee','prete'].includes(st)?B('refus','Refuser','danger'):''].filter(Boolean).join('');
   return `<button class="ac-back" data-act="x" data-v="dem|gback|">‹ Demandes</button>
     <div class="card dm-card"><h3>${esc(d.byName||d.byKey)} ${stLab(d)}${d.urgent?' <span class="dm-st dm-urg">⚡ urgent</span>':''}</h3>
-    <div class="eq-s">Demandée le ${esc(fDT(d.at))} · 🏗 ${esc(siteLab(d))}</div>
+    <div class="eq-s">🏗 <b>${esc(siteLab(d))}</b> · demandée le ${esc(fDT(d.at))}</div>
     ${enAttente(d.id)?`<div class="warnbox">⏳ Pas encore partie au serveur (elle part toute seule).</div>`:''}
+    ${d.note?`<div class="dm-note">📝 ${esc(d.note)}</div>`:''}${photosHTML(d.photos)}
     ${c.fournisseur?`<div class="dm-info">🛒 Commandée chez <b>${esc(c.fournisseur)}</b>${c.at?' le '+esc(fDate(c.at)):''}${c.by?' par '+esc(c.by):''}${c.prevue?' · livraison prévue le <b>'+esc(fDate(c.prevue))+'</b>':''}${c.note?' · '+esc(c.note):''}</div>`:''}
-    ${bc?`<div class="dm-info">🧾 Bon de commande <b>${esc(bc.num)}</b> · ${esc(bcEtat(bc))} · ${esc(eur(cmdTotal(bc)))} HT${canBC(ctx)&&hasPilotage(ctx)?` <button class="btn sm" data-act="x" data-v="dem|bc|${esc(bc.num)}">Ouvrir le bon</button>`:''}</div>`:c.bc?`<div class="dm-info">🧾 Bon de commande ${esc(c.bc)}</div>`:''}
+    ${bc?`<div class="dm-info">🧾 Bon de commande <b>${esc(bc.num)}</b> · ${esc(bcEtat(bc))} · ${esc(eur(cmdTotal(bc)))} HT${canBC(ctx)&&hasPilotage(ctx)?` <button class="btn sm" data-act="x" data-v="dem|bc|${esc(bc.id)}">Ouvrir le bon</button>`:''}</div>`:c.bc?`<div class="dm-info">🧾 Bon de commande ${esc(c.bcNum||c.bc)}</div>`:''}
     ${st==='refusee'?`<div class="warnbox">Refusée : ${esc(d.motifRefus||'')}</div>`:''}${remisesHTML(d)}
-    ${rows?`<div class="dm-tw"><table class="dm-tab"><tr><th class="txt">Article</th><th class="num">Demandé</th><th class="num">Remis</th><th class="num">Reste</th></tr>${rows}</table></div>`:'<div class="eq-s">Demande libre : voir la note.</div>'}
-    ${photosHTML(d.photos)}${d.note?`<div class="dm-note">📝 ${esc(d.note)}</div>`:''}
-    ${acts?`<div class="dm-acts">${acts}</div>`:''}${S.form&&S.form.id===d.id?formHTML(me,ctx,d):''}${histoHTML(d)}</div>`;}
-function formHTML(me,ctx,d){const F=S.form;const ok=(k,t)=>`<div class="dm-acts"><button class="btn primary" data-act="x" data-v="dem|${k}|${esc(d.id)}">${t}</button><button class="btn" data-act="x" data-v="dem|formx|">Annuler</button></div>`;
+    ${F&&(F.k==='prep'||F.k==='liv')&&(d.lignes||[]).length?'':rows?`<div class="dm-tw"><table class="dm-tab"><tr><th class="txt">Article</th><th class="num">Demandé</th><th class="num">Remis</th><th class="num">Reste</th></tr>${rows}</table></div>`:'<div class="eq-s">Demande libre : voir la note.</div>'}</div>
+    ${F&&F.id===d.id?formHTML(me,ctx,d):''}
+    ${autre?`<details class="dm-autre" data-det="demautre"><summary>Autre : commander, refuser…</summary><div class="dm-acts">${autre}</div></details>`:''}${histoHTML(d)?`<div class="card">${histoHTML(d)}</div>`:''}`;}
+/* une ligne à préparer (ou à remettre) : − quantité ＋, « pas là » d'un toucher ; le bouton du bas dit ce qu'il va se passer */
+const ligneQ=(l,i,max,F)=>{const q=F.q&&F.q[i]!=null?Math.max(0,num(F.q[i])||0):max;const plein=q>=max;return `<div class="dm-li dm-pr${q<=0?' non':plein?' ok':' part'}"><div class="dm-lt"><b>${esc(l.label||l.ref)}</b><small>${nf(max)}${l.unite?' '+esc(l.unite):''} à ${F.k==='prep'?'préparer':'remettre'}${servi(l)?' · déjà remis '+nf(servi(l)):''}</small></div>
+    <div class="dm-step"><button class="mo" data-act="x" data-v="dem|fq|${i}|-1" aria-label="Moins" ${q>0?'':'disabled'}>−</button><input class="f dm-qn" type="number" inputmode="decimal" min="0" max="${max}" step="any" data-xin="dem|f|q|${i}" value="${esc(nf(q).replace(/\s/g,'').replace(',','.'))}" aria-label="Quantité : ${esc(l.label||l.ref)}"><button class="pl" data-act="x" data-v="dem|fq|${i}|1" aria-label="Plus" ${q<max?'':'disabled'}>+</button></div>
+    ${F.k==='prep'?`<button class="dm-pasla${q<=0?' on':''}" data-act="x" data-v="dem|fq|${i}|${q<=0?'max':'0'}">${q<=0?'↺ Il est là':'Pas là'}</button>`:''}</div>`;};
+function formHTML(me,ctx,d){const F=S.form;const ok=(k,t)=>`<div class="dm-acts"><button class="btn primary" data-act="x" data-v="dem|${k}|${esc(d.id)}">${t}</button><button class="btn" data-act="x" data-v="dem|formx|">Annuler</button></div>`;/* 23/12 : Annuler revient à la préparation */
   if(F.k==='cmd'){const fours=[...new Set(cmdAll().map(c=>String(c.fournisseur||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr')).slice(0,80);
     return `<div class="card dm-form"><h3>🛒 Commandé</h3>
       <label class="f" for="dm-four">Fournisseur</label><input class="f" id="dm-four" data-xin="dem|f|four" list="dm-fours" value="${esc(F.four||'')}" placeholder="Nom du fournisseur" autocomplete="off"><datalist id="dm-fours">${fours.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>
@@ -298,14 +351,19 @@ function formHTML(me,ctx,d){const F=S.form;const ok=(k,t)=>`<div class="dm-acts"
       ${canBC(ctx)?`<label class="dm-chk"><input type="checkbox" data-xin="dem|f|bc" ${F.bc?'checked':''}> Créer le bon de commande pré-rempli (brouillon : chantier, fournisseur, articles — les prix se complètent dans Bons de commande)</label>`:''}
       <label class="f" for="dm-fnote">Mot pour le demandeur <span class="dim">(facultatif)</span></label><input class="f" id="dm-fnote" data-xin="dem|f|note" value="${esc(F.note||'')}" placeholder="ex. livré directement sur le chantier">
       ${ok('cmdok','✓ Enregistrer « Commandé »')}</div>`;}
+  if(F.k==='prep'){const L=d.lignes||[];const X=L.map((l,i)=>({l,i,max:reste(l)})).filter(x=>x.max>0);const man=X.reduce((s,x)=>s+(F.q&&F.q[x.i]!=null?Math.max(0,x.max-(num(F.q[x.i])||0)):0),0);const rien=X.length&&X.every(x=>(num(F.q[x.i])||0)<=0);const qui=esc(String(d.byName||'').split(' ')[0]||'le demandeur');
+    return `<div class="card dm-form dm-prep"><h3>📋 ${d.statut==='remise'?'Préparer le reste':'Préparer la commande'}</h3>${X.length?X.map(x=>ligneQ(x.l,x.i,x.max,F)).join(''):'<div class="eq-s">Demande libre : prépare ce qui est écrit dans la note.</div>'}
+      <label class="f" for="dm-pnote">Mot pour ${qui} <span class="dim">(facultatif)</span></label><input class="f" id="dm-pnote" data-xin="dem|f|note" value="${esc(F.note||'')}" placeholder="ex. étagère du fond, à son nom">
+      <div class="dm-dit">${rien?'Rien n\'est là : tout reste en reliquat. « Autre » pour commander.':man>0?'<b>Il manque '+nf(man)+' article'+(man>1?'s':'')+'</b> : ce qui est là part en « prête », le reste va dans Reliquats.':X.length?'Tout est là.':''}</div>
+      <button class="btn primary dm-big" data-act="x" data-v="dem|prepok|${esc(d.id)}" ${rien?'disabled':''}>✅ C'est prêt${man>0?' en partie':''} : prévenir ${qui}</button></div>`;}
   if(F.k==='liv'){const L=d.lignes||[];const people=((ctx.people||[]).filter(p=>p&&p.active!==false&&p.id!==d.byKey)).slice().sort((a,b)=>nom(a,ctx).localeCompare(nom(b,ctx),'fr'));
-    return `<div class="card dm-form"><h3>📦 Livré / remis</h3>
+    const X=L.map((l,i)=>({l,i,max:reste(l)})).filter(x=>x.max>0);const pasPret=x=>d.statut==='prete'&&pretQ(x.l,d)<=0&&!((num((F.q||[])[x.i])||0)>0); /* 23/12 : une ligne pas préparée est à part, un toucher la remet quand même */
+    return `<div class="card dm-form"><h3>📦 Remettre la commande</h3>
+      ${X.length?X.filter(x=>!pasPret(x)).map(x=>ligneQ(x.l,x.i,x.max,F)).join('')+(X.some(pasPret)?`<div class="dm-pasp"><b>⏳ Pas prêt, reste en reliquat</b>${X.filter(pasPret).map(x=>`<div><span>${esc(x.l.label||x.l.ref)} × ${nf(x.max)}</span><button class="dm-pasla" data-act="x" data-v="dem|fq|${x.i}|max">Remettre aussi</button></div>`).join('')}</div>`:''):`<label class="dm-chk"><input type="checkbox" data-xin="dem|f|part" ${F.part?'checked':''}> Une partie seulement : le reste suit</label>`}
       <label class="f" for="dm-ldate">Date</label><input class="f" id="dm-ldate" type="date" data-xin="dem|f|date" value="${esc(F.date||auj())}">
       <label class="f" for="dm-qui">Remis à</label><select class="f" id="dm-qui" data-xin="dem|f|qui"><option value="${esc(d.byKey)}"${F.qui===d.byKey?' selected':''}>${esc(d.byName||d.byKey)} (le demandeur)</option><option value="__chantier"${F.qui==='__chantier'?' selected':''}>Déposé sur le chantier</option>${people.map(p=>`<option value="${esc(p.id)}"${F.qui===p.id?' selected':''}>${esc(nom(p,ctx))}</option>`).join('')}</select>
-      ${L.length?`<label class="f">Quantités remises maintenant</label>${L.map((l,i)=>reste(l)?`<div class="dm-li"><div class="dm-lt"><b>${esc(l.label||l.ref)}</b><small>reste ${nf(reste(l))}${l.unite?' '+esc(l.unite):''}</small></div><div class="dm-pin"><input class="f" type="number" inputmode="decimal" min="0" max="${reste(l)}" step="any" data-xin="dem|f|q|${i}" value="${esc(F.q&&F.q[i]!=null?F.q[i]:reste(l))}" aria-label="Quantité remise : ${esc(l.label||l.ref)}"></div></div>`:'').join('')}`
-        :`<label class="dm-chk"><input type="checkbox" data-xin="dem|f|part" ${F.part?'checked':''}> Une partie seulement : le reste suit</label>`}
       <label class="f" for="dm-lnote">Note <span class="dim">(facultatif)</span></label><input class="f" id="dm-lnote" data-xin="dem|f|note" value="${esc(F.note||'')}" placeholder="ex. BL n°…, laissé dans le bungalow">
-      ${ok('livok','✓ Enregistrer la remise')}<div class="hint">Tout n'est pas là ? Mets les quantités remises : ce qui manque attend sur la demande (« livrée en partie ») et le demandeur est prévenu.</div></div>`;}
+      <button class="btn primary dm-big" style="margin-top:12px" data-act="x" data-v="dem|livok|${esc(d.id)}">✓ Remis</button><div class="hint">Une partie seulement ? Baisse les quantités : le reste va dans Reliquats.</div></div>`;}
   if(F.k==='refus')return `<div class="card dm-form"><h3>Refuser la demande</h3><label class="f" for="dm-motif">Motif du refus <span class="dim">(obligatoire, le demandeur le verra)</span></label><textarea class="f" id="dm-motif" rows="2" data-xin="dem|f|motif">${esc(F.motif||'')}</textarea>${ok('refusok','Confirmer le refus')}</div>`;
   return '';}
 /* lit les champs du cadre ouvert (au cas où un champ n'a pas encore déclenché son évènement) */
@@ -317,29 +375,45 @@ async function majDem(id,fn,ctx,me){if(S.busy)return;S.busy=true;try{try{await f
     S.form=null;if(r.toast)ctx.toast(r.toast);}finally{S.busy=false;}ctx.render();}
 const gone=(d,ctx,ok)=>{if(ok.includes(d.statut))return false;ctx.toast(d.statut==='annulee'?'Annulée par le demandeur entre-temps.':'La demande a changé entre-temps ('+stOf(d)[0].toLowerCase()+').');return true;};
 function commander(id,me,ctx){readForm();const F=S.form||{};const four=String(F.four||'').trim();if(!four){ctx.toast('Le fournisseur');return;}const prevue=/^\d{4}-\d{2}-\d{2}$/.test(String(F.prevue||''))?F.prevue:null;const note=String(F.note||'').trim();const mkBC=!!F.bc&&canBC(ctx);
-  majDem(id,d=>{if(gone(d,ctx,['envoyee','remise']))return null;let bcNum=null;
-    if(mkBC){bcNum=cmdNextNum();const sid=siteId(d);const affs=affAll().filter(a=>a&&!a.deleted&&(a.sites||[]).includes(sid));const L=(d.lignes||[]).filter(l=>reste(l)>0);
-      bcSet(bcNum,{num:bcNum,etat:'brouillon',demo:isLocal(d.byKey)||undefined,byId:me.id,site:sid||null,affaire:affs.length===1?affs[0].num:null,fournisseur:four,objet:'Demande de matériel · '+(d.byName||'')+' · '+fDate(d.at),livraison:prevue,
+  majDem(id,d=>{if(gone(d,ctx,['envoyee','remise']))return null;let bcId=null,bcNum=null;
+    if(mkBC){const sid=siteId(d);const affs=affAll().filter(a=>a&&!a.deleted&&(a.sites||[]).includes(sid));const L=(d.lignes||[]).filter(l=>reste(l)>0);
+      bcId=bcNew({detail:true,demo:isLocal(d.byKey)||undefined,byId:me.id,site:sid||null,affaire:affs.length===1?affs[0].num:null,fournisseur:four,objet:'Demande de matériel · '+(d.byName||'')+' · '+fDate(d.at),livraison:prevue,
         lignes:L.length?L.map(l=>({designation:l.label||l.ref||'',qte:reste(l),unite:l.unite||'u',pu:''})):[{designation:String(d.note||'Demande de matériel').slice(0,140),qte:1,unite:'u',pu:''}],
-        notes:[d.note?'Note du demandeur : '+d.note:'',d.urgent?'⚡ urgent':''].filter(Boolean).join(' — ')||null,demande:d.id,by:(ctx.api&&ctx.api.userName?ctx.api.userName():nom(me,ctx)),at:isoNow()});} /* 23/12 : + byId (compté dans « Bons de commande » du magasin) ; bac à sable : bcSet le garde sur l'appareil */
-    return {patch:{statut:'commandee',commande:{fournisseur:four,prevue,note:note||null,bc:bcNum||((d.commande||{}).bc)||null,at:isoNow(),by:nom(me,ctx)}},histo:[{statut:'commandee',note:'chez '+four+(prevue?' · prévue le '+fDate(prevue):'')+(bcNum?' · '+bcNum:'')+(note?' — '+note:'')}],
+        notes:[d.note?'Note du demandeur : '+d.note:'',d.urgent?'⚡ urgent':''].filter(Boolean).join(' — ')||null,demande:d.id,by:(ctx.api&&ctx.api.userName?ctx.api.userName():nom(me,ctx)),at:isoNow()},me);bcNum=(bcGet(bcId)||{}).num;} /* 23/12 : + byId (compté dans « Bons de commande » du magasin) ; bac à sable : bcSet le garde sur l'appareil */
+    return {patch:{statut:'commandee',commande:{fournisseur:four,prevue,note:note||null,bc:bcId||((d.commande||{}).bc)||null,bcNum:bcNum||((d.commande||{}).bcNum)||null,at:isoNow(),by:nom(me,ctx)}},histo:[{statut:'commandee',note:'chez '+four+(prevue?' · prévue le '+fDate(prevue):'')+(bcNum?' · '+bcNum:'')+(note?' — '+note:'')}],
       toast:'Commandée chez '+four+(bcNum?' · bon '+bcNum+' créé (brouillon : complète les prix)':'')+' — le demandeur est prévenu'};},ctx,me);}
 function livrer(id,me,ctx){readForm();const F=S.form||{};const date=/^\d{4}-\d{2}-\d{2}$/.test(String(F.date||''))?F.date:auj();const qk=F.qui||'';const note=String(F.note||'').trim();
   majDem(id,d=>{if(gone(d,ctx,['envoyee','commandee','prete','remise']))return null;const quiN=qk==='__chantier'?'déposé sur le chantier':(persNom(qk,ctx)||(qk===d.byKey||!qk?d.byName:qk)||'');
     const L=d.lignes||[];let out=[],lignes=L,rq=0;
-    if(L.length){lignes=L.map((l,i)=>{const v=F.q&&F.q[i]!=null?(String(F.q[i]).trim()===''?0:num(F.q[i])):reste(l); /* champ vidé = rien de remis pour cet article */const q=Math.max(0,Math.min(reste(l),v===null?0:v));if(q>0)out.push({ref:l.ref||null,label:l.label||l.ref||'',qte:r3(q)});return Object.assign({},l,{remis:r3(servi(l)+q)});});
+    if(L.length){lignes=L.map((l,i)=>{const v=F.q&&F.q[i]!=null?(String(F.q[i]).trim()===''?0:num(F.q[i])):reste(l); /* champ vidé = rien de remis pour cet article */const q=Math.max(0,Math.min(reste(l),v===null?0:v));if(q>0)out.push({ref:l.ref||null,label:l.label||l.ref||'',qte:r3(q)});return Object.assign({},l,{remis:r3(servi(l)+q),pret:0});});
       if(!out.length){ctx.toast('Mets au moins une quantité remise.');return null;}rq=r3(lignes.reduce((x,l)=>x+reste(l),0));}
     else rq=F.part?1:0;
-    const statut=rq>0?'remise':'cloturee';
+    const statut=rq>0?'remise':'cloturee';S.gcur=null;
     return {patch:{statut,lignes,remises:(d.remises||[]).concat([{at:isoNow(),date,by:nom(me,ctx),qui:quiN,quiKey:qk||d.byKey,lignes:out,partiel:rq>0||undefined,note:note||undefined}]),retirePar:quiN,retireAt:isoNow()},
-      histo:[{statut,note:'remis le '+fDate(date)+(quiN?' · '+quiN:'')+(rq>0?' — le reste suit':'')+(note?' — '+note:'')}],toast:rq>0?'Remise en partie enregistrée : ce qui manque attend sur la demande':'Livrée : le demandeur est prévenu'};},ctx,me);}
+      histo:[{statut,note:'remis le '+fDate(date)+(quiN?' · '+quiN:'')+(rq>0?' — le reste suit':'')+(note?' — '+note:'')}],toast:rq>0?'Remis en partie : le reste est dans Reliquats':'✓ Remis'};},ctx,me);}
+/* 23/12 : la préparation — ce qui est là (ligne par ligne) passe « prêt », le demandeur et ses chefs sont prévenus ; ce qui manque va dans les reliquats */
+function preparer(id,me,ctx){readForm();const F=S.form||{};const note=String(F.note||'').trim();
+  majDem(id,d=>{if(gone(d,ctx,['envoyee','commandee','prete','remise']))return null;const L=d.lignes||[];const lignes=L.map((l,i)=>{const v=F.q&&F.q[i]!=null?(num(F.q[i])||0):reste(l);return Object.assign({},l,{pret:r3(Math.max(0,Math.min(reste(l),v)))});});
+    if(L.length&&!lignes.some(l=>l.pret>0)){ctx.toast('Rien de prêt : mets au moins une quantité, ou passe par « Autre »');return null;}
+    const man=lignes.filter(l=>reste(l)-l.pret>0.0005);const mt=man.map(l=>(l.label||l.ref||'?')+' × '+nf(reste(l)-l.pret)).join(', ');
+    S.gcur=null;return {patch:{statut:'prete',lignes,preteLe:isoNow(),pretePar:nom(me,ctx),motPret:note||null},histo:[{statut:'prete',note:(man.length?'en partie, il manque : '+mt:'complète')+(note?' — '+note:'')}],toast:'✅ Prête'+(man.length?' en partie':'')+' : '+(String(d.byName||'').split(' ')[0]||'le demandeur')+' est prévenu'};},ctx,me);}
 /* ══════════ clics et champs ══════════ */
-const WRITE=new Set(['inc','dec','sz','libadd','urgent','phrm','send','cancel','cmdok','livok','refusok','clore','prete','rtout','recok']);
-const MGR=new Set(['file','gopen','gback','cmd','liv','refus','formx','cmdok','livok','refusok','clore','bc','fini','prete','mseg','ropen','rback','rtout','recok','rfini']);
+const WRITE=new Set(['prepok','inc','dec','sz','libadd','urgent','phrm','send','cancel','cmdok','livok','refusok','clore','prete','rtout','recok']);
+const MGR=new Set(['prep','prepok','fq','file','gopen','gback','cmd','liv','refus','formx','cmdok','livok','refusok','clore','bc','fini','prete','mseg','ropen','rback','rtout','recok','rfini']);
 function act(v,el,me,ctx){const i=String(v).indexOf('|');const k=i<0?v:v.slice(0,i);const arg=i<0?'':v.slice(i+1); /* l'identifiant d'une demande contient lui-même un « | » */
   if(WRITE.has(k)&&RO(ctx))return;if(MGR.has(k)&&!demCanHandle(ctx)){ctx.toast('Réservé à l\'encadrement (conducteur, bureau)');return;}
   switch(k){
     case 'new':S.v='new';S.step=1;topScroll();break;
+    /* 23/12 : l'accueil, le module Magasin */
+    case 'accnew':S.v='new';S.step=1;S.mtab='moi';topScroll();if(ctx.api&&ctx.api.homeTab){ctx.api.homeTab('magasin');return;}break;
+    case 'acclist':S.v='list';S.cur=null;S.mtab='moi';topScroll();if(ctx.api&&ctx.api.homeTab){ctx.api.homeTab('magasin');return;}break;
+    case 'mtab':S.mtab=arg;S.gcur=null;S.ecur=null;S.form=null;if(arg==='moi'){S.v='list';S.cur=null;}topScroll();break;
+    case 'eopen':S.ecur=arg;topScroll();break;
+    case 'eback':S.ecur=null;break;
+    case 'efini':S.efini=!S.efini;break;
+    case 'prep':{const d=regGet('magdem',arg);if(d)S.form={id:arg,k:'prep',q:(d.lignes||[]).map(l=>pretQ(l,d)||reste(l)),note:''};break;}
+    case 'fq':{const F=S.form;if(!F)break;readForm();const d=regGet('magdem',F.id);const [i,w]=arg.split('|');const l=((d||{}).lignes||[])[+i];if(!l)break;const max=reste(l);const q=num((F.q||[])[+i]);F.q=F.q||[];F.q[+i]=w==='max'?max:w==='0'?0:Math.max(0,Math.min(max,r3((q==null?max:q)+(+w))));break;}
+    case 'prepok':preparer(arg,me,ctx);return;
     case 'list':S.v='list';S.cur=null;S.step=1;S.gcur=null;S.form=null;break;
     case 'open':S.v='fiche';S.cur=arg;topScroll();break;
     case 'mfini':S.mfini=!S.mfini;break;
@@ -359,7 +433,7 @@ function act(v,el,me,ctx){const i=String(v).indexOf('|');const k=i<0?v:v.slice(0
     case 'gopen':S.gcur=arg;S.form=null;topScroll();break;
     case 'gback':S.gcur=null;S.form=null;break;
     case 'cmd':{const d=regGet('magdem',arg);if(!d)break;const c=d.commande||{};S.form={id:arg,k:'cmd',four:c.fournisseur||'',prevue:c.prevue||'',bc:canBC(ctx)&&!c.bc,note:''};break;}
-    case 'liv':{const d=regGet('magdem',arg);if(!d)break;S.form={id:arg,k:'liv',date:auj(),qui:d.byKey,q:(d.lignes||[]).map(reste),note:'',part:false};break;}
+    case 'liv':{const d=regGet('magdem',arg);if(!d)break;S.form={id:arg,k:'liv',date:auj(),qui:d.byKey,q:(d.lignes||[]).map(l=>d.statut==='prete'?pretQ(l,d):reste(l)),note:'',part:false};break;}
     case 'refus':S.form={id:arg,k:'refus',motif:''};break;
     case 'formx':S.form=null;break;
     case 'cmdok':commander(arg,me,ctx);return;
@@ -367,7 +441,7 @@ function act(v,el,me,ctx){const i=String(v).indexOf('|');const k=i<0?v:v.slice(0
     case 'refusok':{readForm();const m=String((S.form||{}).motif||'').trim();if(!m){ctx.toast('Le motif du refus est obligatoire.');return;}
       majDem(arg,d=>gone(d,ctx,['envoyee','commandee','prete'])?null:{patch:{statut:'refusee',motifRefus:m},histo:[{statut:'refusee',note:m}],toast:'Demande refusée : le demandeur voit le motif'},ctx,me);return;}
     case 'clore':if(typeof confirm==='function'&&!confirm('Clore la demande ? Le reste ne sera pas livré.'))return;
-      majDem(arg,d=>gone(d,ctx,['remise'])?null:{patch:{statut:'cloturee',clos:true},histo:[{statut:'cloturee',note:'le reste ne viendra pas ('+nf(resteTot(d))+')'}],toast:'Demande close'},ctx,me);return;
+      majDem(arg,d=>gone(d,ctx,['remise','prete'])?null:{patch:{statut:'cloturee',clos:true},histo:[{statut:'cloturee',note:'le reste ne viendra pas ('+nf(resteTot(d))+')'}],toast:'Demande close'},ctx,me);return;
     case 'bc':{const cs=cmdState();if(ctx.go)ctx.go('cmd');cs.cur=arg;cs.tab='cmdfiche';break;}
     /* 10/12 : magasin sans stock */
     case 'prete':majDem(arg,d=>gone(d,ctx,['envoyee','commandee'])?null:{patch:{statut:'prete',preteLe:isoNow(),pretePar:nom(me,ctx)},histo:[{statut:'prete',note:'reçue au magasin, prête à remettre'}],toast:'Prête au magasin : le demandeur est prévenu'},ctx,me);return;
@@ -397,23 +471,16 @@ function input(champ,el,me,ctx,type){const i=String(champ).indexOf('|');const k=
    📥 Réceptions = les bons de commande envoyés aux fournisseurs : « ✅ Tout reçu » ou la quantité reçue ligne par ligne → « reçue en partie » tant qu'il reste un
    reliquat ; reçu en entier → les demandes commandées sur ce bon passent d'elles-mêmes « prêtes au magasin » (le demandeur est prévenu). Aucun stock, aucun inventaire. */
 const recEtats=['envoyee','partielle','recue'];
+export const recTest=()=>[vRec,vRecFiche]; /* gardé, pas affiché (14/12, Ethan : « pas de réceptions après BDC ») */
 const recAll=()=>cmdAll().filter(c=>c&&!c.deleted&&recEtats.includes(c.etat));
 const recu=l=>Math.max(0,+l.recu||0);const relQ=l=>Math.max(0,r3((+l.qte||0)-recu(l)));
 const relTot=c=>(c.lignes||[]).filter(l=>relQ(l)>0).length;
 const bcSite=c=>{const s=((typeof window!=='undefined'&&window.TRACE&&window.TRACE.sites)||{})[c.site];return s?(s.name||c.site):(c.site||c.affaire||'');};
-function vMagLite(me,ctx){cssLotCC();S.recOn=(()=>{try{return localStorage.getItem('trace:magRec')==='1';}catch(e){return false;}})();if(S.mseg==='rec'&&!S.recOn)S.mseg='dem';const seg=S.mseg||'dem'; /* 14/12 (Ethan, Word du 10/12 L23-L24 : « pas de réceptions après BDC, on s'en fout ; on gère que les demandes de matériel ») : 📥 Réceptions masqué (le code reste) */const R=recAll();const nR=R.filter(c=>c.etat!=='recue').length;const D=demAll();const nD=D.filter(d=>['envoyee','commandee','prete'].includes(d.statut)).length;
-  const segs=S.recOn?[['dem','📋 Demandes',nD],['rec','📥 Réceptions',nR]]:[];
-  const bar=segs.length<2?'':`<div class="eq-filtres">${segs.map(([k,t,n])=>`<button class="chip${seg===k?' active':''}" data-act="x" data-v="dem|mseg|${k}">${t}${n?` <span class="eq-badge">${n}</span>`:''}</button>`).join('')}</div>`;
-  const head=`<h2 class="vt">Magasin <span class="hint">· les demandes de matériel des chantiers : à préparer, prêtes à venir chercher, reliquats — sans stock</span></h2>`;
-  if(ctx.can&&!ctx.can('ong.magasin.dem'))return wrap(head+'<div class="card"><div class="eq-s">Rubrique « Demandes » du magasin fermée pour toi (Administration → Accès par fonction).</div></div>'); /* 14/12 (L37) : une rubrique = son droit */
-  /* 23/12 : le référent magasin fait des bons de commande (droit « achats.bdc », 10/12) mais n'a ni Pilotage ni Affaire → ils s'ouvrent d'ici */
-  const nB=(()=>{try{return cmdAll().filter(c=>c&&!c.deleted&&['brouillon','a_valider','validee'].includes(c.etat)&&c.byId===me.id).length;}catch(e){return 0;}})();
-  const bdc=ctx.row&&ctx.can&&ctx.can('achats.bdc')?`<div class="dm-bdc" style="margin:0 0 10px">${ctx.row('Bons de commande','Commander chez un fournisseur : tes bons, ceux à envoyer, ceux en attente de validation','🧾','#fdebe3','cmd',nB||null)}</div>`:'';
-  return wrap(head+bar+bdc+(seg==='rec'?vRec(me,ctx):vFile(me,ctx,false,true)));}
-function vRec(me,ctx){if(S.rcur){const c=regGet('commande',S.rcur);if(c&&recEtats.includes(c.etat))return vRecFiche(me,ctx,c);S.rcur=null;}
+/* 23/12 : l'écran d'avant (demandes + bons de commande + réceptions masquées) est remplacé par vMagasin ; les réceptions restent dans le code, sans entrée */
+function vRec(me,ctx){if(S.rcur){const c=bcGet(S.rcur);if(c&&recEtats.includes(c.etat))return vRecFiche(me,ctx,c);S.rcur=null;}
   const R=recAll();const env=c=>String(c.envoyeLe||c.at||'');const att=R.filter(c=>c.etat==='envoyee').sort((a,b)=>String(a.livraison||a.prevue||'9').localeCompare(String(b.livraison||b.prevue||'9'))||env(a).localeCompare(env(b)));
   const part=R.filter(c=>c.etat==='partielle').sort((a,b)=>env(a).localeCompare(env(b)));const fin=R.filter(c=>c.etat==='recue').sort((a,b)=>String(b.recuLe||'').localeCompare(String(a.recuLe||'')));
-  const row=c=>{const n=(c.lignes||[]).length;const rl=relTot(c);return `<button class="ac-row dm-row" data-act="x" data-v="dem|ropen|${esc(c.num)}"><span class="ic" style="background:${c.etat==='recue'?'#e6f5ec':c.etat==='partielle'?'#fdf2dd':'#fff4d6'}">📥</span><span class="tx"><b>${esc(c.num)} · ${esc(c.fournisseur||'fournisseur ?')}</b><small>${esc(bcSite(c)||'')}${c.objet?' · '+esc(c.objet):''} · ${n} ligne${n>1?'s':''}${c.etat==='partielle'?` · <b>${rl} en reliquat</b>`:''}${c.etat==='recue'&&c.recuLe?' · reçu le '+esc(fDate(c.recuLe)):''}</small></span><span class="chev">›</span></button>`;};
+  const row=c=>{const n=(c.lignes||[]).length;const rl=relTot(c);return `<button class="ac-row dm-row" data-act="x" data-v="dem|ropen|${esc(c.id)}"><span class="ic" style="background:${c.etat==='recue'?'#e6f5ec':c.etat==='partielle'?'#fdf2dd':'#fff4d6'}">📥</span><span class="tx"><b>${esc(c.num)} · ${esc(c.fournisseur||'fournisseur ?')}</b><small>${esc(bcSite(c)||'')}${c.objet?' · '+esc(c.objet):''} · ${n} ligne${n>1?'s':''}${c.etat==='partielle'?` · <b>${rl} en reliquat</b>`:''}${c.etat==='recue'&&c.recuLe?' · reçu le '+esc(fDate(c.recuLe)):''}</small></span><span class="chev">›</span></button>`;};
   const sec=(t,L,vide)=>`<div class="ac-h"><b>${t}</b><span>${L.length||''}</span></div>${L.map(row).join('')||`<div class="eq-s dm-vide">${vide}</div>`}`;
   return `<div class="eq-kpis dm-kp">${kpi(att.length,'à réceptionner',att.length?'warn':'ok')}${kpi(part.length,'reçues en partie (reliquats)',part.length?'warn':'')}${kpi(fin.length,'reçues')}</div>
     ${sec('À réceptionner · envoyées aux fournisseurs',att,'Rien en attente.')}${part.length?sec('Reliquats · reçues en partie',part,''):''}
@@ -421,48 +488,51 @@ function vRec(me,ctx){if(S.rcur){const c=regGet('commande',S.rcur);if(c&&recEtat
     <p class="hint">Les bons de commande envoyés (Pilotage → Bons de commande) arrivent ici. À la livraison : « ✅ Tout reçu », ou la quantité reçue ligne par ligne — ce qui manque reste en reliquat jusqu'à la livraison suivante.</p>`;}
 function vRecFiche(me,ctx,c){const L=c.lignes||[];const q=S.rq||{};const ro=c.etat==='recue';
   const rows=L.map((l,i)=>`<tr><td class="txt">${esc(l.designation||'—')}</td><td class="num">${nf(+l.qte||0)}${l.unite?' '+esc(l.unite):''}</td><td class="num">${recu(l)?nf(recu(l)):'—'}</td><td class="num">${ro||!relQ(l)?'<b>✓</b>':`<input class="f dm-rq" type="number" inputmode="decimal" min="0" step="any" data-xin="dem|rq|${i}" value="${esc(q[i]!=null?q[i]:'')}" placeholder="${nf(relQ(l))}" aria-label="Reçu aujourd'hui : ${esc(l.designation||'')}">`}</td></tr>`).join('');
-  const dem=demAll().filter(d=>d.commande&&d.commande.bc===c.num);
+  const dem=demAll().filter(d=>d.commande&&(d.commande.bc===c.id||d.commande.bc===c.num));
   return `<button class="ac-back" data-act="x" data-v="dem|rback|">‹ Réceptions</button>
     <div class="card dm-card"><h3>📥 ${esc(c.num)} · ${esc(c.fournisseur||'fournisseur ?')} <span class="dm-st" style="background:${(BC_ETATS.find(e=>e[0]===c.etat)||[])[2]||'#eee'}">${esc(((BC_ETATS.find(e=>e[0]===c.etat)||[])[1])||c.etat)}</span></h3>
     <div class="eq-s">${esc(bcSite(c)||'')}${c.objet?' · '+esc(c.objet):''}${c.livraison?' · livraison : '+esc(c.livraison):''}</div>
     ${L.length?`<div class="dm-tw"><table class="dm-tab"><tr><th class="txt">Désignation</th><th class="num">Commandé</th><th class="num">Déjà reçu</th><th class="num">${ro?'':'Reçu aujourd\'hui'}</th></tr>${rows}</table></div>`:'<div class="eq-s">Bon sans lignes : « Tout reçu » le clôt.</div>'}
-    ${ro?'':`<div class="dm-acts"><button class="btn primary" data-act="x" data-v="dem|rtout|${esc(c.num)}">✅ Tout reçu</button>${L.length?`<button class="btn" data-act="x" data-v="dem|recok|${esc(c.num)}">✓ Enregistrer ce qui est reçu</button>`:''}</div><div class="hint">Laisse vide une ligne qui n'est pas arrivée : elle reste en reliquat.</div>`}
+    ${ro?'':`<div class="dm-acts"><button class="btn primary" data-act="x" data-v="dem|rtout|${esc(c.id)}">✅ Tout reçu</button>${L.length?`<button class="btn" data-act="x" data-v="dem|recok|${esc(c.id)}">✓ Enregistrer ce qui est reçu</button>`:''}</div><div class="hint">Laisse vide une ligne qui n'est pas arrivée : elle reste en reliquat.</div>`}
     ${(c.receptions||[]).length?`<div class="dm-histo">${c.receptions.map(r=>`<div>📥 ${esc(fDT(r.at))} · ${esc(r.by||'')} · ${r.tout?'tout reçu':esc((r.lignes||[]).map(x=>nf(x.q)+' × '+(L[x.i]?L[x.i].designation:'?')).join(', '))}</div>`).join('')}</div>`:''}
     ${dem.length?`<div class="dm-info">📦 Demande${dem.length>1?'s':''} liée${dem.length>1?'s':''} : ${dem.map(d=>esc((d.byName||'')+' · '+stOf(d)[0])).join(' ; ')}</div>`:''}</div>`;}
-function recevoir(bnum,tout,me,ctx){const c=regGet('commande',bnum); /* bnum : le n° du bon (num = la lecture d'un nombre) */if(!c||!recEtats.includes(c.etat)||c.etat==='recue'){ctx.toast('Ce bon a changé entre-temps');S.rcur=null;ctx.render();return;}
+function recevoir(bnum,tout,me,ctx){const c=bcGet(bnum); /* bnum : l'identifiant du bon (ou son n°, liens d'avant) */if(!c||!recEtats.includes(c.etat)||c.etat==='recue'){ctx.toast('Ce bon a changé entre-temps');S.rcur=null;ctx.render();return;}
   const L=c.lignes||[];const q=S.rq||{};const out=[];
   const lignes=L.map((l,i)=>{let v=tout?relQ(l):(q[i]==null||String(q[i]).trim()===''?0:num(q[i]));v=Math.max(0,Math.min(relQ(l),v===null?0:v));if(v>0)out.push({i,q:r3(v)});return Object.assign({},l,{recu:r3(recu(l)+v)});});
   if(!tout&&L.length&&!out.length){ctx.toast('Mets au moins une quantité reçue (ou « Tout reçu »).');return;}
   const reste=lignes.some(l=>relQ(l)>0);const at=isoNow();const by=nom(me,ctx);const etat=reste?'partielle':'recue';
   const patch={lignes,etat,receptions:(c.receptions||[]).concat([{at,by,tout:!!tout||undefined,lignes:out}])};if(!reste){patch.recuLe=at;patch.recuPar=by;}
   bcSet(bnum,patch);
-  let nd=0;if(!reste)demAll().filter(d=>d.commande&&d.commande.bc===bnum&&d.statut==='commandee').forEach(d=>{regSet('magdem',d.id,{statut:'prete',preteLe:at,pretePar:by,histo:(d.histo||[]).concat([{at,by,statut:'prete',note:'reçue au magasin (bon '+bnum+')'}])});nd++;});
-  S.rq=null;if(!reste)S.rcur=null;ctx.toast(reste?'Réception enregistrée : '+lignes.filter(l=>relQ(l)>0).length+' ligne(s) en reliquat':'Bon '+bnum+' reçu en entier'+(nd?' · '+nd+' demande'+(nd>1?'s':'')+' prête'+(nd>1?'s':'')+' au magasin (demandeur prévenu)':''));ctx.render();}
+  let nd=0;if(!reste)demAll().filter(d=>d.commande&&(d.commande.bc===c.id||d.commande.bc===c.num)&&d.statut==='commandee').forEach(d=>{regSet('magdem',d.id,{statut:'prete',preteLe:at,pretePar:by,histo:(d.histo||[]).concat([{at,by,statut:'prete',note:'reçue au magasin (bon '+c.num+')'}])});nd++;});
+  S.rq=null;if(!reste)S.rcur=null;ctx.toast(reste?'Réception enregistrée : '+lignes.filter(l=>relQ(l)>0).length+' ligne(s) en reliquat':'Bon '+c.num+' reçu en entier'+(nd?' · '+nd+' demande'+(nd>1?'s':'')+' prête'+(nd>1?'s':'')+' au magasin (demandeur prévenu)':''));ctx.render();}
 /* ══════════ « À faire » / « À savoir » ══════════ */
-function goFile(ctx){S.gcur=null;S.form=null;if(hasPilotage(ctx)&&ctx.go){ctx.go('x:dem:file');return;}S.v='file';if(ctx.sub)ctx.sub('dem');}
+function goMag(ctx,k){S.mtab=k;S.gcur=null;S.ecur=null;S.form=null;if(ctx.api&&ctx.api.homeTab)ctx.api.homeTab('magasin');}
+function goFile(ctx,k){goMag(ctx,k||'prep');} /* 23/12 : un seul endroit, le module Magasin (plus de rubrique en double dans Pilotage) */
 function tasks(me,ctx){const L=[];if(!canAsk(me))return L;const D=demAll();
   const mine=D.filter(d=>d.byKey===me.id);const vu=VU(me);const nw=mine.filter(d=>nouveau(d,vu)).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
-  if(nw.length){const d=nw[0];const one=nw.length===1;const s=stOf(d)[0].toLowerCase();
+  const pr=mine.filter(estPrete);if(pr.length){const d=pr[0];const one=pr.length===1;L.push({act:true,sev:'ok',ic:'📦',kl:'Prête au magasin',kv:one?resume(d):pr.length+' demandes',t:one?'Ta demande est prête : passe la prendre au magasin':pr.length+' demandes prêtes au magasin',s:one?resume(d)+(d.motPret?' — '+d.motPret:'')+(manqueTot(d)>0?' (le reste suit)':''):pr.slice(0,2).map(resume).join(' · '),when:'prête',go:()=>{if(one){S.v='fiche';S.cur=d.id;}else S.v='list';goMag(ctx,'moi');}});} /* 23/12 : « que le gars la voie prête » */
+  if(nw.length&&!(nw.length===1&&nw[0].statut==='prete')){const d=nw[0];const one=nw.length===1;const s=stOf(d)[0].toLowerCase();
     L.push({act:false,sev:nw.some(x=>x.statut==='refusee')?'bad':nw.every(x=>x.statut==='cloturee')?'ok':'warn',ic:'📦',kl:'Mes demandes',kv:one?s+(suivi(d)?' · '+suivi(d):''):nw.length+' demandes ont avancé',t:one?'Ta demande est '+s:nw.length+' demandes ont avancé',s:one?resume(d):nw.slice(0,2).map(resume).join(' · '),
-      go:()=>{if(one){S.v='fiche';S.cur=d.id;}else S.v='list';if(ctx.sub)ctx.sub('dem');}});}
-  if(demCanHandle(ctx)){const T=D.filter(d=>d.statut==='envoyee').sort(byAt);if(T.length){const nU=T.filter(d=>d.urgent).length;
-      L.push({act:true,sev:nU?'bad':'warn',ic:'📦',t:T.length+' demande'+(T.length>1?'s':'')+' de matériel à traiter'+(nU?' (dont '+nU+' urgente'+(nU>1?'s':'')+')':''),s:T.slice(0,3).map(d=>(d.byName||'?')+' · '+siteLab(d)+(d.urgent?' ⚡':'')).join(' · '),when:nU?'⚡ urgent':'',kl:'Demandes de matériel',kv:T.length+' à traiter',go:()=>goFile(ctx)});}
-    const late=D.filter(d=>d.statut==='commandee'&&d.commande&&d.commande.prevue&&d.commande.prevue<auj());
+      go:()=>{if(one){S.v='fiche';S.cur=d.id;}else S.v='list';goMag(ctx,'moi');}});}
+  if(chefDe(me,ctx)){const P=deMesChantiers(me,ctx).filter(estPrete);if(P.length)L.push({act:false,sev:'ok',ic:'📦',kl:'Matériel prêt',kv:P.length+' demande'+(P.length>1?'s':'')+' de tes équipes',t:P.length+' demande'+(P.length>1?'s':'')+' de tes équipes prête'+(P.length>1?'s':'')+' au magasin',s:P.slice(0,3).map(d=>(d.byName||'?')+' · '+siteLab(d)).join(' · '),go:()=>goMag(ctx,'equipe')});} /* 23/12 : « … et ses chefs » */
+  if(demCanHandle(ctx)){const DP=D.filter(dansPerim(ctx,true));const T=DP.filter(d=>d.statut==='envoyee').sort(byAt);if(T.length){const nU=T.filter(d=>d.urgent).length;
+      L.push({act:true,sev:nU?'bad':'warn',ic:'📦',t:T.length+' demande'+(T.length>1?'s':'')+' de matériel à préparer'+(nU?' (dont '+nU+' urgente'+(nU>1?'s':'')+')':''),s:T.slice(0,3).map(d=>(d.byName||'?')+' · '+siteLab(d)+(d.urgent?' ⚡':'')).join(' · '),when:nU?'⚡ urgent':'',kl:'Demandes de matériel',kv:T.length+' à préparer',go:()=>goFile(ctx,'prep')});}
+    const late=DP.filter(d=>d.statut==='commandee'&&d.commande&&d.commande.prevue&&d.commande.prevue<auj());
     if(late.length)L.push({act:false,sev:'warn',ic:'📦',kl:'Livraisons en retard',kv:late.length+' demande'+(late.length>1?'s':'')+' commandée'+(late.length>1?'s':''),t:late.length+' livraison'+(late.length>1?'s':'')+' en retard',s:late.slice(0,3).map(d=>siteLab(d)+' · '+((d.commande||{}).fournisseur||'')).join(' · '),go:()=>goFile(ctx)});}
   return L;}
 /* tests / outillage */
 const testApi=()=>({state:S,all:demAll,vu:me=>VU(me)});
 export default {id:'dem',feat:'demandes',hub:'expl',
-  magLite:(me,ctx)=>{cssLotCC();if(!demCanHandle(ctx))return wrap('<h2 class="vt">Magasin</h2><div class="card"><div class="eq-s">Réservé au référent magasin et à l\'encadrement.</div></div>');return vMagLite(me,ctx);}, /* 10/12 : magasin sans stock (espace.js vParc) */
+  magLite:(me,ctx)=>{cssLotCC();if(!regLoaded('magdem')&&!S.loadAsked){S.loadAsked=true;regLoad(['magdem']).then(()=>ctx.render()).catch(()=>{});}return vMagasin(me,ctx);}, /* 23/12 : le module Magasin, pour tout le monde (espace.js vParc) */
+  accueil:(me,ctx)=>demAccueil(me,ctx),magN:(me,ctx)=>{try{return magTabs(me,ctx).filter(x=>x[0]==='prep'||x[0]==='moi').reduce((n,x)=>n+x[2],0)+demAll().filter(d=>d.byKey===me.id&&estPrete(d)).length;}catch(e){return 0;}},
   moiSubs:(me,ctx)=>{try{if(typeof window!=='undefined'&&window.TRACE&&!window.TRACE.demandes)window.TRACE.demandes=testApi();}catch(e){}if(!canAsk(me))return [];const vu=VU(me);const n=demAll().filter(d=>d.byKey===me.id&&nouveau(d,vu)).length;
     /* 31/10 (Ethan : « Magasin et Mes demandes, c'est la même chose ? ») : UNE tuile « Mes demandes ». Module Magasin pris → c'est celle du Magasin (le dépôt prépare,
        remet, commande ce qui manque) ; cette tuile-ci ne reste que s'il reste ici une demande en cours (la sienne, ou à traiter pour l'encadrement), sous « Achats en cours ». */
     let mag=false;try{mag=!!(ctx&&ctx.api&&ctx.api.feat&&ctx.api.feat('magasin'));}catch(e){mag=false;}
     if(mag){const EN=d=>d.statut==='envoyee'||d.statut==='commandee'||d.statut==='prete'||d.statut==='remise';let h=false;try{h=demCanHandle(ctx);}catch(e){h=false;}
       if(!demAll().some(d=>EN(d)&&(d.byKey===me.id||h)))return [];return [['dem','Achats en cours',n,false]];}
-    return [['dem','Mes demandes',n,false]];},
+    return [];}, /* 23/12 (Ethan : « ça ne doit pas être dans Compagnon ») : l'accueil et le module Magasin */
   view:(sub,me,ctx)=>sub==='dem'?vDem(me,ctx):null,
   xview:(key,me,ctx)=>{cssLotCC();if(key!=='file')return null;if(!demCanHandle(ctx))return wrap('<div class="card"><div class="eq-s">Réservé à l\'encadrement (conducteur, bureau).</div></div>');return wrap(vFile(me,ctx,false));},
-  hubRows:(tab,me,ctx)=>{if(tab!=='achats'||!demCanHandle(ctx))return [];const D=demAll();const n=D.filter(d=>d.statut==='envoyee').length,nU=D.filter(d=>d.statut==='envoyee'&&d.urgent).length,nc=D.filter(d=>d.statut==='commandee'||d.statut==='prete'||d.statut==='remise').length;
-    return [ctx.row('Demandes de matériel','Les demandes des équipes pour leurs chantiers : commander, recevoir au magasin, remettre — sans stock'+(nc?' · '+nc+' en attente de livraison':''),'📦','#fff3d6','x:dem:file',n||null,nU?'bad':'')];},
+  /* 23/12 : plus de ligne « Demandes de matériel » dans Pilotage (la même liste était à deux endroits) — les liens d'avant « x:dem:file » ouvrent toujours l'écran */
   tasks,act,input};

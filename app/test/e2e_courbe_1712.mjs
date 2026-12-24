@@ -2,8 +2,8 @@
 // alors que je n'aurais aucun coude sur cette partie »). Réseau FICTIF : une rue en arc (rayon 100 m, 40°, cordes de 10 m), rien ne part au serveur.
 //  c1  fiche de la ligne → « 〰 Courbe cintrée » → clic au début de l'arc, clic à la fin (accrochés aux sommets) → la courbe est posée
 //  c2  plus aucun coude ni fausse coupe dans la courbe, moins de soudures ; bande + étiquette « 〰 courbe cintrée R ≈ 100 m » sur le plan
-//  c3  fiche : « Courbes cintrées » — sommets sans coude, rayon ≈ 100 m, mini 77 m ✓ ; « Supprimer la courbe » → les coudes reviennent ; Ctrl+Z → la courbe revient
-//  c4  rue serrée (rayon 40 m) : « ⚠ trop serrée » sur le plan et dans les erreurs ; Échap annule un mode en cours ; console propre
+//  c3  fiche : « Courbes cintrées » — sommets sans coude, rayon ≈ 100 m, repère indicatif 77 m ; « Supprimer la courbe » → les coudes reviennent ; Ctrl+Z → la courbe revient
+//  c4  rue serrée (rayon 40 m) : « à valider » sur le plan et dans la fiche, aucune règle violée (23/12 : pas de rayon officiel) ; Échap annule un mode en cours ; console propre
 import { chromium } from 'playwright';
 const BASE = process.env.BASE || 'http://localhost:8765'; const J = x => JSON.stringify(x); const C = {}; const errs = [];
 const b = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined });
@@ -42,7 +42,7 @@ const c3a = await carte();
 await page.click('#panel [data-act="courbeDel"]'); await W(400); const e3 = await etat();
 await page.keyboard.press('Control+z'); await W(500); const e3b = await etat();
 console.log('c3) fiche :', J({ fiche: (c3a.match(/〰 PK[^\n]*/) || [''])[0].slice(0, 200), e3: { courbes: e3.courbes.length, dev: e3.dev }, e3b: { courbes: e3b.courbes.length, dev: e3b.dev } }));
-C.c3 = /courbes cintrées/i.test(c3a) && /〰 PK 30 → .* m — \d+ sommets sans coude ni soudure, 40° en tout, rayon ≈ 100 m/.test(c3a) && /mini en flexion élastique : 77 m ✓/.test(c3a) && e3.courbes.length === 0 && e3.dev[0] >= T.n - 1 && e3b.courbes.length === 1 && e3b.dev.every(x => x === 0);
+C.c3 = /courbes cintrées/i.test(c3a) && /〰 PK 30 → .* m — \d+ sommets sans coude ni soudure, 40° en tout, rayon ≈ 100 m/.test(c3a) && /Repère indicatif pour ce DN : 77 m/.test(c3a) && !/À valider/.test(c3a) && e3.courbes.length === 0 && e3.dev[0] >= T.n - 1 && e3b.courbes.length === 1 && e3b.dev.every(x => x === 0);
 // c4 : rue serrée + Échap
 const T2 = rue(40, 40, 8); await poser(T2); await ouvrirFiche(); await W(300);
 await page.click('#panel [data-act="courbeLine"]'); await W(200); await page.keyboard.press('Escape'); await W(200); const m4 = (await etat()).mode;
@@ -50,8 +50,9 @@ await page.click('#panel [data-act="courbeLine"]'); await W(200);
 const qA = await ecr(...T2.pts[1]), qB = await ecr(...T2.pts[T2.pts.length - 2]);
 await page.mouse.click(qA[0], qA[1]); await W(250); await page.mouse.click(qB[0], qB[1]); await W(500);
 const e4 = await etat(); const plan4 = await page.evaluate(() => [...document.querySelectorAll('svg text')].map(t => t.textContent).filter(t => /courbe cintrée/.test(t)));
+const fiche4 = await page.evaluate(() => { const S = window.MAQ.state; S.sel = { kind: 'line', id: S.lines[0].id }; S.tab = 'sel'; window.MAQ.rebuild(); return /À valider/.test(document.querySelector('#panel').innerText); });
 console.log('c4) serrée :', J({ m4, courbes: e4.courbes, plan4, err: e4.err }));
-C.c4 = m4 === 'select' && e4.courbes.length === 1 && plan4.some(t => /⚠ trop serrée/.test(t)) && e4.err.some(t => /trop serrée au sommet/.test(t));
+C.c4 = m4 === 'select' && e4.courbes.length === 1 && plan4.some(t => /à valider/.test(t)) && !e4.err.some(t => /courbe cintrée/.test(t)) && fiche4;
 console.log('erreurs console :', J(errs)); C.console = errs.length === 0;
 await b.close();
 const ok = Object.values(C).every(Boolean); console.log('RÉSULTAT', J(C)); console.log(ok ? 'OK' : 'ÉCHEC'); process.exit(ok ? 0 : 1);

@@ -39,7 +39,7 @@ let r3=await page.evaluate(async(old)=>{const T=window.TRACE;document.querySelec
   const F=T.fourniture.of();const need=Object.assign({},F.init.need);Object.keys(need).forEach(k=>{if(/^(pipe|sleeve|pu):/.test(k))delete need[k];});Object.assign(need,old);F.init={need,lab:F.init.lab,src:'trace',at:'2026-10-14T08:00:00Z',by:'test'};
   const X2=T.fourniture.compute();const by={};X2.rows.forEach(r=>{by[r.k]={ini:r.ini,act:r.act,mod:r.mod};});document.querySelector('#tabbar [data-tab="fourniture"]').click();await new Promise(r=>setTimeout(r,300));
   return {by,conv:X2.initConv,txt:/converti au comptage du 21\/10/.test(document.getElementById('fourniture').textContent),v:F.init.v||null};},X.old);
-C.c3=r3.conv===true&&r3.txt&&Object.entries(r3.by).filter(([k])=>/^(pipe|sleeve|pu):/.test(k)).every(([k,v])=>v.mod===0&&v.ini===v.act);
+C.c3=r3.conv===true&&/* 23/12 : la conversion ne s'écrit plus à l'écran (détail technique), elle se fait */Object.entries(r3.by).filter(([k])=>/^(pipe|sleeve|pu):/.test(k)).every(([k,v])=>v.mod===0&&v.ini===v.act);
 console.log('3) initial converti :',JSON.stringify(r3));
 // ── 4) récap du Stock : mêmes besoins
 let r4=await page.evaluate(()=>{const r=window.TRACE.stk.needs();const o={};Object.entries(r.need).forEach(([k,v])=>{if(/^(pipe|sleeve|pu):/.test(k))o[k]=v;});return o;});

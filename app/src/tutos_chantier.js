@@ -6,10 +6,10 @@
 // Lot « ch » (31/10) — module Chantier, hors onglets techniques (lot « te ») :
 //  · chantiers        accueil du module (Carte / Liste, ouvrir un chantier, 📍 chantiers d'une même ville (10/12), Mes chantiers, ＋ Nouveau chantier, Reprendre) — remplace la clé de base (elle parlait encore de « Sécurité »)
 //  · chantier         VUE D'ENSEMBLE d'un chantier ouvert : bandeau, 2e ligne, les 3 familles, puis UNE étape par onglet (ceux du lot « te » compris), chacune sur son entrée
-//  · chantier:plan / :bureau / :conv / :admin (Dossier) / :qse / :export / :liste / :recap   tutoriels détaillés, dans l'ordre du travail réel
+//  · chantier:plan / :bureau / :conv / :admin (Dossier) / :qse / :export / :recap   tutoriels détaillés, dans l'ordre du travail réel
 // Choix (notés pour Ethan) :
 //  · Vue d'ensemble : sur le plan, la barre d'onglets est cachée → chaque onglet pointe sur son onglet s'il est affiché, SINON sur sa famille (🏕 Vie du chantier / 🔧 Technique) :
-//    la cible reste juste quelle que soit la facette ouverte. Récapitulatif, Liste des soudures, Catalogue des pièces : sur « ⋯ Plus » (c'est leur entrée).
+//    la cible reste juste quelle que soit la facette ouverte. 23/12 : la liste des soudures est dans le Récap, plus de Catalogue ni de « ⋯ Plus ».
 //  · Les conditions `si` reprennent EXACTEMENT celles des onglets (app.js : TAB_FEAT + TAB_RIGHT) : un soudeur ne voit que les étapes de ses onglets.
 //  · Ce qui n'a pas de cible à l'écran au moment du tuto (la fiche d'une soudure, une tâche reçue…) = étape sans `sel` (carte au centre).
 //  · Aucune modification de l'appli : toutes les cibles existent déjà (id, data-*, classes stables) ; aucun attribut data-tu ajouté.
@@ -18,12 +18,12 @@ const C=(a,...ks)=>!a||!a.can||ks.some(k=>a.can(k));    // au moins un de ces dr
 const ENC=a=>C(a,'pointage.validate','planning.edit');  // encadrement (Bureau : « Ce qui coince », checklist — espace.js → espaceBureau)
 // onglet → [option du palier, droits] : copie de TAB_FEAT / TAB_RIGHT (app.js) — l'étape d'un onglet n'apparaît que si l'onglet existe pour la personne
 const TAB={conv:['conv',['conv.post']],admin:['dossier',['qse.sign','dossier.edit']],qse:['qse',['qse.sign','qse.manage']],export:['export',['export.doe']],
-  bouclage:['bouclage',['dh.measure']],hydro:['hydro',['hydro']],stock:['stock',['stock.edit']],fourniture:['fourniture',['stock.edit','phasage.edit']],phasage:['phasage',['phasage.edit']],troncons:['phasage',['phasage.edit']] /* 09/12 soir */,
-  ts:['modifs',['ts.qualify']],points:['points',null],catalogue:['stock',['stock.edit']]};
+  bouclage:['bouclage',['dh.measure']],hydro:['hydro',['hydro']],phasage:['phasage',['phasage.edit']],troncons:['phasage',['phasage.edit']] /* 09/12 soir */,
+  ts:['modifs',['ts.qualify']],points:['points',null]};
+const matOk=a=>(F(a,'stock')&&C(a,'stock.edit'))||(F(a,'fourniture')&&C(a,'stock.edit','phasage.edit')); /* 23/12 : Fournitures et stock, un seul onglet */
 const tabOk=t=>a=>{const d=TAB[t];return !d||(F(a,d[0])&&(!d[1]||C(a,...d[1])));};
 const VIE='#facets [data-facet="vie"]',TECH='#facets [data-facet="tech"]';
 const onTab=(t,fam)=>`#tabbar [data-tab="${t}"], ${fam}`;            // l'onglet s'il est dans la barre du bas, sinon sa famille
-const PLUS=`#tabbar [data-tab="__more"], ${TECH}`;                     // « ⋯ Plus » : Récapitulatif, Liste des soudures, Catalogue des pièces
 
 export const NOMS={
   'chantier:plan':'Plan d\'ensemble',
@@ -32,7 +32,6 @@ export const NOMS={
   'chantier:admin':'Dossier',
   'chantier:qse':'QSE',
   'chantier:export':'DOE et exports',
-  'chantier:liste':'Liste des soudures',
   'chantier:recap':'Récapitulatif'
 };
 
@@ -45,7 +44,7 @@ export default {
   {sel:'#homeBody .siteCard, #homeMap .hmPin, #homeBody .siteRecap',titre:"Ouvrir un chantier",texte:"Chaque carte montre l'avancement (% soudé) et la dernière mise à jour : touche-la pour ouvrir le chantier. 🔒 : pas dans ton planning, vois avec ton conducteur."},
   {sel:'#homeBody .vlCard',titre:"📍 Chantiers d'une même ville",texte:"Les chantiers d'une même ville sont rangés ensemble, sous le nom de la ville : choisis le bon. Chacun garde sa fiche, son client et ses soudures."}, /* 10/12 (lot V) */
   {sel:'#homeBody .siteRecaps',titre:"Mes chantiers",texte:"Sous la carte, tes chantiers avec leur récap : présents du jour, ✓ en règle, ✗ ce qui bloque. Touche-en un pour arriver directement dans son Bureau.",si:a=>C(a,'planning.edit','pointage.validate','qse.manage')},
-  {sel:'#homeBody [data-nc-new]',titre:"＋ Nouveau chantier",texte:"Crée la fiche d'un chantier (nom, ville, client, chef, conducteur…) sans passer par Commerce. Le tracé viendra ensuite : plan DXF ou traceur.",si:a=>C(a,'site.tracer')},
+  {sel:'#homeBody [data-nc-new]',titre:"＋ Nouveau chantier",texte:"Crée la fiche d'un chantier (nom, ville, client, chef, conducteur…) sans passer par Commerce. Le tracé se dessine ensuite avec le traceur.",si:a=>C(a,'site.tracer')},
   {sel:'#homeResume',titre:"↩ Reprendre",texte:"En bas de l'écran : le dernier chantier ouvert, à rouvrir d'un seul toucher."}
  ],
  /* ── VUE D'ENSEMBLE d'un chantier ouvert : bandeau, 2e ligne, familles, puis une étape par onglet ── */
@@ -62,14 +61,11 @@ export default {
   {sel:onTab('export',VIE),titre:"📷 DOE et exports",texte:"Carnet de soudage, plan des soudures numérotées, photos par soudure, plan interactif : le dossier DOE se fabrique ici.",si:tabOk('export')},
   {sel:onTab('bouclage',TECH),titre:"💧 Détection d'humidité",texte:"Les mesures des fils d'alarme, boucle par boucle : contrôler le réseau, localiser un défaut, poser un bouclage temporaire.",si:tabOk('bouclage')},
   {sel:onTab('hydro',TECH),titre:"🌊 Hydraulique",texte:"Les essais du réseau (épreuve, rinçage) : tronçons d'essai, point d'eau, remplissage, calendrier et procès-verbaux.",si:tabOk('hydro')},
-  {sel:onTab('stock',TECH),titre:"🚚 Stockage",texte:"Les livraisons (camions) et les zones de stock du chantier : ce qui est arrivé, où c'est rangé, ce qui en a été pris.",si:tabOk('stock')},
-  {sel:onTab('fourniture',TECH),titre:"🧾 Fournitures",texte:"Le besoin en pièces calculé sur le tracé, les commandes fournisseur, ce qui est livré et ce qui reste à livrer.",si:tabOk('fourniture')},
+  {sel:onTab('fourniture',TECH),titre:"📦 Fournitures et stock",texte:"Commander au fournisseur, recevoir les camions, savoir ce qui est stocké et où, vérifier qu'il y a de quoi poser.",si:matOk},
   {sel:onTab('troncons',TECH),titre:"✂️ Tronçons",texte:"Le chantier découpé en tronçons, pris sur le plan (début → fin, antennes comprises) et datés : métré, soudures, jours de soudure et coefficient d'équipes, pour suivre l'avance ou le retard.",si:tabOk('troncons')}, /* 09/12 soir : le Phasage masqué, Tronçons le remplace */
-  {sel:onTab('ts',TECH),titre:"✍️ Modifications",texte:"Le marché comparé au réel : par défaut, tout est compris. « ＋ Déclarer une modif » ressort un changement (TS, pour mémoire), pointé sur le plan.",si:tabOk('ts')},
+  {sel:onTab('ts',TECH),titre:"✍️ Modifications",texte:"Ce qui a bougé depuis le marché, ce que tu veux faire payer, et où en est chaque TS.",si:tabOk('ts')},
   {sel:onTab('points',TECH),titre:"📍 Points de contrôle",texte:"Vannes, purges, vidanges, sous-stations, raccordements : leur état (ouvert, fermé) et leurs photos, datés.",si:tabOk('points')},
-  {sel:PLUS,titre:"📊 Récapitulatif",texte:"Dans « ⋯ Plus » : les totaux par DN et par ligne, la liste des pièces, les manchons à poser et l'export pour Excel."},
-  {sel:PLUS,titre:"🎖 Liste des soudures",texte:"Dans « ⋯ Plus » : toutes les soudures, ligne par ligne, avec leur statut. Touche-en une pour la retrouver sur le plan."},
-  {sel:PLUS,titre:"📦 Catalogue des pièces",texte:"Dans « ⋯ Plus » : les dimensions des pièces de chaque fournisseur, celles qui servent à dessiner le plan.",si:tabOk('catalogue')}
+  {sel:onTab('recap',TECH),titre:"📊 Récap",texte:"L'avancement et les totaux par DN et par ligne, les pièces, les manchons à poser. « Toutes les soudures » se déroule dessous, une par une."}
  ],
  /* ── 📐 le plan d'ensemble ── */
  'chantier:plan':[
@@ -92,7 +88,7 @@ export default {
   {sel:'#bureau .ac-kt.ok, #bureau .ac-kt.warn, #bureau .ac-kt.bad, #bureau .ac-kt.off',titre:"La checklist du chantier",texte:"Une case par sujet : ✓ complet, ! manque, ✗ bloquant, ○ pas commencé. 👥 Équipe et ⏱ Pointages ouvrent Pilotage.",si:ENC},
   {sel:'#bureau .dx-stat',titre:"🗂 Pièces du dossier",texte:"Les pièces obligatoires en règle (ex. 3/5). Touche le compteur pour compléter le Dossier du chantier.",si:a=>F(a,'dossier')&&C(a,'dossier.edit')},
   {sel:'#bureau .ac-kt:not(.ok):not(.warn):not(.bad):not(.off)',titre:"Le chantier : raccourcis",texte:"Une case par onglet auquel tu as accès : touche-la pour y aller directement, sans passer par la barre du bas."},
-  {sel:'#bureau [data-bur="__compte"]',titre:"💶 Compte chantier",texte:"Bons de commande, dépenses et heures par poste de ce chantier, en lecture seule et imprimable. Pas de compta.",si:a=>F(a,'comptechantier')&&(C(a,'planning.edit')||(C(a,'affaires.edit')&&C(a,'pointage.validate','qse.manage')))},
+  {sel:'#bureau [data-bur="__compte"]',titre:"💶 Compte chantier",texte:"Mène à la fiche de son affaire dans Tracé Affaire : débours, facturé, produit, marge.",si:a=>F(a,'comptechantier')&&(C(a,'planning.edit')||(C(a,'affaires.edit')&&C(a,'pointage.validate','qse.manage')))},
   {sel:'#bureau [data-nc-fiche]',titre:"✎ Fiche du chantier",texte:"Ville, client, date de début, fournisseur, note : touche « ✎ Fiche » pour compléter la fiche du chantier.",si:a=>C(a,'site.tracer','planning.edit')}
  ],
  /* ── 💬 la Conversation ── */
@@ -137,22 +133,14 @@ export default {
   {sel:'#doeZip',titre:"📁 Fabriquer le dossier DOE",texte:"Un .zip complet, prêt à remettre. Reste connecté pendant la fabrication : les photos viennent du serveur."},
   {titre:"Avant d'envoyer",texte:"En bas, « Ce que contient ce chantier » : soudures documentées, photos, intervenants. Tout vient des fiches saisies sur le terrain : vérifie qu'il ne manque rien."}
  ],
- /* ── 🎖 Liste des soudures (⋯ Plus) ── */
- 'chantier:liste':[
-  {sel:'#liste h3',titre:"Ligne par ligne",texte:"Les soudures de chaque ligne : l'aller (titre rouge), puis le retour (titre bleu), avec leur nombre."},
-  {sel:'#liste .wrow',titre:"Une ligne = une soudure",texte:"Son n°, son PK (en mètres) et son DN. « FC » = fausse coupe ; « fils ✓ » = fils raccordés (« étamé → cuivré » noté tel quel, pour le DOE et la recherche de défaut)."} /* 01/11 soir : plus de jugement sur les fils */,
-  {sel:'#liste .wrow .badge',titre:"Son statut, à droite",texte:"À souder, S Soudée, ✓ Contrôlée, M Manchonnée, ! À reprendre : les mêmes couleurs que sur le plan."},
-  {sel:'#liste .wrow',titre:"Touche une soudure",texte:"Le plan s'ouvre, centré sur elle, avec sa fiche : tu y fais ton étape comme d'habitude."},
-  {sel:'#btnMenu',titre:"Seulement tes soudures",texte:"Sur le plan, ☰ → Filtrer le plan (« Pour moi », « À souder », « À reprendre »…) : la liste reprend ce filtre."},
-  {sel:'#app:not(.chBarre) #btnSearch, #app.chBarre #btnMenu',titre:"🔍 Aller droit au but",texte:"☰ puis le n° d'une soudure et Entrée : le plan s'ouvre dessus. Les totaux sont dans « ⋯ Plus » → Récapitulatif."}
- ],
- /* ── 📊 Récapitulatif (⋯ Plus) ── */
+ /* ── 📊 Récapitulatif (23/12 : la liste des soudures dedans) ── */
  'chantier:recap':[
   {sel:'#recap .kpis',titre:"Le chantier en chiffres",texte:"Lignes, mètres de tracé (aller), soudures, % soudées ou plus, % manchonnées."},
   {sel:'#recap .prog',titre:"La barre d'avancement",texte:"Vert : manchonnées, bleu : contrôlées, orange : soudées, rouge : à reprendre. Le nombre de chaque statut est juste dessous."},
+  {sel:'#recapListe > summary',titre:"▸ Toutes les soudures",texte:"Touche la flèche : la liste se déroule, ligne par ligne, avec le statut de chacune. Touche une soudure, le plan s'ouvre dessus."},
   {sel:'#recap table.rc',titre:"Par DN et par ligne",texte:"À soud., Soud., Contr., Manch., À repr., FC (fausses coupes) et % d'avancement : pour chaque DN, puis pour chaque ligne."},
-  {titre:"Pièces et manchons",texte:"Plus bas : la nomenclature des pièces du calepinage (quantités aller et retour, ml) et les manchons à poser, posés, restants."},
+  {titre:"Pièces et manchons",texte:"Plus bas : les pièces du tracé (aller, retour, ml) et les manchons à poser, posés, restants. Barre coupée : au moins 1 m ; manchette : le petit bout de moins de 1 m entre deux pièces."},
   {sel:'#csvWelds, #csvPieces',titre:"⤓ Pour Excel",texte:"« CSV soudures » et « CSV pièces » : les mêmes chiffres en fichier, à ouvrir dans Excel."},
-  {sel:'#recap [data-gots], #doe-go',titre:"Modifications et DOE",texte:"Tout en bas, deux raccourcis : l'onglet Modifications (écarts à qualifier) et l'onglet DOE et exports.",si:a=>(F(a,'modifs')&&C(a,'ts.qualify'))||(F(a,'export')&&C(a,'export.doe'))}
+  {sel:'#recap [data-gots], #doe-go',titre:"Modifications et DOE",texte:"Tout en bas, deux raccourcis : l'onglet Modifications et l'onglet DOE et exports.",si:a=>(F(a,'modifs')&&C(a,'ts.qualify'))||(F(a,'export')&&C(a,'export.doe'))}
  ]
 };

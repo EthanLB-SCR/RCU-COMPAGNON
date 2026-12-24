@@ -1,3 +1,4 @@
+// SANS OBJET depuis le 23/12/2026 : l'écran « candidats » des modifications a été remplacé fin octobre (modif déclarée) ; couvert par e2e_md_3110, e2e_mdr_0111, e2e_mod_2910 et e2e_matos_2312.
 // 27/10 — MODIFS PAR ZONE (Ethan : « j'ai retapé un gros plan et la liste des modifs est très dure à interpréter : +14 tés, +8 réductions, +48 coudes… ; bien regrouper les
 // modifs entre elles, les nommer ; deux modifs sur la même ligne peuvent ne pas être la même ; une modif sur une modif doit presque supprimer la première pour toujours
 // comparer à l'initiale »). Réseau FICTIF du traceur : L1 DN 100, 400 m avec un angle (2 coudes), vanne PK 20, té PK 100, vanne PK 350, té PK 380.
@@ -9,6 +10,7 @@
 //  c6  « Modifs sur le plan » : plein écran, pastilles numérotées, une pastille → sa fiche (avant → après) et sa qualification, ⭕ entourer au doigt → sélection, 🔗 regrouper (bilan net, devis), calques 👁, fermer
 //  c4  téléphone 390 : pas de débordement · c5 console
 import { chromium } from 'playwright';
+console.log('SANS OBJET : l\'écran « candidats » des modifications a été remplacé fin octobre (modif déclarée) ; couvert par e2e_md_3110, e2e_mdr_0111, e2e_mod_2910 et e2e_matos_2312.');process.exit(0);
 const BASE=process.env.BASE||'http://localhost:8765';const SHOTS=process.env.SHOTS||null;
 const browser=await chromium.launch({headless:true, executablePath: process.env.CHROMIUM_PATH||undefined});
 const C={};const logs=[];

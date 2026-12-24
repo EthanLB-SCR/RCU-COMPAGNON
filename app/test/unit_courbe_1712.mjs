@@ -28,10 +28,10 @@ ok(RAYON_CINTRAGE[100] === 77 && RAYON_CINTRAGE[200] === 150, 'k0 table des rayo
   ok(Math.abs(sumL - (L - r.pieces.filter(p => p.kind !== 'tube').reduce((s, p) => s + (p.L || 0), 0))) < 0.05 && tubes.filter(p => p.std).length >= Math.floor(L / 12) - 2, `k1c barres de 12 m le long de la courbe (${tubes.length} tubes, ${tubes.filter(p => p.std).length} barres entières, ${r.welds.length} soudures contre ${w0})`);
   ok(w < w0 && tubes.some(p => p.path.length > 2), 'k1d moins de soudures ; une barre qui passe des sommets est dessinée le long de la courbe');
   const c = r.courbes && r.courbes[0]; ok(c && c.n === T.n + 1 && c.ok && Math.abs(c.R - 100) < 2 && Math.abs(c.dev - 40) < 0.2, 'k1e rayon de la courbe ≈ 100 m, 40° en tout, ' + c.n + ' sommets ' + J(c));
-  ok(r.notes.some(x => x.kind === 'info' && /courbe cintrée du PK 30 au PK .* sans coude ni soudure .* rayon ≈ 100 m — mini DN100 : 77 m/.test(x.txt)) && !r.notes.some(x => x.kind === 'err'), 'k1f note : ' + (r.notes.find(x => /courbe cintrée/.test(x.txt)) || {}).txt); }
-// k2 : courbe trop serrée (rayon 40 m) → erreur, avec le sommet le plus serré
-{ const T = rue(40, 40, 8); const r = run({ pts: T.pts, courbes: [[T.a0, T.a1]] }); const e = r.notes.find(x => x.kind === 'err' && /courbe cintrée/.test(x.txt));
-  ok(coudes(r).length === 0 && e && /trop serrée au sommet \d+ \(rayon ≈ 40 m, mini en flexion élastique DN100 : 77 m\)/.test(e.txt) && r.courbes[0].ok === false, 'k2 trop serrée : ' + (e && e.txt)); }
+  ok(r.notes.some(x => x.kind === 'info' && /courbe cintrée du PK 30 au PK .* sans coude ni soudure .* rayon ≈ 100 m — repère indicatif DN100 : 77 m/.test(x.txt)) && !r.notes.some(x => x.kind === 'err'), 'k1f note : ' + (r.notes.find(x => /courbe cintrée/.test(x.txt)) || {}).txt); }
+// k2 : courbe plus serrée que le repère (rayon 40 m) → 23/12 : « à valider », jamais une erreur (Ethan : « je n'ai pas de rayon officiel »)
+{ const T = rue(40, 40, 8); const r = run({ pts: T.pts, courbes: [[T.a0, T.a1]] }); const e = r.notes.find(x => x.kind === 'warn' && /courbe cintrée/.test(x.txt));
+  ok(coudes(r).length === 0 && e && /rayon ≈ 40 m au sommet \d+, plus serré que le repère indicatif \(DN100 : 77 m\) — à valider avec le fabricant/.test(e.txt) && !r.notes.some(x => x.kind === 'err') && r.courbes[0].ok === false, 'k2 plus serrée que le repère : ' + (e && e.txt)); }
 // k3 : un sommet hors de la courbe garde son coude ; la courbe à 0,5 m près de ses sommets
 { const pts = [[0, 0], [30, 0], [40, 1], [50, 3], [80, 3], [80, 40]]; const r = run({ pts, courbes: [[29.6, 50.4]] });
   ok(coudes(r).length === 1 && coudes(r)[0].vertex === 4 && r.courbes[0].n === 3, 'k3 seul le coin du sommet 4 (hors courbe) fait un coude ; 3 sommets lissés'); }

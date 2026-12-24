@@ -19,6 +19,9 @@ const NC=(a,k)=>!!a&&!!a.can&&!a.can(k);  /* n'a PAS le droit */
 const SEGS='#homeBody .mc-nav, #homeBody .af-segs'; /* 04/12 : le menu à gauche (cadre commun), ou l'ancienne barre */                                                                      /* Commerce : 📊 Reporting · 📝 Devis… · ⚙ Base de prix SCR */
 const ONGLETS='#homeBody .eq-filtres:has([data-v="tab|dossier"]), #homeBody .af-head + .eq-filtres';  /* une affaire : 1 · Dossier (fiche comprise) · 2 · Lecture … Tracé & chantiers (10/12) */
 const RUBR='#homeBody .mc-nav:has([data-v="mag|mseg|dem"]), #homeBody .eq-filtres:has([data-v="mag|mseg|dem"])';                                      /* Magasin : 📋 Demandes … ⚙ Catalogue */
+const LITE=a=>!!(a&&a.feat&&!a.feat('magasin')),PLEIN=a=>!LITE(a); /* 23/12 : Magasin = les demandes de matériel (sans stock), pour tout le monde ; l'ancien écran avec stock garde ses étapes */
+const dm=v=>`#homeBody [data-act="x"][data-v="dem|mtab|${v}"]`,vuM=q=>{try{return !!document.querySelector(q);}catch(e){return false;}},surMag=a=>{try{return a.where()==='magasin';}catch(e){return false;}};
+const dmS=(k,f)=>a=>LITE(a)&&(surMag(a)?vuM(dm(k)):f(a));
 const af=v=>`#homeBody [data-act="af"][data-v="${v}"]`,fl=v=>`#homeBody [data-act="fl"][data-v="${v}"]`,mag=v=>`#homeBody [data-act="x"][data-v="mag|mseg|${v}"]`;
 
 /* 24/11 nuit : Flotte — le module (11/11) pour qui a « gérer la flotte » (administrateur compris), l'ancien écran pour les autres (et l'écran de test du serveur local) : flotte_donnees.js → peut / ANCIEN */
@@ -126,16 +129,24 @@ export default {
  ],
  /* ── MAGASIN : vue d'ensemble (la file, préparer, remettre, puis une étape par rubrique, + Matériel) ── */
  magasin:[
-  {titre:'Magasin',texte:'Le dépôt de SCR : les demandes des équipes arrivent ici, tu prépares, tu remets, le stock se tient tout seul. Pour le référent magasin.'},
-  {sel:mag('dem')+', '+RUBR,titre:'📋 Demandes',texte:'La file : à préparer (⚡ urgentes en tête), en préparation, prêtes à remettre, reliquats ; elles arrivent des téléphones, par Compagnon → Magasin.'},
-  {sel:'#homeBody [data-v^="mag|mopen|"], #homeBody .mag-kp',titre:'Préparer',texte:'Touche une demande, « ▶ Commencer la préparation », mets les quantités, puis « ✓ Prête » (ou « ✓ Déclarer prête cette partie » s\'il manque un article).'},
-  {sel:'#homeBody [data-v^="mag|mopen|"], #homeBody .mag-kp',titre:'Remettre',texte:'« Qui retire ? », puis « 📤 Remis — enregistrer les sorties » : le stock se met à jour tout seul, et le demandeur suit chaque état sur son téléphone.'},
-  {sel:mag('fiches')+', '+RUBR,titre:'🧰 Fiches type',texte:'Le matériel nécessaire par poste : à retoucher, à imprimer, ou pour équiper un véhicule avec une demande pré-remplie.'},
-  {sel:mag('stock')+', '+RUBR,titre:'📦 Stock',texte:'Le stock du dépôt, article par article ; touche un article pour une réception fournisseur, un inventaire, le tampon, l\'emplacement ou le prix.'},
-  {sel:RUBR,titre:'🛒 À commander',texte:'Ce qui passe sous le tampon (tampon − stock), trié par fournisseur, avec les reliquats ; au téléphone, glisse les rubriques pour la voir.'},
-  {sel:RUBR,titre:'↕ Mouvements',texte:'Le journal des entrées et sorties ; « ＋ Entrée de stock » ou « − Sortie de stock » pour plusieurs articles d\'un coup, sur un bon imprimable.'},
-  {sel:RUBR,titre:'⚙ Catalogue',texte:'Le pack magasin (catalogue, listes par métier, dotations camion) ; « ⬆ Importer le pack (.json) » le met à jour sans toucher au stock.'},
-  {sel:'#homeBody [data-act="parcseg"][data-v="materiel"]',titre:'🔧 Matériel',texte:'Postes à souder, groupes, outillage, engins : la rubrique se prépare, son guide dit où trouver le reste en attendant.'}
+  {titre:'Magasin',texte:'Tu demandes, le magasin prépare et te prévient quand c\'est prêt. Chacun voit ses demandes ; les chefs, celles de leurs chantiers.',si:LITE},
+  {sel:dm('prep'),titre:'📋 À préparer',texte:'Touche une demande : mets ce qui est là, « Pas là » pour ce qui manque, puis « ✅ C\'est prêt ». Le demandeur et ses chefs le voient aussitôt.',si:dmS('prep',a=>C(a,'pil.dem'))},
+  {sel:dm('pret'),titre:'✅ Prêtes',texte:'Les commandes qui attendent d\'être prises : ouvre, vérifie les quantités, puis « ✓ Remis ».',si:dmS('pret',a=>C(a,'pil.dem'))},
+  {sel:dm('reste')+', #homeBody .mc-nav, #homeBody .eq-filtres',titre:'⏳ Reliquats',texte:'Ce qui manque encore, article par article puis demande par demande. Quand c\'est arrivé, ouvre la demande : « Préparer le reste ».',si:dmS('reste',a=>C(a,'pil.dem'))},
+  {sel:dm('equipe')+', #homeBody .mc-nav, #homeBody .eq-filtres',titre:'👷 Mes chantiers',texte:'Les demandes de tes équipes, sur tes chantiers : où elles en sont, ce qui est prêt à prendre.',si:a=>LITE(a)&&surMag(a)&&vuM(dm('equipe'))},
+  {sel:dm('moi')+', #homeBody [data-v="dem|new|"], #homeBody .mc-nav, #homeBody .eq-filtres',titre:'📦 Mes demandes',texte:'Tes demandes et leur état. « ＋ Demander du matériel » en ouvre une nouvelle, comme le bouton de l\'accueil.',si:LITE},
+  {titre:'Faire une demande',texte:'1/2 : ce qu\'il te faut et combien. 2/2 : pour quel chantier, ⚡ urgent si besoin, une photo, une note, puis « 📤 Envoyer la demande ».',si:LITE},
+  {titre:'Hors réseau',texte:'Sans réseau, la demande reste sur le téléphone (« ⏳ pas encore partie ») et part toute seule au retour du réseau.',si:LITE},
+  {titre:'Magasin',texte:'Le dépôt de SCR : les demandes des équipes arrivent ici, tu prépares, tu remets, le stock se tient tout seul. Pour le référent magasin.',si:PLEIN},
+  {sel:mag('dem')+', '+RUBR,titre:'📋 Demandes',texte:'La file : à préparer (⚡ urgentes en tête), en préparation, prêtes à remettre, reliquats ; elles arrivent des téléphones, par Compagnon → Magasin.',si:PLEIN},
+  {sel:'#homeBody [data-v^="mag|mopen|"], #homeBody .mag-kp',titre:'Préparer',texte:'Touche une demande, « ▶ Commencer la préparation », mets les quantités, puis « ✓ Prête » (ou « ✓ Déclarer prête cette partie » s\'il manque un article).',si:PLEIN},
+  {sel:'#homeBody [data-v^="mag|mopen|"], #homeBody .mag-kp',titre:'Remettre',texte:'« Qui retire ? », puis « 📤 Remis — enregistrer les sorties » : le stock se met à jour tout seul, et le demandeur suit chaque état sur son téléphone.',si:PLEIN},
+  {sel:mag('fiches')+', '+RUBR,titre:'🧰 Fiches type',texte:'Le matériel nécessaire par poste : à retoucher, à imprimer, ou pour équiper un véhicule avec une demande pré-remplie.',si:PLEIN},
+  {sel:mag('stock')+', '+RUBR,titre:'📦 Stock',texte:'Le stock du dépôt, article par article ; touche un article pour une réception fournisseur, un inventaire, le tampon, l\'emplacement ou le prix.',si:PLEIN},
+  {sel:RUBR,titre:'🛒 À commander',texte:'Ce qui passe sous le tampon (tampon − stock), trié par fournisseur, avec les reliquats ; au téléphone, glisse les rubriques pour la voir.',si:PLEIN},
+  {sel:RUBR,titre:'↕ Mouvements',texte:'Le journal des entrées et sorties ; « ＋ Entrée de stock » ou « − Sortie de stock » pour plusieurs articles d\'un coup, sur un bon imprimable.',si:PLEIN},
+  {sel:RUBR,titre:'⚙ Catalogue',texte:'Le pack magasin (catalogue, listes par métier, dotations camion) ; « ⬆ Importer le pack (.json) » le met à jour sans toucher au stock.',si:PLEIN},
+  {sel:'#homeBody [data-act="parcseg"][data-v="materiel"]',titre:'🔧 Matériel',texte:'Postes à souder, groupes, outillage, engins : la rubrique se prépare, son guide dit où trouver le reste en attendant.',si:PLEIN}
  ],
  /* ── MAGASIN : la rubrique Matériel (écran « Pas encore là » aujourd'hui) ── */
  'magasin:materiel':[

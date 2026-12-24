@@ -243,13 +243,13 @@ C.c11=o.on==='img'&&o.onCol==='cyan'&&o.hits===1&&o.c1.n>o.c0.n&&o.off==='img'&&
   &&o.lru.n0>=3&&o.lru.b1<=o.lru.max&&o.lru.n1<o.lru.n0&&o.retire.list==='1,2,3,9'&&o.retire.kept&&o.retire.doc;
 
 /* ── c12 : paliers allumés, Ethan Socle → plans d'exé cachés, Dossier V1 présent ── */
-await page.evaluate(()=>window.TRACE.paliers.setOn(true));await wait(300);await tab('admin');
+await page.evaluate(()=>window.TRACE.paliers.setFeat('plansexe','labo'));await wait(300);await tab('admin'); /* 23/12 : tout est en Socle d'office — on passe l'option en Labo */
 o={on:await page.evaluate(()=>window.TRACE.paliers.on()),feat:await page.evaluate(()=>window.TRACE.paliers.feat('plansexe')),rows:(await rows()).length,px:await page.evaluate(()=>!!document.getElementById('px-sec')),exe:((await rows()).find(r=>r.k==='exe')||{}).t,drive:await page.evaluate(()=>!!document.getElementById('dx-drive-open'))};
 await tab('plan');await page.evaluate(p=>window.TRACE.openJoint('L2','A',p.i),pick.l2);await wait(300);o.weld=await page.evaluate(()=>!!document.querySelector('#sheet .pxw'));await page.evaluate(()=>window.TRACE.closeSheet());await wait(200);
 o.btn=await page.evaluate(()=>{const b=document.getElementById('pxPlanBtn');return !!b&&b.style.display!=='none';});
 await page.evaluate(()=>{document.querySelector('.zoomctl [data-z=eye]').click();});await wait(250);o.chip=await page.evaluate(()=>!!document.querySelector('#disp input[data-k="plansexe"]'));await page.evaluate(()=>{const d=document.getElementById('disp');if(d)d.classList.remove('show');});
 o.g=await page.evaluate(()=>(document.getElementById('pxG')||{innerHTML:''}).innerHTML.length);
-await page.evaluate(()=>window.TRACE.paliers.setOn(false));await wait(300);await tab('admin');o.back=await page.evaluate(()=>!!document.getElementById('px-sec'));
+await page.evaluate(()=>window.TRACE.paliers.setFeat('plansexe','socle'));await wait(300);await tab('admin');o.back=await page.evaluate(()=>!!document.getElementById('px-sec'));
 console.log('c12) paliers :',J(o));
 C.c12=o.on===true&&o.feat===false&&o.rows===8&&!o.px&&!/planches/.test(o.exe||'')&&o.drive&&!o.weld&&!o.btn&&!o.chip&&o.g===0&&o.back;
 

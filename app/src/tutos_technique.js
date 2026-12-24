@@ -10,18 +10,17 @@
 //  · Le traceur n'a pas de droits ni de paliers (initTuto sans can / feat) : aucune étape « si » dans « concepteur ».
 //  · Le moteur ne fait défiler que si la cible sort de la FENÊTRE : une cible coincée sous la barre d'onglets (ou le bandeau) serait « surlignée » invisible.
 //    Cibles choisies pour rester visibles au 1er passage (390 et 360 px, chantier vide ou rempli) : blocs plutôt que petits boutons en bas d'écran, plis du bas de page
-//    en carte au centre, bilan du Stockage surligné seulement s'il y a des zones (sélecteur « ~ »). Vérifié par test/e2e_tuto_te_3110.mjs (toucher réel de la cible).
+//    en carte au centre. Vérifié par test/e2e_tuto_te_3110.mjs (toucher réel de la cible).
 const enc=a=>!a||!a.can||a.can('weld.admin'); /* encadrement (chef, bureau, administrateur) : même règle que ptseq.js (isMgr) */
 export const NOMS={
  'chantier:bouclage':'Détection d\'humidité',
  'chantier:hydro':'Hydraulique',
- 'chantier:stock':'Stockage',
- 'chantier:fourniture':'Fournitures',
+ 'chantier:fourniture':'Fournitures et stock', /* 23/12 : un seul onglet, quatre parties */
  'chantier:troncons':'Tronçons', /* 09/12 (lot D) */
+ 'chantier:tranchees':'Tranchées', /* 23/12 */
  'chantier:phasage':'Phasage',
  'chantier:ts':'Modifications',
  'chantier:points':'Points de contrôle',
- 'chantier:catalogue':'Catalogue des pièces',
  'chantier:fzcheck':'Ai-je la fourniture ?' /* 24/11 nuit : la vérification sur le plan (« ? » dans sa barre) */
 };
 export default {
@@ -35,37 +34,24 @@ export default {
   {sel:'.dhTete [data-dhreg]',titre:'⚙ Réglages',texte:'Résistance du fil, isolement mini, tolérance : les mêmes pour tout SCR, tenus par l\'administrateur.'}
  ],
  /* ── 🌊 Hydraulique (droit « Hydro » : chef, bureau) ── */
- 'chantier:hydro':[
-  {sel:'#tabbar [data-tab="hydro"]',titre:'Hydraulique',texte:'Prépare et trace les essais du réseau (épreuve, rinçage, passivation, remplissage), du découpage en tronçons jusqu\'au procès-verbal. Pour le chef de chantier et le bureau.'},
-  {sel:'#hydro .hyCard',titre:'1 · Prestations à préparer',texte:'Coche chaque essai prévu (✓). Dessous, ce qu\'il faut aux extrémités : kits fin de ligne, by-pass dès que l\'eau circule, et les sous-stations avec leurs vannes et leur by-pass (jamais un kit fin de ligne).'},
-  {sel:'#hydroMap',titre:'2 · Sectorisation & points d\'eau',texte:'Avec les boutons juste au-dessus de la carte : « ✂ Sectoriser » coupe le réseau en tronçons d\'essai ; « 💧 Point d\'eau », « 🚰 Remplissage » (un par tronçon) et « ⬛ Skid » se posent sur le plan.'}, /* la carte : sous les boutons de pose, qui tombent souvent sous la barre d'onglets au 1er passage */
-  {sel:'#hydroMap',titre:'Les tronçons sur la carte',texte:'Chaque tronçon a sa couleur, ses extrémités en toutes lettres (by-pass à poser, kit fin de ligne, sous-station) et ses vannes ⋈ à leur état. « 🔎 Bornes incendie de la ville » affiche les bornes proches.'},
-  {sel:'#hydro [data-monew], #hydro .pt-row',titre:'Vannes et mode opératoire',texte:'Les vannes de sectionnement sont sur la vue d\'ensemble : touches-en une pour son état. « ＋ Créer un mode opératoire » : vannes de départ, puis remplir, purger, mettre en pression… le terrain coche « ✓ Fait ».'},
-  {sel:'#hydro .hyPal, #hydro .hyOp',titre:'3 · Calendrier prévisionnel',texte:'Glisse une pastille (Eau brute, Épreuve, Rinçage, Vidange…) sur le jour, dans la ligne du tronçon ; sur « 🗑 » pour l\'enlever. Sans glisser : « ＋ Ajouter par formulaire ».'},
-  {sel:'#hyReport',titre:'4 · Récap par tronçon',texte:'Linéaire, volume, débit de rinçage, temps de remplissage et pièces à poser, tronçon par tronçon. « 📄 Dossier de préparation » sort une page globale et une page par tronçon.'},
-  {sel:'#hydro [data-hxedit]',titre:'5 · Exécution et procès-verbaux',texte:'« ＋ Renseigner » pour chaque tronçon et chaque essai : relevés de début et de fin, photo du manomètre, Conforme ou Non conforme. Puis « 📄 Rapport de réalisation et procès-verbaux ».'}
+ 'chantier:hydro':[ /* 23/12 : quatre parties, une étape par partie */
+  {sel:'#tabbar [data-tab="hydro"]',titre:'Hydraulique',texte:'Quatre parties, dans l\'ordre des essais : préparer, calculer, planifier, réaliser. La ligne au-dessus dit la prochaine chose à faire, avec son bouton.'},
+  {sel:'#hyNav [data-ptgo="prep"]',titre:'🧩 Préparer',texte:'Choisis les essais (épreuve, rinçage, passivation, remplissage), puis un outil et touche la carte : ✂ Couper, 💧 Point d\'eau, 🚰 Remplissage, ⬛ Skid. Retouche pour enlever.'},
+  {sel:'#hydro [data-hyoutil="skid"]',titre:'⬛ La taille du skid',texte:'Touche un skid : tire un coin ou un côté pour l\'agrandir ou le rétrécir, tire dedans pour le déplacer, ↻ pour le tourner. Ou tape sa longueur et sa largeur sous la carte.'},
+  {sel:'#hyNav [data-ptgo="calc"]',titre:'🧮 Calculer',texte:'Volumes, débit de rinçage, pompe, temps de remplissage et pièces à poser aux bouts, tronçon par tronçon. « 📄 Dossier de préparation » sort le tout en PDF.'},
+  {sel:'#hyNav [data-ptgo="plan"]',titre:'📅 Planifier',texte:'Choisis l\'opération, le tronçon et le jour, puis « ＋ Ajouter ». Ou glisse l\'opération sur le jour du calendrier.'},
+  {sel:'#hyNav [data-ptgo="real"]',titre:'✅ Réaliser',texte:'L\'état des vannes, les étapes que le terrain coche, puis une fiche par essai : relevés, photo du manomètre, conforme ou non. « 📄 Rapport et procès-verbaux » sort les PV.'},
+  {sel:'.dhTete [data-hyreg]',titre:'⚙ Réglages',texte:'Vitesse de rinçage, débit de la borne ou du skid, taille d\'un skid neuf.'}
  ],
- /* ── 🚚 Stockage (droit « Stock » : chef, conducteur, magasin) ── */
- 'chantier:stock':[
-  {sel:'#tabbar [data-tab="stock"]',titre:'Stockage',texte:'Les pièces pré-isolées livrées sur le chantier : camions, zones de stockage posées sur le plan, ce qui est pris et ce qui reste. Pour le chef, le conducteur et le magasin.'},
-  {sel:'#stk-new',titre:'＋ Nouvelle livraison (camion)',texte:'Nom, n° de BL, date, puis le contenu : le PDF du bon de livraison se lit tout seul ; sinon « 📋 Coller », « ✍ Catalogue » ou « Depuis le calepinage ».'},
-  {titre:'Prévu, puis la zone',texte:'Laisse « Déchargement prévu » coché tant que le camion n\'est pas là. Pour une nouvelle zone, touche le plan à l\'endroit du déchargement, ajuste (glisser, poignées, ↻ 15°), puis « Terminer ».'},
-  {sel:'#stock [data-stkunload]',titre:'📦 Le camion est arrivé',texte:'Quand il arrive, touche « 📦 … est arrivé — pointer » : photo, puis quantités réelles face au BL. Les écarts sont signalés ⚠ et la marchandise entre en stock.'},
-  {sel:'#stock details[open] #stkMap, #stock [data-stkui="map"] > summary',titre:'Plan d\'ensemble des stockages',texte:'Toutes les zones sur un plan : touche une zone pour sa fiche. Livré, pris, reste, et la provenance pièce par pièce (camion d\'origine, déplacements).'},
-  {sel:'#stock [data-stkui^="z:"] > summary',titre:'Une carte par zone',texte:'Bord vert = en stock, jaune = prévue ; la vignette montre les pièces stockées, puis livré, pris et reste par référence. « ⇄ Scinder / transférer » déplace des pièces, leur camion les suit.'},
-  {titre:'Les prises du terrain',texte:'Au manchonnage, l\'opérateur touche dans la fiche de la soudure la zone d\'où vient la pièce (la plus proche est pré-choisie). « Pris » et « reste » se mettent à jour tout seuls.'},
-  {sel:'#stock [data-stkui^="z:"] ~ [data-stkui="bal"] > summary',titre:'Besoin / livré / reste à poser',texte:'En bas, le stock et l\'attendu face à ce qu\'il reste à poser, pour tout le réseau ou une ligne : rouge = il manque, beige = surplus. « ⬇ CSV besoin / livré / reste » pour le transmettre.'} /* surligné seulement s'il y a des zones (sinon, page courte : il tombe sous la barre d'onglets) */
- ],
- /* ── 🧾 Fournitures (droits « Stock » ou « Phasage ») ── */
+ /* ── 📦 Fournitures et stock (23/12 : un seul onglet ; droits « Stock » ou « Phasage ») ── */
  'chantier:fourniture':[
-  {sel:'#tabbar [data-tab="fourniture"]',titre:'Fournitures',texte:'Ce que le tracé demande (besoin), ce qui est commandé et livré, ce qui reste à livrer et à commander. Pour le chef, le conducteur et le bureau.'},
-  {sel:'#fourniture .ac-stats',titre:'Les chiffres clés',texte:'Besoin, commandé, livré, reste à livrer, à commander, surplus. Livré et attendu viennent tout seuls de l\'onglet Stockage (réceptions pointées) : rien à ressaisir.'},
-  {sel:'#fourniture [data-fzui="cmd"]',titre:'Commande fournisseur',texte:'« 📥 Importer une commande » : l\'accusé de réception du fournisseur (Excel, CSV ou PDF) est lu ligne par ligne et vérifié avant d\'entrer.'},
-  {sel:'#fourniture details[open] .fz-cmp tr:has(th), #fourniture [data-fzui="cmp"] > summary',titre:'Comparatif tracé ↔ commande ↔ livré',texte:'Une ligne par référence, de l\'initial au reste à livrer, avec les filtres au-dessus. En rouge : à commander ; les variations par rapport à la commande se traitent dans « ⚖ Variations » (fournisseur informé).'}, /* la ligne d'en-têtes : le tableau entier est plus haut que l'écran */
-  {sel:'#fourniture details[open] [data-fa="lasso"], #fourniture [data-fzui="zones"] > summary',titre:'Zones à livrer · planning',texte:'« ⭕ Entourer une zone sur le plan » (une ou plusieurs parties livrées ensemble) ou « 📅 Reprendre les phases » : ce qui est sur place, annoncé, à faire livrer et à commander.'},
-  {sel:'#fourniture [data-fzui="trucks"]',titre:'Camions · planning des livraisons',texte:'Les camions se calculent depuis les zones datées (livraison = début de zone − délai). « → Stock » annonce le camion dans l\'onglet Stockage, où se fait le pointage.'},
-  {titre:'Pièces en plus',texte:'Plus bas, le pli « Pièces en plus » : casse, chutes, réserve, modif terrain → « ＋ Ajouter des pièces en plus ». Elles s\'ajoutent au besoin, avec qui et pourquoi.'}, /* plis du bas de page : carte au centre (le moteur ne les fait pas remonter au-dessus de la barre d'onglets) */
-  {titre:'Hypothèses · délai et camions',texte:'Tout en bas : délai avant le début de zone, plateau, hauteur, charge utile. Ce sont des ordres de grandeur pour planifier les camions ; le fournisseur confirme.'}
+  {sel:'#tabbar [data-tab="fourniture"]',titre:'Fournitures et stock',texte:'Quatre parties, dans l\'ordre du chantier : commander, recevoir, stocker, vérifier. La ligne au-dessus dit la prochaine chose à faire, avec son bouton.'},
+  {sel:'#matNav [data-ptgo="cmd"]',titre:'🧾 Commander',texte:'Tracé compte les pièces du réseau. « 📥 Importer la commande » lit l\'accusé de réception du fournisseur, et chaque écart se règle ici : informer le fournisseur, ou commander le complément.',si:a=>!a||!a.can||a.can('ong.chantier.fourniture')},
+  {sel:'#matNav [data-ptgo="liv"]',titre:'🚚 Recevoir',texte:'« ＋ Nouvelle livraison » : le bon (PDF ou photo) se lit tout seul. Quand le camion arrive, « 📦 Il est arrivé » : photo, quantités réelles, zone de déchargement.'},
+  {titre:'⭕ Prévoir les suivants',texte:'Dans Recevoir, entoure ce que tu vas souder, ou prends les tronçons : Tracé sort ce qui est déjà sur place, ce qui manque, et les camions à faire venir. « Annoncer » les met dans les camions attendus.',si:a=>!a||!a.can||a.can('ong.chantier.fourniture')},
+  {sel:'#matNav [data-ptgo="stock"]',titre:'📦 Stocker',texte:'Les zones sur le plan, et ce qu\'il reste dans chacune. Au manchonnage, chacun touche la zone où il prend sa pièce : le reste se compte tout seul.',si:a=>!a||!a.can||a.can('ong.chantier.stock')},
+  {sel:'#matNav [data-ptgo="verif"]',titre:'🔍 Vérifier',texte:'Avant de lancer une équipe : tout le réseau, une ligne, ou une partie entourée sur le plan. Tracé dit s\'il manque quelque chose, camions attendus compris.'},
+  {sel:'.dhTete [data-matreg]',titre:'⚙ Réglages',texte:'Le délai avant le début d\'une zone, la taille des camions, comment les pièces sont comptées.',si:a=>!a||!a.can||a.can('ong.chantier.fourniture')}
  ],
  /* ── ✂️ Tronçons (09/12, lot D ; droit « Phasage ») : découper le réseau — métré, jours de soudure, dates ; 09/12 soir : début → fin, coefficient, cadences, le Phasage masqué ── */
  'chantier:troncons':[
@@ -76,6 +62,15 @@ export default {
   {sel:'#troncons .trc-side',titre:'Dates et coefficient',texte:'Pose les dates de soudure, ou « ⟳ Caler la fin » pour une équipe. Coefficient = jours de soudure ÷ jours ouvrés : 1 = une équipe pile, 1,5 = il en faut deux (cadences : ⚙ Cadences).'},
   {titre:'Le détail d\'un tronçon',texte:'Touche un tronçon : linéaire et soudures par DN, SST, raccordements, purges, vidanges, pénétrations, pièces pré-isolées et calcul des jours de soudure.'},
   {sel:'#troncons .trc-ex',titre:'Excel, PDF et DXF',texte:'⤓ Excel et 📄 PDF pour partager la découpe ; 📐 DXF : notre dessin pour le BE, dans un fichier à part, aux coordonnées du plan d\'origine.'}
+ ],
+ /* ── 🚧 Tranchées (23/12 : réception par les soudeurs aussi, livraison par le chef et au-dessus) ── */
+ 'chantier:tranchees':[
+  {sel:'#tabbar [data-tab="tranchees"]',titre:'Tranchées',texte:'Le terrassier te remet la tranchée (réception), le chef la lui rend pour le remblai (livraison). Chaque étape fait un PV signé au doigt par les deux.'},
+  {sel:'#tranchees [data-trn="new"]',titre:'＋ Réceptionner une tranchée',texte:'Touche la conduite au début puis à la fin, et « Valider la tranchée ». L\'adresse est lue sur la carte : rien à écrire.',si:a=>!a||!a.can||a.can('ong.chantier.tranchees')},
+  {titre:'Contrôler et signer',texte:'Choisis le terrassier, puis conforme ou non conforme (écris la réserve), photos. Touche le nom de celui qui signe, il signe, tu signes.'},
+  {sel:'#tranchees .trn-card, #tranchees .trn-empty',titre:'Où en est chaque tranchée',texte:'Bleu : reçue ; rouge : réserve à lever ; vert : livrée. « 📄 PV » sort la réception seule ou le PV complet, avec les logos.'},
+  {sel:'#tranchees [data-trn="reg"], #tranchees .trn-head',titre:'📋 Registre',texte:'Toutes les tranchées sur une page : schéma, adresse, dates, signataires, réserves. Une tranchée livrée malgré une réserve y garde sa trace.'},
+  {sel:'#tranchees .trn-set > summary',titre:'⚙ Terrassiers et en-tête',texte:'Un ou plusieurs terrassiers, chacun avec son logo et ses signataires. L\'en-tête des PV se remplit une fois.',si:a=>!a||!a.can||a.can('phasage.edit')}
  ],
  /* ── 📅 Phasage (droit « Phasage » : chef, conducteur, bureau) ── */
  'chantier:phasage':[
@@ -89,15 +84,13 @@ export default {
   {sel:'#phExport',titre:'📄 Exporter le phasage',texte:'Une page imprimable (PDF) : le plan, le planning, puis une section par phase avec ses soudures et ses fournitures, à partager avec les équipes.'}
  ],
  /* ── ✍️ Modifications (droit « Modifications » : chef, conducteur, bureau) ── */
- 'chantier:ts':[
-  {sel:'#tabbar [data-tab="ts"]',titre:'Modifications',texte:'Compare le tracé du marché (figé) au réel. Par défaut tout est compris : tu déclares seulement ce que tu veux ressortir (TS, pour mémoire…), pointé sur le plan.'},
-  {sel:'#tsview .tsMain, #tsview .mdEc',titre:'Marché vs réel / projeté',texte:'Linéaire, soudures, coudes, vannes, tés… : la quantité du marché, celle du réel et l\'écart, avec ce qui est ajouté ou retiré. La ligne au-dessus résume les écarts.'},
-  {sel:'#tsview [data-mod="decl"]',titre:'＋ Déclarer une modif',texte:'Un nom, un état, le n° de devis, puis « Ce que je veux ressortir » : changement de DN, linéaire, soudures, pièces ou autre. Un écart constaté s\'ajoute d\'un toucher.'},
-  {titre:'📍 Pointer sur le plan',texte:'Dans la fenêtre, « 📍 Pointer sur le plan » : touche l\'endroit (plusieurs points possibles, re-touche pour enlever), puis « ✓ Terminé ». Depuis le plan : ＋ Poser → ✍ Déclarer une modif.'},
-  {titre:'Les états',texte:'TS proposé (jaune), TS commandé (orange, n° de devis obligatoire), Pour mémoire (vert), Compris (violet), Oubli du dessin (gris, le marché est corrigé). Le repère sur le plan prend sa couleur.'},
-  {sel:'#tsview .dclCard, #tsview .mdCard',titre:'Les modifs déclarées',texte:'Une carte par modif : ce qui est ressorti, où, la note, les photos, le journal ; « ✎ Modifier », « 🗺 Voir sur le plan ». Sur le plan, touche un repère n° pour sa fiche.'},
-  {sel:'#tsview [data-mod="export"]',titre:'📄 Export des modifications',texte:'Une page imprimable : comparaison marché → réel, récap par état, puis chaque modif avec son plan et son repère. À joindre au devis ou au DOE.'},
-  {sel:'#tsview [data-tsrefreeze]',titre:'🔒 Re-figer le marché…',texte:'Si le tracé de base n\'était pas fini quand le marché a été figé, ou pour un avenant : le tracé actuel devient la référence. L\'ancien marché est gardé.'}
+ 'chantier:ts':[ /* 23/12 : trois parties */
+  {sel:'#tabbar [data-tab="ts"]',titre:'Modifications',texte:'Le tracé du marché est figé, Tracé compte ce qui a bougé depuis. Tout est compris par défaut : tu déclares seulement ce que tu veux faire payer ou garder en mémoire.'},
+  {sel:'#tsNav [data-ptgo="comp"]',titre:'⚖️ Comparer',texte:'Quantité par quantité : le marché, le réel et l\'écart. Touche 👁 pour voir sur le plan ce qui est ajouté ou retiré.'},
+  {sel:'#tsNav [data-ptgo="decl"]',titre:'✍️ Déclarer',texte:'Ce que Tracé a vu et que personne n\'a déclaré, puis « ＋ Déclarer une modif » : son nom, ses quantités, son devis, ses photos. Tu la pointes sur le plan.'},
+  {titre:'Les états',texte:'TS proposé (jaune), TS commandé (orange, n° de devis obligatoire), Pour mémoire (vert), Compris (violet), Oubli du dessin (gris). Le repère sur le plan prend sa couleur.'},
+  {sel:'#tsNav [data-ptgo="suivi"]',titre:'💶 Suivre',texte:'Où en est chaque modif, et les TS sans devis. « 📄 Dossier des modifications » : le plan numéroté et une fiche par modif, à envoyer au client.'},
+  {sel:'.dhTete [data-mod="reg"]',titre:'⚙ Réglages',texte:'« 🔒 Re-figer… » : le tracé d\'aujourd\'hui devient la référence (avenant, ou tracé de base fini après coup). L\'ancien marché est gardé.'}
  ],
  /* ── 📍 Points de contrôle (toute l'équipe ; écrire = droit « Conversation ») ── */
  'chantier:points':[
@@ -110,15 +103,8 @@ export default {
   {sel:'#points [data-moterrain]',titre:'Mode opératoire hydraulique',texte:'Quand le bureau a préparé un essai, il s\'affiche en haut : « Suivre sur le plan » montre chaque étape (vannes, remplissage, purges). Coche « ✓ Fait » au fur et à mesure.',si:a=>!a||!a.feat||a.feat('hydro')},
   {titre:'Suivre une autre pièce',texte:'Encadrement : dans la fiche d\'une pièce, « 📍 Suivre ce point (photos, état) » l\'ajoute à cette liste, filtre « Autres suivis ».',si:enc}
  ],
- /* ── 📦 Catalogue des pièces (⋯ Plus ; droit « Stock ») ── */
- 'chantier:catalogue':[
-  {sel:'#tabbar [data-tab="__more"], #catalogue h2.vt',titre:'Catalogue des pièces',texte:'Les cotes des pièces de chaque fournisseur : Tracé s\'en sert pour reconnaître et dessiner les pièces du plan. Il s\'ouvre par « ⋯ Plus », au bout des onglets (en bas, ou à gauche sur ordinateur).'} /* 07/12 : cadre commun du chantier sur ordinateur */, /* ⋯ est souvent hors écran (barre défilante) : le titre de l'écran en repli */
-  {sel:'#catalogue [data-cat]',titre:'Un fournisseur à la fois',texte:'Touche une puce pour changer de fournisseur ; « · ce chantier » marque celui du chantier ouvert.'},
-  {sel:'#catalogue table.cat',titre:'Les tableaux',texte:'Tubes droits (DN, Ø acier, gaines, longueurs de barre), puis coudes, tés, réductions, vannes et manchons. Glisse un tableau large sur le côté pour tout voir.'},
-  {titre:'Une cote fausse ?',texte:'La source du catalogue est indiquée en haut. Une cote fausse donne un plan faux : signale-la au bureau, avec la référence du fournisseur.'}
- ],
  /* ── Tracé Concepteur (le traceur, traceur.html — bouton ?) : vue d'ensemble, une étape par option ── */
- /* 24/11 nuit : « 🔍 Ai-je la fourniture ? » — la vérification sur le plan (Stockage ou outils du plan) ; lancé par le « ? » de sa barre (le tableau est une fenêtre : pas de tutoriel par-dessus) */
+ /* 24/11 nuit : « 🔍 Ai-je la fourniture ? » — la vérification sur le plan (Fournitures et stock › Vérifier, ou les outils du plan) ; lancé par le « ? » de sa barre (le tableau est une fenêtre : pas de tutoriel par-dessus) */
  'chantier:fzcheck':[
   {titre:"Entoure une zone",texte:"Touche les coins de la partie à vérifier (3 au moins), puis ✓ : le calcul porte sur ce que tu as entouré. Rien n'est enregistré."},
   {sel:'#fzChkMsg',titre:"Le résultat",texte:"Ce qui manque dans les zones entourées, en une ligne ; sur le plan, les zones se colorent."},
@@ -136,6 +122,8 @@ export default {
   {sel:'label:has(> #bgAdd), #tbFond',titre:'＋ Plan (DXF, PDF, image)',texte:'Dans le menu « Fond » : ajoute un ou plusieurs plans de fond, DXF du bureau d\'études, PDF (une page = un plan), image ou scan. Chaque plan se cale ensuite.'},
   {sel:'#bgTools #bgCal2, #bgTools #bgScale, aside .tabs [data-tab="fond"]',titre:'Caler un plan',texte:'« 📏 Échelle » : deux points de distance connue ; « 1/N » pour un PDF ; « ✥ Déplacer » ; « ⟲ 2 points » le cale d\'un coup sur le tracé. Sur ordinateur : onglet Fond.'},
   {sel:'#bAer, #tbFond',titre:'📍 Vue aérienne',texte:'Menu « Fond » : tape une adresse, la photo IGN se met en fond, derrière les plans. Puis « ⌖ Caler sur la vue aérienne » : 1 point pour placer, 2 pour tourner aussi.'},
+  {sel:'#bgTools #bgAuto, #tbFond',titre:'🪄 Dessin auto',texte:'Menu « Fond », sur un plan DXF : le réseau se trace tout seul. « ▶ Comparer une par une » met chaque ligne face au plan : tu gardes, tu enlèves, ou tu corriges sur le dessin.'},
+  {sel:'#tb3d, #z3d',titre:'🧊 Vue 3D',texte:'Pose une lyre ou un passage, descends un tronçon. Clique un sommet, puis « en plan » ou « en hauteur » ; clique un té à saut, puis par-dessus ou par-dessous.'},
   {sel:'#t1Zones',titre:'▦ Zones de chiffrage',texte:'« ▭ Sélection » : entoure des lignes d\'un rectangle, puis « Mettre dans la zone… ». « ▦ Zones » liste chaque zone avec son nom, ses lignes et ses ml.'},
   {sel:'#tbVers',titre:'🕑 Versions',texte:'Dans une étude (Commerce), « 🕑 Versions » montre ce qui a été ajouté, modifié ou supprimé à chaque version ; touche une version pour voir ses changements.'},
   {sel:'#bSave',titre:'💾 Enregistrer dans Tracé',texte:'Donne le nom du chantier, ou mets à jour l\'existant (soudures déjà faites gardées). Le réseau part dans le chantier, soudures numérotées, et au serveur si tu es connecté.'}

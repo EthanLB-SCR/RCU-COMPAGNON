@@ -11,7 +11,7 @@ import {cssAffaire} from './affaire/affaire_css.js';
 import {regAll,regGet,regSet,regLoad,regLoaded} from './reg.js';
 import {affAll,SECTEURS_AFF,sectOfNum} from './affaires.js';
 import {heuresAffaire,tvaOf,lignesOf,bonMontant,BC_COMPTE} from './debours.js';
-import {cmdAll,dbAll,dbTodo,cmdTotal,BC_ETATS,NATURES as NDF_NATURES,bdcPlafonds,bdcPlafSave,bdcPlafInfo,BDC_PLAF_DEF} from './commandes.js';
+import {cmdAll,bcGet,bcSet,dbAll,dbTodo,cmdTotal,BC_ETATS,NATURES as NDF_NATURES,bdcPlafonds,bdcPlafSave,bdcPlafInfo,BDC_PLAF_DEF} from './commandes.js';
 import {POSTES_DEF,POSTE_FAM,feat} from './acces.js';
 import {xlsxRows} from './commerce.js'; /* 10/12 (lot F) : lecture de l'export de la compta (.xlsx) */
 const KINDS=['afgrille','afnature','afdep','afaff','affac','afequip'];
@@ -99,8 +99,8 @@ const secCle=s=>norm(s).replace(/ /g,'').toUpperCase();
 function cptLigne(id){const i=String(id).lastIndexOf('/');if(i<0)return null;const rid=id.slice(0,i),k=id.slice(i+1);const r=regGet(CPT,rid);return r&&r[k]&&typeof r[k]==='object'?{rid,k,l:r[k]}:null;}
 /* effet d'une attribution : le bon (clé fac|<ligne>) ou la dépense du chantier / des frais généraux (registre afdep, ligne fac|<ligne>) */
 function cptEffet(k,old,nl){const oa=old&&old.att,na=nl&&nl.att;
-  if(oa&&oa.t==='bc'&&oa.bc&&!(na&&na.t==='bc'&&na.bc===oa.bc)){regSet('commande',oa.bc,{['fac|'+k]:null});majBonFacture(oa.bc);}
-  if(na&&na.t==='bc'&&na.bc){regSet('commande',na.bc,{['fac|'+k]:{ht:r2(nl.ht),piece:nl.piece||'',date:nl.date||'',tiers:nl.tiers||'',solde:!!na.solde}});majBonFacture(na.bc);}
+  if(oa&&oa.t==='bc'&&oa.bc&&!(na&&na.t==='bc'&&na.bc===oa.bc)){bcSet(oa.bc,{['fac|'+k]:null});majBonFacture(oa.bc);}
+  if(na&&na.t==='bc'&&na.bc){bcSet(na.bc,{['fac|'+k]:{ht:r2(nl.ht),piece:nl.piece||'',date:nl.date||'',tiers:nl.tiers||'',solde:!!na.solde}});majBonFacture(na.bc);}
   const dep=na&&(na.t==='ch'||na.t==='fg');
   if(dep){const ch=na.site?(chantierIdx().get(na.site)||{}):{};
     regSet('afdep','fac|'+k,{src:'facture',a:na.t==='ch'?(na.a||''):'',site:na.t==='ch'?(na.site||null):null,ag:na.t==='fg'?(na.ag||nl.ag||''):(ch.secteur||nl.ag||''),imput:na.t==='fg'?'fg':null,
@@ -112,13 +112,13 @@ function cptCle(l){const k=[String(l.date||'').slice(0,10),String(l.piece||'').t
 /* le bon de commande suit ses factures (clés fac|<ligne> du bon : deux personnes qui rattachent en même temps ne s'écrasent pas) : montant facturé, n° des pièces ;
    « Facturée » quand elles couvrent 98 % du bon ou qu'une facture est marquée « dernière facture » (l'état d'avant est gardé pour revenir) */
 export const bonFactures=c=>Object.keys(c||{}).filter(k=>k.startsWith('fac|')&&c[k]&&typeof c[k]==='object').map(k=>Object.assign({k:k.slice(4)},c[k]));
-function majBonFacture(num){const c=regGet('commande',num);if(!c)return;const L=bonFactures(c);
+function majBonFacture(num){const c=bcGet(num);if(!c)return;const L=bonFactures(c);
   const m=r2(L.reduce((t,x)=>t+(+x.ht||0),0)),tot=r2(cmdTotal(c));const patch={};
   if(L.length)patch.facture={montant:m,num:L.map(x=>x.piece).filter(Boolean).join(', '),n:L.length,compta:true};else if(c.facture&&c.facture.compta)patch.facture=null;
   const couvert=L.length&&(m>=tot*0.98||L.some(x=>x.solde));
   if(couvert&&['envoyee','partielle','recue','validee'].includes(c.etat)){patch.etat='facturee';patch.etatAvantFact=c.etat;}
   else if(!couvert&&c.etat==='facturee'&&c.etatAvantFact){patch.etat=c.etatAvantFact;patch.etatAvantFact=null;}
-  if(Object.keys(patch).length)regSet('commande',num,patch);}
+  if(Object.keys(patch).length)bcSet(num,patch);}
 /* ── LES DONNÉES : window.AFD rempli en place, mêmes clés et formes que data.js de la maquette ── */
 export function rafraichir(ctx){
   const me=ctx.me;const today=(ctx.today&&ctx.today())||new Date().toISOString().slice(0,10);const role=roleDe(me,ctx);
@@ -225,5 +225,7 @@ export default {id:'af',hub:'affaire',
   xview(k,me,ctx){hook(ctx);const parts=String(k||'').split(':');const AF=window.AF;if(parts[0]==='fiche'&&parts[1]){AF.etat.route={page:'fiche',code:parts.slice(1).join(':')};AF.etat.ficheOnglet='debours';}else if(parts[0])AF.etat.route={page:parts[0]};return html(me,ctx);},
   racine(){try{window.AF.etat.route={page:'reporting'};}catch(e){}},
   act(v,el,me,ctx){hook(ctx);const i=String(v).indexOf('|');const k=i<0?v:v.slice(0,i),arg=i<0?'':v.slice(i+1);if(k==='fiche'&&arg){ctx.go('x:af:fiche:'+arg);return;}if(k==='page'){ctx.go('x:af:'+arg);}},
-  codeDuChantier(site){try{if(!CTX)return null;rafraichir(CTX);const a=AFD.affaires.find(x=>(x.sites||[]).includes(site));return a?a.code:null;}catch(e){return null;}}
+  codeDuChantier(site){try{if(!CTX)return null;rafraichir(CTX);const a=AFD.affaires.find(x=>(x.sites||[]).includes(site));return a?a.code:null;}catch(e){return null;}},
+  /* 23/12 : l'affaire du chantier, et si la personne peut ouvrir sa fiche (le chargé d'affaires n'ouvre que les siennes) */
+  affaireDuChantier(site,ctx){try{if(ctx)hook(ctx);if(!CTX)return null;rafraichir(CTX);const L=AFD.affaires.filter(x=>(x.sites||[]).includes(site));if(!L.length)return null;const a=L.find(x=>window.AF.visible(x))||L[0];return {code:a.code,ouvrable:!!window.AF.visible(a),ca:a.ca?window.AF.nomPers(a.ca):''};}catch(e){return null;}}
 };

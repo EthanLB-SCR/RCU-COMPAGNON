@@ -9,7 +9,7 @@
 //  c2  chantier       vue d'ensemble : Ethan sur le plan (onglets → leur famille), Ethan dans Vie du chantier (onglets eux-mêmes), Karim ; arrivée réelle (drapeau de test)
 //  c3  chantier:plan  Karim, une planche fictive importée pour « 📄 Mes plans » ; « ? » de la 2e ligne
 //  c4  chantier:bureau / :conv / :admin / :qse   Ethan puis Karim (lecture seule, pas d'encadrement)
-//  c5  chantier:export / :recap (Ethan), chantier:liste (Karim) ; « ? » sur la liste
+//  c5  chantier:export / :recap (Ethan), l'ancienne liste → :recap (Karim) ; « ? » sur le Récap
 //  c6  360 px : chantier (Karim), chantier:plan (Karim), chantier:qse (Ethan) — cartes dans l'écran, découpes affichées
 //  c7  📚 Tous les tutoriels : les noms du lot sous « Tracé Chantier » ; textes : titre ≤ 40 caractères, texte ≤ 200
 //  c8  zéro erreur console
@@ -89,7 +89,7 @@ C.c1=o.where==='chantiers'&&o.whereK==='chantiers'&&o.ethan.ok&&o.karim.ok&&o.et
 /* ── c2 : chantier (vue d'ensemble) ── */
 o={};await openSite('ethan','plan');o.where=await where();
 o.plan=await run('chantier','ethan',{shotAt:'💬 Conversation',shot:'tu_ch_chantier_390'});
-o.fallback=o.plan.steps.filter(s=>/Conversation|Dossier|QSE|DOE|Bureau/.test(s.t)).every(s=>s.q==='#facets [data-facet="vie"]')&&o.plan.steps.filter(s=>/humidité|Hydraulique|Stockage|Fournitures|Phasage|Modifications|Points|Récapitulatif|Liste des|Catalogue/.test(s.t)).every(s=>s.q==='#facets [data-facet="tech"]');
+o.fallback=o.plan.steps.filter(s=>/Conversation|Dossier|QSE|DOE|Bureau/.test(s.t)).every(s=>s.q==='#facets [data-facet="vie"]')&&o.plan.steps.filter(s=>/humidité|Hydraulique|Fournitures|Tronçons|Modifications|Points|Récap/.test(s.t)).every(s=>s.q==='#facets [data-facet="tech"]');
 await page.evaluate(()=>document.querySelector('#facets [data-facet="vie"]').click());await wait(600);o.whereVie=await where();
 o.vie=await run('chantier','ethan');o.vieTabs=o.vie.steps.filter(s=>/^(🏢|💬|🗂|⛑️|📷)/.test(s.t)).map(s=>s.q);
 o.vieOk=o.vieTabs.length===5&&o.vieTabs.every(q=>/^#tabbar \[data-tab=/.test(q));
@@ -101,7 +101,7 @@ await page.evaluate(()=>window.TRACE.renderAll());await wait(1600);o.arr2=await 
 if(o.arr2)await page.evaluate(()=>window.TRACE.tuto.close('passe'));await page.evaluate(()=>localStorage.removeItem('trace:tuto:test'));
 console.log('c2) chantier — where',o.where,'/',o.whereVie);report('Ethan sur le plan',o.plan);console.log('   onglets → famille sur le plan :',o.fallback);report('Ethan dans Vie du chantier',o.vie);console.log('   onglets de Vie du chantier surlignés eux-mêmes :',J(o.vieTabs));
 report('Karim',o.karim);console.log('   arrivée réelle :',J(o.arr1),'puis',J(o.arr2));
-C.c2=/^chantier:/.test(o.where)&&o.whereVie==='chantier:bureau'&&o.plan.ok&&o.plan.n===20&&o.fallback&&o.vie.ok&&o.vieOk&&o.karim.ok&&o.karim.n===13
+C.c2=/^chantier:/.test(o.where)&&o.whereVie==='chantier:bureau'&&o.plan.ok&&o.plan.n===17&& /* 23/12 : Fournitures et stock = une étape, Récap avec la liste, plus de Catalogue */o.fallback&&o.vie.ok&&o.vieOk&&o.karim.ok&&o.karim.n===12
   &&o.arr1&&o.arr1.k==='chantier'&&o.arr2&&o.arr2.k==='chantier:plan';
 
 /* ── c3 : chantier:plan (Karim, planche fictive pour « 📄 Mes plans ») ── */
@@ -131,10 +131,10 @@ C.c4=Object.entries(R4).every(([kw,{w,r}])=>w===kw.split('|')[0]&&r.ok&&r.n===N4
 /* ── c5 : DOE et exports, Récapitulatif (Ethan), Liste des soudures (Karim) ── */
 o={};await openSite('ethan','export');o.wE=await where();o.export=await run('chantier:export','ethan');
 await openSite('ethan','recap');o.wR=await where();o.recap=await run('chantier:recap','ethan');
-await openSite('karim','liste');o.wL=await where();o.liste=await run('chantier:liste','karim');
+await openSite('karim','liste');o.wL=await where();o.liste=await run('chantier:recap','karim'); /* 23/12 : la liste des soudures est dans le Récap */o.wrow=await page.evaluate(()=>document.querySelectorAll('#recapListe[open] #liste .wrow, #recapListe[open] #liste details').length);
 await page.evaluate(()=>document.getElementById('btnTuto').click());await wait(350);o.help=await page.evaluate(()=>window.TRACE.tuto.open());await page.evaluate(()=>window.TRACE.tuto.close(null));
-console.log('c5) where',o.wE,o.wR,o.wL);report('chantier:export (Ethan)',o.export);report('chantier:recap (Ethan)',o.recap);report('chantier:liste (Karim)',o.liste);console.log('   ? sur la liste →',J(o.help));
-C.c5=o.wE==='chantier:export'&&o.wR==='chantier:recap'&&o.wL==='chantier:liste'&&o.export.ok&&o.export.n===6&& /* 07/12 soir : plus d'étape .html / .zip */o.recap.ok&&o.recap.n===6&&o.liste.ok&&o.liste.n===6&&o.help&&o.help.k==='chantier:liste';
+console.log('c5) where',o.wE,o.wR,o.wL);report('chantier:export (Ethan)',o.export);report('chantier:recap (Ethan)',o.recap);report('chantier:recap (Karim, ancienne liste)',o.liste);console.log('   ? sur le Récap →',J(o.help),'· lignes',o.wrow);
+C.c5=o.wE==='chantier:export'&&o.wR==='chantier:recap'&&o.wL==='chantier:recap'&&o.wrow>0&&o.export.ok&&o.export.n===6&& /* 07/12 soir : plus d'étape .html / .zip */o.recap.ok&&o.recap.n===7&&o.liste.ok&&o.liste.n===6&&o.help&&o.help.k==='chantier:recap';
 
 /* ── c6 : passe à 360 px ── */
 o={};await page.setViewportSize({width:360,height:740});
@@ -156,7 +156,7 @@ o.noms=Object.values(NOMS).every(n=>chM.includes(n))&&chM.includes('Vue d\'ensem
 o.regles=[];for(const [k,st] of Object.entries(TU))st.forEach((s,i)=>{if([...s.titre].length>40)o.regles.push(k+' #'+(i+1)+' titre > 40');if([...s.texte].length>200)o.regles.push(k+' #'+(i+1)+' texte > 200');if(/\b(Karim|Julien|Ethan|Sophie|Sofiane|Bain-de-Bretagne|Saint-Lô)\b/.test(s.titre+s.texte))o.regles.push(k+' #'+(i+1)+' donnée réelle');if(s.sel&&/nth-child|:contains/.test(s.sel))o.regles.push(k+' #'+(i+1)+' sélecteur fragile');});
 o.cles=Object.keys(TU).sort().join();
 console.log('c7) catalogue Tracé Chantier :',J(chM),'· mes chantiers :',J(chsM),'· règles :',o.regles.length?J(o.regles):'✓');
-C.c7=o.noms&&!o.regles.length&&o.cles==='chantier,chantier:admin,chantier:bureau,chantier:conv,chantier:export,chantier:liste,chantier:plan,chantier:qse,chantier:recap,chantiers';
+C.c7=o.noms&&!o.regles.length&&o.cles==='chantier,chantier:admin,chantier:bureau,chantier:conv,chantier:export,chantier:plan,chantier:qse,chantier:recap,chantiers';
 
 C.c8=!logs.length;if(logs.length)console.log('console :',logs);
 console.log('RÉSULTATS',J(C));console.log('RESULTAT:',Object.values(C).every(Boolean)?'TOUT VERT':'ÉCHEC '+Object.keys(C).filter(k=>!C[k]).join(' '));await browser.close();process.exit(Object.values(C).every(Boolean)?0:1);

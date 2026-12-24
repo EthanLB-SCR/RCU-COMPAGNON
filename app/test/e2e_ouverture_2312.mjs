@@ -1,0 +1,26 @@
+// e2e_ouverture_2312.mjs — 23/12/2026 : le plan s'ouvre à la bonne échelle, conduites à la bonne épaisseur, quel que soit l'onglet d'où on vient.
+// Avant : chantier ouvert sur un autre onglet que Plan (celui du chantier d'avant), puis Plan → cadrage refait pendant le dessin, épaisseurs calculées pour l'ancien : traits 3 fois trop gros.
+//  p1  ordinateur : chantier rouvert sur Hydraulique puis Plan : même épaisseur à l'écran qu'après un nouveau dessin, réseau cadré sur toute la largeur
+//  p2  la même chose depuis Récap, Fournitures et stock, Conversation · p3 au téléphone · p4 aucune erreur
+//  p6  Bureau, checklist : rien de soudé ni de livré = « pas commencé » (avant : ✓ vert) ; prochaine date d'essai ; modifs déclarées et TS sans devis
+//  p5  téléphone de 320 à 430 px : le nom du chantier se lit en haut (il ne restait que « R… »), rien ne déborde, le toucher ouvre la liste des chantiers
+// Serveur simulé (_srv2312), données FICTIVES.
+import { serveur, compte, J } from './_srv2312.mjs';
+const BASE=process.env.BASE||'http://localhost:8827';const C={};
+const AD=compte(1,'Alix','TESTDIR','gerant',{admin:true});
+const S=await serveur({BASE,users:[AD],jour:'2026-11-10'});
+const NET=await S.plan([{id:'L1',name:'Feeder fictif',dn:150,bar:12,pts:[[10,50],[470,50],[470,390],[950,390]],specials:[],parent:null}]);
+S.chantier(NET,'S_H','Réseau fictif du Moulin',{ville:'Villefictive',secteur:'ouest'},{});
+S.chantier(NET,'S_B','Réseau fictif en cours',{ville:'Villefictive',secteur:'ouest'},{hydro:{prest:{epreuve:true,rincage:true},params:{},cuts:[],water:[],fills:[],skids:[],cal:[{op:'rincage',t:0,d:'2026-11-20'},{op:'epreuve',t:0,d:'2026-11-12'}]},modifs:{items:[{id:'m1',n:1,kind:'decl',nom:'Détour',etat:'propose',devis:'',decl:{lignes:[],pts:[]}},{id:'m2',n:2,kind:'decl',nom:'Vanne',etat:'commande',devis:'D-1',decl:{lignes:[],pts:[]}}],seen:{}},stock:{zones:[{id:'Z1',name:'Benne',x:1,y:1,w:3,h:3}],livs:[{id:'v1',label:'Camion 1',status:'ok',date:'2026-11-02'}],lots:[],takes:[],moves:[]}});
+const mes=P=>P.T(()=>{const v=window.TRACE.state.view;const L=[...document.querySelectorAll('#canvas svg path')].map(x=>+x.getAttribute('stroke-width')).filter(x=>x>0);const c=document.getElementById('canvas');return {k:v.k,px:+(Math.max(...L)*v.k).toFixed(1),large:+(940*v.k/c.clientWidth).toFixed(2),tab:window.TRACE.state.tab};});
+const cote=async(P,tab)=>{await P.site('S_H',tab);await P.w(300);await P.page.evaluate(()=>window.TRACE.showScreen('home'));await P.w(500);await P.site('S_H');await P.page.evaluate(()=>document.querySelector('#facets [data-facet=plan]').click());await P.w(500);const a=await mes(P);await P.page.evaluate(()=>window.TRACE.renderAll());await P.w(200);const b=await mes(P);return {tab,a,b,ok:a.tab==='plan'&&Math.abs(a.px-b.px)<.3&&a.px<24&&a.large>.6&&a.large<=1};};
+let P=await S.open(AD,{width:1366,height:900},false);
+const h=await cote(P,'hydro');C.p1=h.ok;if(!C.p1)console.log('p1',J(h));
+const bur=async id=>{await P.site(id,'bureau');await P.w(400);return P.T(()=>Object.fromEntries([...document.querySelectorAll('.view.active .ac-kt.ac-dk')].filter(b=>b.querySelector('.ac-chk')&&b.querySelector('small')).map(b=>[b.dataset.bur+(/^Soudures/.test((b.querySelector('b')||b).textContent.trim())?':s':''),b.querySelector('small').textContent+' '+b.querySelector('.ac-chk').textContent])));};
+const bA=await bur('S_H'),bB=await bur('S_B');const s=o=>Object.values(o).find(v=>/soudées/.test(v))||'';
+C.p6=/^0 \/ .*○$/.test(s(bA))&&/aucune livraison ○/.test(bA.fourniture||'')&&/(pas encore prévue|1 essai à faire, sans date) ○/.test(bA.hydro||'')&&/1 zone · 1 livraison ✓/.test(bB.fourniture||'')&&/prochain : épreuve le 12\/11 ○/.test(bB.hydro||'')&&/2 modifs · 2 TS !/.test(bB.ts||'');if(!C.p6)console.log('p6',J(bA),J(bB));
+const L=[];for(const t of ['recap','fourniture','conv'])L.push(await cote(P,t));C.p2=L.every(x=>x.ok);if(!C.p2)console.log('p2',J(L));const e1=(P.errs||[]).slice();await P.fin();
+P=await S.open(AD,{width:390,height:844},true);const m=await cote(P,'hydro');C.p3=m.ok;if(!C.p3)console.log('p3',J(m));C.p4=!e1.length&&!(P.errs||[]).length;if(!C.p4)console.log('p4',e1,P.errs);
+await P.fin();const H=[];for(const w of [320,360,390,430]){const q=await S.open(AD,{width:w,height:780},true);await q.site('S_H','recap');H.push(await q.T(()=>{const s=document.querySelector('#sitePick span'),r=s&&s.getBoundingClientRect(),b=document.getElementById('sitePick').getBoundingClientRect();return {w:innerWidth,t:s&&s.textContent,larg:r?Math.round(r.width):0,haut:r?Math.round(r.height):0,fs:s?parseFloat(getComputedStyle(s).fontSize):0,dep:document.documentElement.scrollWidth-innerWidth,top:(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)||{}).id};}));await q.page.click('#sitePick');await q.w(300);H[H.length-1].liste=await q.T(()=>!!document.querySelector('.spList [data-spick]'));await q.fin();}
+C.p5=H.every(x=>x.t==='Réseau fictif du Moulin'&&x.larg>=40&&x.haut>=24&&x.fs>=12&&x.dep<=0&&x.top==='sitePick'&&x.liste);if(!C.p5)console.log('p5',J(H));
+console.log('RÉSULTATS',J(C));const ko=Object.keys(C).filter(k=>!C[k]);console.log(ko.length?'RESULTAT: ÉCHEC '+ko.join(' '):'RESULTAT: TOUT VERT');process.exit(ko.length?1:0);

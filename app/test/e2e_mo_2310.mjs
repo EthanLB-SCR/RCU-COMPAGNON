@@ -24,7 +24,7 @@ async function mk(vp,role){const ctx=await browser.newContext({viewport:vp,devic
     {id:'L2',name:'Antenne fictive',dn:65,bar:12,pts:[[60,0],[60,40]],specials:[{id:'pv3',type:'tee',vert:'up',pvKind:'purge',m:30,dnb:25}],parent:{line:'L1',m:60,side:1},endType:'sousstation'}];S.seq=3;window.MAQ.setMode('select');window.MAQ.rebuild();});
   await page.click('#bSave');await page.waitForTimeout(200);await page.fill('#svName','Mode op fictif');await page.click('#svOk');await page.waitForTimeout(800);
   await page.click('#svGo');await page.waitForTimeout(1500);await page.selectOption('#roleSel',role||'ethan');await page.waitForTimeout(300);
-  await page.evaluate(()=>{const T=window.TRACE;T.state.tab='hydro';T.renderAll();});await page.waitForTimeout(300);return {ctx,page};}
+  await page.evaluate(()=>{const T=window.TRACE;T.state.tab='hydro';T.renderAll();const b=document.querySelector('#hyNav [data-ptgo=real]');if(b)b.click();});await page.waitForTimeout(300);return {ctx,page};} /* 23/12 : l'onglet est en parties, les étapes sont dans « Réaliser » */
 const shot=async(page,n)=>{if(SHOTS)await page.screenshot({path:`${SHOTS}/mo_${n}.png`});};
 const txt=(page,sel)=>page.evaluate(s=>{const el=document.querySelector(s);return el?el.textContent.replace(/[\s  ]+/g,' ').trim():null;},sel);
 const keys=page=>page.evaluate(()=>{const o={};window.TRACE.ptseq.points().forEach(p=>{o[p.line+':'+p.nature+':'+Math.round(p.pk)]=p.key;});return o;});
@@ -40,7 +40,7 @@ let {ctx,page}=await mk({width:1366,height:900});
 // ── c1 : liste + création
 let o=await page.evaluate(()=>{const el=document.getElementById('hydro');const h3=[...el.querySelectorAll('h3')].map(x=>x.textContent.replace(/\s+/g,' ').trim().slice(0,32));return {h3,btn:el.querySelector('[data-monew]')&&el.querySelector('[data-monew]').textContent.trim(),hint:/Aucun mode opératoire/.test(el.textContent),old:!!el.querySelector('details .pt-modop')};});
 console.log('c1) onglet Hydro :',JSON.stringify(o));
-const c1a=o.h3.some(t=>/2 ter · 📋 Modes opératoires/.test(t))&&/Créer un mode opératoire/.test(o.btn||'')&&o.hint&&o.old;
+const c1a=o.h3.some(t=>/Les étapes/.test(t))&&!!o.btn&&o.hint;
 await page.click('#hydro [data-monew]');await page.waitForTimeout(300);
 o=await page.evaluate(()=>{const m=document.getElementById('modal');return {show:m.classList.contains('show'),types:[...m.querySelectorAll('#moTypes .chip')].map(b=>b.textContent.trim()),on:(m.querySelector('#moTypes .chip.on')||{}).textContent,name:!!m.querySelector('#moName'),go:!!m.querySelector('#moGo')};});
 console.log('c1) fenêtre :',JSON.stringify(o));

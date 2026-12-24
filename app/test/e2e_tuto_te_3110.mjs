@@ -25,9 +25,9 @@ const BASE=process.env.BASE||'http://localhost:8765';const SHOTS=process.env.SHO
 const here=path.dirname(fileURLToPath(import.meta.url));
 const TU=await import('data:text/javascript;base64,'+Buffer.from(fs.readFileSync(path.join(here,'..','src','tutos_technique.js'),'utf8')).toString('base64'));
 const DEF=TU.default,NOMS=TU.NOMS;
-const TABS=['bouclage','hydro','stock','fourniture','troncons','ts','points','catalogue']; /* 09/12 soir : l'onglet Phasage est masqué (Tronçons le remplace) — son tutoriel reste dans le fichier */ /* 09/12 (lot D) : + Tronçons */
+const TABS=['bouclage','hydro','fourniture','troncons','tranchees','ts','points']; /* 23/12 : Stockage + Fournitures = un onglet ; Catalogue retiré */ /* 09/12 soir : l'onglet Phasage est masqué (Tronçons le remplace) — son tutoriel reste dans le fichier */ /* 09/12 (lot D) : + Tronçons */
 const LEGIT_ABSENT={'chantier:points':['Mode opératoire hydraulique'],concepteur:['🕑 Versions']};
-const EMPTY_ABSENT={'chantier:stock':['📦 Le camion est arrivé','Une carte par zone','Besoin / livré / reste à poser'],'chantier:ts':['Les modifs déclarées']};
+const EMPTY_ABSENT={}; /* 23/12 : les étapes montrent les boutons de l'onglet, toujours là */
 const C={};const logs=[];const J=x=>JSON.stringify(x);
 const browser=await chromium.launch({headless:true, executablePath: process.env.CHROMIUM_PATH||undefined});
 const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true});const page=await ctx.newPage();
@@ -45,7 +45,7 @@ for(const [k,st] of Object.entries(DEF)){const opt=k.startsWith('chantier:');if(
     if(s.sel&&/:nth-|:contains|:first-child|:last-child/.test(s.sel))o.bad.push(w+' sélecteur fragile');if(REAL.test(s.titre+' '+s.texte))o.bad.push(w+' donnée réelle');if(/les gars/i.test(s.texte))o.bad.push(w+' « les gars »');
     if(s.si&&typeof s.si!=='function')o.bad.push(w+' si');});}
 console.log('t0) fichier :',J(o));
-C.t0=o.keys.join()==='chantier:bouclage,chantier:hydro,chantier:stock,chantier:fourniture,chantier:troncons,chantier:phasage,chantier:ts,chantier:points,chantier:catalogue,chantier:fzcheck,concepteur' /* 24/11 nuit : + Ai-je la fourniture ? (déroulé par e2e_tuto_nv_2411) */&&TABS.every(t=>NOMS['chantier:'+t])&&!o.bad.length;
+C.t0=o.keys.join()==='chantier:bouclage,chantier:hydro,chantier:fourniture,chantier:troncons,chantier:tranchees,chantier:phasage,chantier:ts,chantier:points,chantier:fzcheck,concepteur' /* 24/11 nuit : + Ai-je la fourniture ? (déroulé par e2e_tuto_nv_2411) */&&TABS.every(t=>NOMS['chantier:'+t])&&!o.bad.length;
 /* ── outils ── */
 const fresh=async()=>{await page.goto(BASE+'/index.html');await wait(400);await page.evaluate(()=>localStorage.clear());await page.evaluate(()=>new Promise(r=>{try{const q=indexedDB.deleteDatabase('trace-kv');q.onsuccess=q.onerror=q.onblocked=()=>r();}catch(e){r();}}));
   await page.reload();await wait(1500);const sk=await page.$('#loginSkip');if(sk&&await sk.isVisible())await sk.click();await wait(700);};
@@ -87,19 +87,17 @@ async function walk(p,key,{shotAt,shotName,empty}={}){const st=await expected(p,
 const where=()=>page.evaluate(()=>window.TRACE.tuto.where());
 const viaHelp=async key=>{const vis=await page.evaluate(()=>{const b=document.getElementById('btnTuto');return !!b&&getComputedStyle(b).display!=='none';});if(!vis)return 'btnTuto caché';await page.click('#btnTuto');await wait(350);const op=await page.evaluate(()=>window.TRACE.tuto.open());return op&&op.k===key&&op.i===0?true:'ouvert : '+J(op);};
 /* données fictives (créées par l'appli) */
-async function seedStock(){await page.click('#stk-new');await wait(400);await page.click('#modal [data-iqm="cat"]');await wait(250);await page.selectOption('#stk-kind','sleeve');await page.fill('#stk-qty','4');await page.click('#stk-add');await wait(250);
-  await page.click('#stk-ok');await wait(700);await page.mouse.click(195,520);await wait(500);await page.click('#stkDone');await wait(400);await goTab('stock');return page.evaluate(()=>document.querySelectorAll('#stock [data-stkunload]').length);}
 const seedPhase=()=>page.evaluate(()=>{const T=window.TRACE;const n=T.phasage.importText('Phase fictive A;2026-11-02;2026-11-27');T.state.phLv='all';T.renderAll();return n;});
 const seedModif=()=>page.evaluate(()=>{const M=window.TRACE.mod;M.decl({fresh:true});const d=M.draft();d.nom='Modif fictive';d.lignes.push({nature:'soud',dn:'100',dnA:'',dnB:'',k:'coudes',abs:'2',sg:1,unite:'',txt:'',line:'',from:''});const m=M.declSave();window.TRACE.renderAll();return m?m.n:0;});
 /* ── t1 : 390 px, Ethan, chaque onglet ── */
 await fresh();await as('ethan');await openSite();await toTech();
-o={site:!!SITE,tabs:{}};const SHOT_AT={bouclage:4,hydro:6,stock:4,ts:3};
+o={site:!!SITE,tabs:{}};const SHOT_AT={bouclage:4,hydro:3,fourniture:2,ts:3};
 for(const t of TABS){const key='chantier:'+t;const r={};await goTab(t);r.tab=await page.evaluate(()=>window.TRACE.state.tab);r.where=await where();
   r.label=await page.evaluate(t=>{const b=document.querySelector(`#tabbar [data-tab="${t}"]`);return b?b.textContent.trim():null;},t);
-  const seedable=['stock','phasage','ts'].includes(t);
+  const seedable=['phasage','ts'].includes(t);
   r.help=await viaHelp(key);if(r.help!==true)await page.evaluate(k=>window.TRACE.tuto.start(k),key); /* 1re passe : à vide (1er passage) */
   const W=await walk(page,key,{empty:true,shotAt:seedable?0:SHOT_AT[t],shotName:'te_'+t+'_390'});r.n=W.n;r.errs=W.errs;r.vu=await page.evaluate(k=>window.TRACE.tuto.seen(k),key);
-  if(seedable){if(t==='stock')r.seed=await seedStock();if(t==='phasage')r.seed=await seedPhase();if(t==='ts')r.seed=await seedModif();await wait(400); /* 2e passe : rempli */
+  if(seedable){if(t==='phasage')r.seed=await seedPhase();if(t==='ts')r.seed=await seedModif();await wait(400); /* 2e passe : rempli */
     await page.evaluate(()=>document.querySelectorAll('.view.active').forEach(e=>{e.scrollTop=0;}));await page.evaluate(k=>window.TRACE.tuto.start(k),key);
     const W2=await walk(page,key,{shotAt:SHOT_AT[t],shotName:'te_'+t+'_390'});r.errs=r.errs.concat(W2.errs.map(e=>'rempli '+e));r.n2=W2.n;
     r.lit=W2.seen.filter(x=>x.hole).length;}
@@ -122,11 +120,11 @@ console.log('t2) traceur 390 :',J(o));
 C.t2=o.plan==='flex'&&o.first===`Tracé Concepteur · 1 / ${DEF.concepteur.length}`&&o.n===DEF.concepteur.length&&!o.errs.length&&o.cal==='#bgTools #bgCal2';
 /* ── t3 : Karim (soudeur) ── */
 o={};await as('karim');await openSite();await toTech();
-o.vis=await page.evaluate(T=>T.filter(t=>{const b=document.querySelector(`#tabbar [data-tab="${t}"]`);return b&&getComputedStyle(b).display!=='none';}),['bouclage','hydro','stock','fourniture','phasage','ts','points']);
-for(const t of ['bouclage','points']){const key='chantier:'+t;const r={};await goTab(t);r.where=await where();r.help=await viaHelp(key);if(r.help!==true)await page.evaluate(k=>window.TRACE.tuto.start(k),key);
+o.vis=await page.evaluate(T=>T.filter(t=>{const b=document.querySelector(`#tabbar [data-tab="${t}"]`);return b&&getComputedStyle(b).display!=='none';}),['bouclage','hydro','fourniture','tranchees','ts','points']);
+for(const t of ['bouclage','tranchees','points']){const key='chantier:'+t;const r={};await goTab(t);r.where=await where();r.help=await viaHelp(key);if(r.help!==true)await page.evaluate(k=>window.TRACE.tuto.start(k),key);
   const Wk=await walk(page,key);r.n=Wk.n;r.errs=Wk.errs;r.titles=Wk.seen.map(s=>s.t);o[t]=r;}
 console.log('t3) Karim :',J(o));
-C.t3=o.vis.join()==='bouclage,points'&&o.bouclage.where==='chantier:bouclage'&&o.bouclage.help===true&&o.bouclage.n===DEF['chantier:bouclage'].length&&!o.bouclage.errs.length
+C.t3=o.vis.join()==='bouclage,tranchees,points' /* 23/12 : réception des tranchées ouverte aux soudeurs */&&o.tranchees.n>=4&&!o.tranchees.errs.length&&o.tranchees.where==='chantier:tranchees'&&o.bouclage.where==='chantier:bouclage'&&o.bouclage.help===true&&o.bouclage.n===DEF['chantier:bouclage'].length&&!o.bouclage.errs.length
   &&o.points.where==='chantier:points'&&o.points.help===true&&o.points.n===DEF['chantier:points'].length-1&&!o.points.titles.includes('Suivre une autre pièce')&&!o.points.errs.length;
 /* ── t4 : 360 px, 3 tutoriels ── */
 o={};await page.setViewportSize({width:360,height:740});await as('ethan');await openSite();await toTech();

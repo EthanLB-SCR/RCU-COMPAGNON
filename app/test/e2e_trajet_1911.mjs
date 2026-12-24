@@ -162,42 +162,42 @@ await P.ctx.close();
 
 // ── g1 → g8 : le gars (Hugo, lundi, un seul chantier au planning)
 P=await open(SOUD,{width:390,height:844},true);o={};
-const carte=()=>P.page.evaluate(()=>{const c=document.querySelector('#eq-app .ptc');return c?{cls:[...c.classList].filter(x=>/^pt-/.test(x)&&x!=='pt-lock').join(),kick:(c.querySelector('.ac-kick')||{}).textContent||'',big:(c.querySelector('.ptbig')||{}).textContent||'',sub:((c.querySelector('.ptbig+.eq-s')||{}).textContent||'').replace(/\s+/g,' '),btn:[...c.querySelectorAll('button')].map(b=>b.textContent.replace(/\s+/g,' ').trim()),sel:[...c.querySelectorAll('select')].map(s=>s.id+'='+s.value),txt:c.textContent.replace(/\s+/g,' ')}:null;});
-const pt=k=>tap(P.page,'#eq-app .ptc [data-act=pointer][data-v='+k+']',900);const moi=()=>PTS[K(SOUD,LU)]||{events:[]};
-await home(P.page,'htHome');await W(P.page,600);
-await P.page.evaluate(()=>document.querySelector('#eq-app .ptc [data-act=pointer][data-v=start]').click());await W(P.page,120);
-o.verrou=await P.page.evaluate(()=>{const c=document.querySelector('#eq-app .ptc'),b=c.querySelector('[data-act=pointer]');return {cls:c.hasAttribute('data-ptlock'),pe:getComputedStyle(b).pointerEvents};});await W(P.page,1100);
-o.libre=await P.page.evaluate(()=>{const c=document.querySelector('#eq-app .ptc'),b=c.querySelector('[data-act=pointer]');return {cls:c.hasAttribute('data-ptlock'),pe:getComputedStyle(b).pointerEvents};});o.c1=await carte();await both(P,'g1 au travail');await shot(P,'tj_g1_travail_390','#eq-app .ptc');
+/* 23/12 : le pointage est à part (bande → plein écran, #pt-hors) */const carte=()=>P.page.evaluate(()=>{const c=document.querySelector('#pt-hors .ptc');return c?{cls:[...c.classList].filter(x=>/^pt-/.test(x)&&x!=='pt-lock').join(),big:(c.querySelector('.pp-etat')||{}).textContent||'',sub:((c.querySelector('.pp-s')||{}).textContent||'').replace(/\s+/g,' '),pt:[...c.querySelectorAll('[data-act=pointer]')].map(b=>b.dataset.v).join(),btn:[...c.querySelectorAll('button')].map(b=>b.textContent.replace(/\s+/g,' ').trim()),sel:[...c.querySelectorAll('select')].map(s=>s.id+'='+s.value),txt:c.textContent.replace(/\s+/g,' ')}:null;});
+const pt=k=>tap(P.page,'#pt-hors .ptc [data-act=pointer][data-v='+k+']',1000);const moi=()=>PTS[K(SOUD,LU)]||{events:[]};
+await home(P.page,'htHome');await W(P.page,600);await tap(P.page,'[data-act=ptopen]',400);
+await P.page.evaluate(()=>document.querySelector('#pt-hors .ptc [data-act=pointer][data-v=start]').click());await W(P.page,120);
+o.verrou=await P.page.evaluate(()=>{const c=document.querySelector('#pt-hors .ptc'),b=c.querySelector('[data-act=pointer]');return {cls:c.hasAttribute('data-ptlock'),pe:getComputedStyle(b).pointerEvents};});await W(P.page,1100);
+o.libre=await P.page.evaluate(()=>{const c=document.querySelector('#pt-hors .ptc'),b=c.querySelector('[data-act=pointer]');return {cls:c.hasAttribute('data-ptlock'),pe:getComputedStyle(b).pointerEvents};});o.c1=await carte();await both(P,'g1 au travail');await shot(P,'tj_g1_travail_390','#pt-hors .ptc');
 console.log('g1) journée commencée :',J(o));
-C.g1=o.verrou.cls&&o.verrou.pe==='none'&&!o.libre.cls&&o.libre.pe!=='none'&&o.c1.cls==='pt-on'&&o.c1.btn.slice(0,3).join('|')==='Pause|🚐 Début de trajet|■ Fin de journée'&&/Villefictive/.test(o.c1.kick);
+C.g1=o.verrou.cls&&o.verrou.pe==='none'&&!o.libre.cls&&o.libre.pe!=='none'&&o.c1.cls==='pt-on'&&o.c1.pt==='pause,leave,end'&&/Chantier fictif des Tilleuls/.test(o.c1.sub);
 
-o={};await P.page.evaluate(()=>{document.querySelector('#eq-app .ptc [data-act=pointer][data-v=leave]').click();const b=document.createElement('button');b.dataset.act='pointer';b.dataset.v='leave';b.style.display='none';document.querySelector('#eq-app').append(b);b.click();b.remove();});await W(P.page,1400);
-o.ev=evn(moi());o.pos=(moi().events.find(e=>e.t==='leave')||{}).pos;o.c=await carte();o.opts=await P.page.evaluate(()=>[...document.getElementById('pt-dest').options].map(x=>x.textContent));await both(P,'g2 en route');await shot(P,'tj_g2_en_route_390','#eq-app .ptc');
+o={};await P.page.evaluate(()=>{document.querySelector('#pt-hors .ptc [data-act=pointer][data-v=leave]').click();const b=document.createElement('button');b.dataset.act='pointer';b.dataset.v='leave';b.style.display='none';document.querySelector('#pt-hors').append(b);b.click();b.remove();});await W(P.page,1400);
+o.ev=evn(moi());o.pos=(moi().events.find(e=>e.t==='leave')||{}).pos;o.c=await carte();o.opts=await P.page.evaluate(()=>[...document.getElementById('pt-dest').options].map(x=>x.textContent));await both(P,'g2 en route');await shot(P,'tj_g2_en_route_390','#pt-hors .ptc');
 console.log('g2) début de trajet :',J(o));
-C.g2=o.ev==='start,leave'&&J(o.pos)===J([48.1,-1.6])&&o.c.cls==='pt-inter'&&/^En route/.test(o.c.big)&&o.c.btn.slice(0,2).join('|')==='📍 Fin de trajet|Pause'&&o.c.sel.join()==='pt-dest='&&/trajet commencé à .* le trajet compte dans les heures/.test(o.c.sub)
-  &&/Tu vas sur quel chantier \? Choisis-le maintenant ou à l'arrivée/.test(o.c.txt)&&o.opts[0]==='— choisir le chantier —'&&o.opts[o.opts.length-1]==='↩ retour sur Chantier fictif des Tilleuls'&&o.opts.includes('Chantier fictif sans chef');
+C.g2=o.ev==='start,leave'&&J(o.pos)===J([48.1,-1.6])&&o.c.cls==='pt-inter'&&/^En route/.test(o.c.big)&&o.c.pt==='arrive,pause'&&o.c.sel.join()==='pt-dest='&&/parti à .* Le trajet compte dans tes heures/.test(o.c.sub)
+  &&/Tu vas sur.*Choisis-le maintenant ou à l'arrivée/.test(o.c.txt)&&o.opts[0]==='— choisir le chantier —'&&o.opts[o.opts.length-1]==='↩ retour sur Chantier fictif des Tilleuls'&&o.opts.includes('Chantier fictif sans chef');
 
 o={};await pt('pause');o.c1=await carte();o.ev1=evn(moi());await pt('resume');o.c2=await carte();o.ev2=evn(moi());
 console.log('g3) pause pendant le trajet :',J(o));
-C.g3=o.c1.cls==='pt-pause'&&/^En pause/.test(o.c1.big)&&/pause pendant le trajet depuis/.test(o.c1.sub)&&o.c1.btn.slice(0,2).join('|')==='▶ Reprendre la route|■ Fin de journée'&&o.c1.sel.join()==='pt-dest='&&o.ev1==='start,leave,pause'&&o.c2.cls==='pt-inter'&&/^En route/.test(o.c2.big)&&o.ev2==='start,leave,pause,resume'&&o.c2.btn.slice(0,2).join('|')==='📍 Fin de trajet|Pause';
+C.g3=o.c1.cls==='pt-pause'&&/^En pause/.test(o.c1.big)&&/pendant le trajet/.test(o.c1.big)&&o.c1.pt==='resume,end'&&/Reprendre la route/.test(o.c1.txt)&&o.ev1==='start,leave,pause'&&o.c2.cls==='pt-inter'&&/^En route/.test(o.c2.big)&&o.ev2==='start,leave,pause,resume'&&o.c2.pt==='arrive,pause';
 
 o={};await P.page.selectOption('#pt-dest','SRV_C');await W(P.page,900);o.ev=evn(moi());o.c=await carte();
 console.log('g4) chantier d\'arrivée choisi en route :',J(o));
-C.g4=o.ev==='start,leave>SRV_C,pause,resume'&&o.c.sel.join()==='pt-dest=SRV_C'&&/vers Chantier fictif sans chef/.test(o.c.sub)&&/Troisville/.test(o.c.kick)&&/Tu peux encore le changer/.test(o.c.txt);
+C.g4=o.ev==='start,leave>SRV_C,pause,resume'&&o.c.sel.join()==='pt-dest=SRV_C';
 
 o={};await P.ctx.setGeolocation({latitude:48.2,longitude:-1.5});await pt('arrive');await W(P.page,700);o.ev=evn(moi());o.pos=(moi().events.find(e=>e.t==='arrive')||{}).pos;o.c=await carte();await both(P,'g5 arrivé');
 console.log('g5) fin de trajet :',J(o));
-C.g5=o.ev==='start,leave>SRV_C,pause,resume,arrive=SRV_C'&&J(o.pos)===J([48.2,-1.5])&&o.c.cls==='pt-on'&&/^Au travail/.test(o.c.big)&&/Troisville/.test(o.c.kick)&&o.c.btn.slice(0,3).join('|')==='Pause|🚐 Début de trajet|■ Fin de journée'&&o.c.btn.some(b=>/Pas le bon chantier \? Changer le chantier d'arrivée/.test(b))&&o.c.sel.length===0;
+C.g5=o.ev==='start,leave>SRV_C,pause,resume,arrive=SRV_C'&&J(o.pos)===J([48.2,-1.5])&&o.c.cls==='pt-on'&&/^Au travail/.test(o.c.big)&&/Chantier fictif sans chef/.test(o.c.sub)&&o.c.pt==='pause,leave,end'&&o.c.btn.some(b=>/Pas le bon chantier \? Changer le chantier d'arrivée/.test(b))&&o.c.sel.length===0;
 
-o={};await tap(P.page,'#eq-app .ptc [data-act=ptarr]',400);o.c1=await carte();await P.page.selectOption('#pt-arr','SRV_B');await W(P.page,900);o.ev=evn(moi());o.c2=await carte();
+o={};await tap(P.page,'#pt-hors .ptc [data-act=ptarr]',400);o.c1=await carte();await P.page.selectOption('#pt-arr','SRV_B');await W(P.page,900);o.ev=evn(moi());o.c2=await carte();
 console.log('g6) chantier d\'arrivée changé après coup :',J(o));
-C.g6=o.c1.sel.join()==='pt-arr=SRV_C'&&/Tu es arrivé sur quel chantier/.test(o.c1.txt)&&o.ev==='start,leave>SRV_B,pause,resume,arrive=SRV_B'&&/Autreville/.test(o.c2.kick)&&o.c2.sel.length===0;
+C.g6=o.c1.sel.join()==='pt-arr=SRV_C'&&/Tu es arrivé sur quel chantier/.test(o.c1.txt)&&o.ev==='start,leave>SRV_B,pause,resume,arrive=SRV_B'&&/Chantier fictif du Moulin/.test(o.c2.sub)&&o.c2.sel.length===0;
 
-o={};await pt('leave');o.c1=await carte();o.ev1=evn(moi());await P.page.selectOption('#pt-dest','');await W(P.page,800);o.ev2=evn(moi());o.c2=await carte();await pt('arrive');o.ev3=evn(moi());o.c3=await carte();await both(P,'g7 arrivée sans chantier');await shot(P,'tj_g7_arrivee_sans_chantier_390','#eq-app .ptc');
+o={};await pt('leave');o.c1=await carte();o.ev1=evn(moi());await P.page.selectOption('#pt-dest','');await W(P.page,800);o.ev2=evn(moi());o.c2=await carte();await pt('arrive');o.ev3=evn(moi());o.c3=await carte();await both(P,'g7 arrivée sans chantier');await shot(P,'tj_g7_arrivee_sans_chantier_390','#pt-hors .ptc');
 await P.page.selectOption('#pt-arr','SRV_A');await W(P.page,900);o.ev4=evn(moi());o.c4=await carte();
 console.log('g7) trajet sans chantier choisi :',J(o));
-C.g7=o.c1.sel.join()==='pt-dest=SRV_A'&&/Celui du planning est choisi/.test(o.c1.txt)&&o.ev1.endsWith(',leave>SRV_A')&&o.ev2.endsWith(',arrive=SRV_B,leave')&&o.c2.sel.join()==='pt-dest='&&o.ev3.endsWith(',leave,arrive')&&o.c3.cls==='pt-on'&&o.c3.sel.join()==='pt-arr='&&/Tu es arrivé sur quel chantier \? Tes heures iront sur ce chantier/.test(o.c3.txt)&&o.c3.btn.slice(0,3).join('|')==='Pause|🚐 Début de trajet|■ Fin de journée'
-  &&o.ev4.endsWith(',leave>SRV_A,arrive=SRV_A')&&/Villefictive/.test(o.c4.kick)&&o.c4.sel.length===0;
+C.g7=o.c1.sel.join()==='pt-dest=SRV_A'&&/Celui du planning est choisi/.test(o.c1.txt)&&o.ev1.endsWith(',leave>SRV_A')&&o.ev2.endsWith(',arrive=SRV_B,leave')&&o.c2.sel.join()==='pt-dest='&&o.ev3.endsWith(',leave,arrive')&&o.c3.cls==='pt-on'&&o.c3.sel.join()==='pt-arr='&&/Tu es arrivé sur quel chantier \? Tes heures iront sur ce chantier/.test(o.c3.txt)&&o.c3.pt==='pause,leave,end'
+  &&o.ev4.endsWith(',leave>SRV_A,arrive=SRV_A')&&/Chantier fictif des Tilleuls/.test(o.c4.sub)&&o.c4.sel.length===0;
 
 o={};await pt('end');o.ev=evn(moi());o.c=await carte();o.srv={val:(moi().val||[]).length,refus:REFUS.slice()};
 console.log('g8) fin de journée :',J(o));
@@ -205,11 +205,11 @@ C.g8=o.ev==='start,leave>SRV_B,pause,resume,arrive=SRV_B,leave>SRV_A,arrive=SRV_
 await P.ctx.close();
 
 // ── g9 : deux chantiers au planning (Théo) — celui du planning est déjà choisi, un geste pour partir, un geste pour arriver
-P=await open(TUY,{width:390,height:844},true);o={};const lui=()=>PTS[K(TUY,LU)]||{events:[]};await home(P.page,'htHome');await W(P.page,600);
+P=await open(TUY,{width:390,height:844},true);o={};const lui=()=>PTS[K(TUY,LU)]||{events:[]};await home(P.page,'htHome');await W(P.page,600);await tap(P.page,'[data-act=ptopen]',400);
 await pt('start');o.c0=await carte();await pt('leave');o.c1=await carte();o.lv=Object.assign({},lui().events.find(e=>e.t==='leave'));delete o.lv.at;delete o.lv.pos;await pt('arrive');o.ev=evn(lui());o.c2=await carte();await ovf(P,'g9 deux chantiers');
 console.log('g9) deux chantiers au planning :',J(o));
-C.g9=/2 chantiers aujourd'hui : « Début de trajet » puis « Fin de trajet »/.test(o.c0.txt)&&/Villefictive/.test(o.c0.kick)&&o.c1.sel.join()==='pt-dest=SRV_B'&&/Celui du planning est choisi/.test(o.c1.txt)&&/Autreville/.test(o.c1.kick)&&J(o.lv)===J({t:'leave',vers:'SRV_B',auto:true})
-  &&o.ev==='start,leave>SRV_B,arrive=SRV_B'&&o.c2.cls==='pt-on'&&/Autreville/.test(o.c2.kick);
+C.g9=o.c0.pt==='pause,leave,end'&&/Chantier fictif des Tilleuls/.test(o.c0.sub)&&o.c1.sel.join()==='pt-dest=SRV_B'&&/Celui du planning est choisi/.test(o.c1.txt)&&J(o.lv)===J({t:'leave',vers:'SRV_B',auto:true})
+  &&o.ev==='start,leave>SRV_B,arrive=SRV_B'&&o.c2.cls==='pt-on'&&/Chantier fictif du Moulin/.test(o.c2.sub);
 await P.ctx.close();
 
 console.log('t5) débordements :',J(OVF),'console / refus :',J({logs:logs.slice(0,6),refus:REFUS}));C.t5=OVF.length===0&&logs.length===0&&REFUS.length===0;

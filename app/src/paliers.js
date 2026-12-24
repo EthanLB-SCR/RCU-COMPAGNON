@@ -7,6 +7,9 @@
 // · Ce qui est caché est caché à l'écran (onglets, tuiles, boutons) ; les droits d'écriture restent ceux des postes (acces.js). Caché n'est pas secret.
 // · Règle de rigueur : toute nouveauté naît en « labo » ; un onglet ou une tuile sans clé connue n'est jamais caché (on ne casse pas l'existant), mais le test
 //   unit_paliers le signale.
+// · 23/12 (Ethan, Word du 23/12, V1 et V2 : « au final tout en Socle, pour tout le monde ; je verrai après si ce n'est pas prêt pour passer en Labo ») : TOUTES les options sont
+//   en Socle d'office. L'interrupteur n'a plus à être touché : passer une option en Labo la cache tout de suite à qui n'est pas testeur. Un réglage préparé avant cette date
+//   (version 1) ne compte plus que pour la liste des testeurs.
 export const PALIERS={socle:'Socle — tout SCR',labo:'Labo — testeurs (Sud-Ouest)'};
 export const GROUPES={chantier:'Chantier',pilotage:'Pilotage',commerce:'Commerce',affaire:'Affaire',affaires:'Commerce',flotte:'Flotte',magasin:'Magasin',compagnon:'Compagnon',equipe:'Équipe',transverse:'Sans module',
   /* anciens groupes (jusqu'au 30/10) : toujours acceptés, rangés dans leur module à l'écran */ equipes:'Pilotage',secu:'Sans module',scr:'Équipe',moi:'Compagnon'};
@@ -19,32 +22,38 @@ const FEAT_MODULE={commerce:'commerce',parc:'flotte',magasin:'magasin',frais:'pi
 // [clé, libellé, groupe, palier par défaut, ce que ça cache]
 export const FEATURES=[
  ['bouclage','Détection d\'humidité','chantier','socle','onglet Détection d\'humidité : mesures, localisation de défaut, bouclages temporaires'],
- ['hydro','Hydraulique','chantier','labo','onglet Hydraulique : essais, bornes incendie, procès-verbaux, calendrier'],
- ['stock','Stockage','chantier','labo','onglet Stockage (zones, livraisons, prélèvements) et le catalogue des pièces'],
- ['fourniture','Fournitures','chantier','labo','onglet Fournitures : besoins, commandes fournisseur, comparatif des quantitatifs'],
- ['phasage','Phasage','chantier','labo','onglet Phasage : phases, planning du chantier, marché'],
- ['modifs','Modifications / TS','chantier','labo','onglet Modifications : comparaison marché / réel, modifications déclarées (TS) pointées sur le plan, partie Modifications du DOE'],
- ['points','Points de contrôle','chantier','labo','onglet Points de contrôle : vannes, purges, vidanges, sous-stations, raccordements — état et photos datées'],
+ ['hydro','Hydraulique','chantier','socle','onglet Hydraulique : essais, bornes incendie, procès-verbaux, calendrier'],
+ ['stock','Stock du chantier','chantier','socle','onglet Fournitures et stock : recevoir un camion, les zones et le stock, les prélèvements, la vérification'],
+ ['fourniture','Commandes fournisseur','chantier','socle','onglet Fournitures et stock : le besoin, la commande du fournisseur, les écarts, les camions à prévoir'],
+ ['phasage','Phasage','chantier','socle','onglet Phasage : phases, planning du chantier, marché'],
+ ['modifs','Modifications / TS','chantier','socle','onglet Modifications : comparaison marché / réel, modifications déclarées (TS) pointées sur le plan, partie Modifications du DOE'],
+ ['points','Points de contrôle','chantier','socle','onglet Points de contrôle : vannes, purges, vidanges, sous-stations, raccordements — état et photos datées'],
  ['conv','Conversation','chantier','socle','onglet Conversation : messages, notes sur le plan, tâches'],
  ['qse','QSE du chantier','chantier','socle','onglet QSE : quarts d\'heure, accueils, émargements'],
  ['dossier','Dossier du chantier','chantier','socle','onglet Dossier : pièces obligatoires (DT / DICT, PPSPS, voirie, habilitations, plans d’exé), lien vers le Drive du chantier'],
  ['export','DOE et exports','chantier','socle','onglet DOE et exports : carnet de soudage, plan, maquette, lien du plan interactif, zip DOE'],
- ['mutu','Chantier partagé par affaire','chantier','labo','rattacher une seconde affaire à un chantier, dossiers séparés par affaire'],
+ ['mutu','Chantier partagé par affaire','chantier','socle','rattacher une seconde affaire à un chantier, dossiers séparés par affaire'],
  ['planning','Planning des équipes','pilotage','socle','Pilotage → Planning de la semaine, Ma semaine'],
- ['objectifs','Objectifs des équipes','pilotage','labo','Pilotage → Objectifs du jour par équipe'],
+ ['objectifs','Objectifs des équipes','pilotage','socle','Pilotage → Objectifs du jour par équipe'],
  ['production','Production par équipe','pilotage','socle','Pilotage → heures et production, rapport de semaine'],
- ['tutos','Tutoriels','transverse','labo','tutoriel de chaque module et de chaque option, la 1re fois qu\'on y entre ; « ? » pour le revoir ; 📚 Tous les tutoriels'], /* 31/10 (lot MO) */
- ['accident','Déclaration d\'accident','transverse','labo','Pilotage → Sécurité : déclarer un accident / presque-accident'],
- ['commerce','Commerce','commerce','labo','module Commerce : affaires à l\'étude, DCE, chiffrage, mémoire technique, DPGF, offre, situations'],
- ['parc','Parc / véhicules','scr','labo','onglet Parc : flotte, réception et restitution de véhicule, Moi → Mon véhicule'],
- ['magasin','Magasin et matériel','scr','labo','demandes de matériel, préparation, stock du dépôt'],
- ['frais','Notes de frais','affaire','labo','Moi → Mes notes de frais, validation des notes'],
- ['plansexe','Plans d\'exécution','chantier','labo','Dossier → plans d\'exé (planches, indices, zones), « 📄 Plan d\'exé » des fiches soudure, « 📄 Mes plans » sur le plan, calque Plans d\'exé'], /* 31/10 (lot DX) */
- ['planning_simple','Planning simplifié (semaine par chantier)','pilotage','labo','Pilotage → « Planning de la semaine » (qui est où chaque jour, placer en 3 touchers, copier la semaine dernière) ; « Demain : chantier X » dans Compagnon — sans elle : le planning détaillé comme avant'], /* 31/10 (lot PI) */
- ['prod_tableau','Production : tableau jour / semaine','pilotage','labo','Pilotage → Production par équipe → tableau par équipe (jour / semaine : soudures, manchons, ml, objectif vs réalisé, barres), chantiers comptés, impression A4 — sans elle : l\'écran d\'avant seul'], /* 31/10 (lot PI) */
- ['demandes','Demandes de matériel (sans magasin)','compagnon','labo','Compagnon → Mes demandes (matériel pour un chantier), Pilotage → Demandes de matériel : commandé, livré / remis, refusé'], /* 31/10 (lot CC) */
- ['comptechantier','Compte chantier','affaire','labo','Affaire → Compte d\'un chantier, Bureau du chantier → 💶 : bons de commande, dépenses, heures par poste (lecture seule)'], /* 31/10 (lot CC) */
- ['cadence','Cadence : heures débloquées par la production','compagnon','labo','Compagnon → Productions : carte « ⚡ Cadence » (heures débloquées par la production pointée, selon les cadences de la base de prix, face aux heures pointées ; détail du calcul), étincelles et paliers de l\'avatar calculés, Pilotage → Production par équipe : colonne « ⚡ Débloqué », Commerce → Base de prix : publier les cadences'], /* 16/11 (lot CA) */
+ ['tutos','Tutoriels','transverse','socle','tutoriel de chaque module et de chaque option, la 1re fois qu\'on y entre ; « ? » pour le revoir ; 📚 Tous les tutoriels'], /* 31/10 (lot MO) */
+ ['accident','Déclaration d\'accident','transverse','socle','Pilotage → Sécurité : déclarer un accident / presque-accident'],
+ ['commerce','Commerce','commerce','socle','module Commerce : affaires à l\'étude, DCE, chiffrage, mémoire technique, DPGF, offre, situations'],
+ ['parc','Parc / véhicules','scr','socle','onglet Parc : flotte, réception et restitution de véhicule, Moi → Mon véhicule'],
+ ['magasin','Magasin et matériel','scr','socle','demandes de matériel, préparation, stock du dépôt'],
+ ['frais','Notes de frais','affaire','socle','Moi → Mes notes de frais, validation des notes'],
+ ['plansexe','Plans d\'exécution','chantier','socle','Dossier → plans d\'exé (planches, indices, zones), « 📄 Plan d\'exé » des fiches soudure, « 📄 Mes plans » sur le plan, calque Plans d\'exé'], /* 31/10 (lot DX) */
+ ['planning_simple','Planning simplifié (semaine par chantier)','pilotage','socle','Pilotage → « Planning de la semaine » (qui est où chaque jour, placer en 3 touchers, copier la semaine dernière) ; « Demain : chantier X » dans Compagnon — sans elle : le planning détaillé comme avant'], /* 31/10 (lot PI) */
+ ['prod_tableau','Production : tableau jour / semaine','pilotage','socle','Pilotage → Production par équipe → tableau par équipe (jour / semaine : soudures, manchons, ml, objectif vs réalisé, barres), chantiers comptés, impression A4 — sans elle : l\'écran d\'avant seul'], /* 31/10 (lot PI) */
+ ['demandes','Demandes de matériel (sans magasin)','compagnon','socle','Accueil → Demander du matériel ; module Magasin : à préparer, prêtes, reliquats, et chacun ses demandes'], /* 31/10 (lot CC) */
+ ['comptechantier','Compte chantier','affaire','socle','Bureau du chantier → 💶 : la fiche de l\'affaire du chantier, dans Tracé Affaire'], /* 31/10 (lot CC) */
+ ['cadence','Cadence : heures débloquées par la production','compagnon','socle','Compagnon → Productions : carte « ⚡ Cadence » (heures débloquées par la production pointée, selon les cadences de la base de prix, face aux heures pointées ; détail du calcul), étincelles et paliers de l\'avatar calculés, Pilotage → Production par équipe : colonne « ⚡ Débloqué », Commerce → Base de prix : publier les cadences'], /* 16/11 (lot CA) */
+ /* 23/12 : options qui n'avaient pas de réglage (Ethan : « tout en Socle, et je verrai après si ce n'est pas prêt pour passer en Labo ») */
+ ['tranchees','Tranchées','chantier','socle','onglet Tranchées : réception et livraison avec le terrassier, PV, registre'],
+ ['concepteur','Concepteur','chantier','socle','Tracé Concepteur : dessiner ou modifier le réseau (boutons « Concepteur », « Nouveau chantier », « Modifier le tracé »)'],
+ ['affaire','Affaire : comptes et facturation','affaire','socle','module Affaire : reporting des chantiers, facturation du mois, débours'],
+ ['bdc','Bons de commande','affaire','socle','bons de commande : en faire, valider, suivre (Pilotage, Affaire, Magasin)'],
+ ['rh','Ressources humaines','equipe','socle','module RH : absences, navettes, grands déplacements, habilitations'],
 ];
 export const FEAT_KEYS=FEATURES.map(f=>f[0]);
 export const featDef=k=>FEATURES.find(f=>f[0]===k)||null;
@@ -67,7 +76,7 @@ export const moduleOn=m=>!m||(!MODOFF.has(m)&&!moduleMasked(m));
 /* 10/12 (Ethan, Word du 09/12 soir, L12 : « le magasin doit quand même exister pour la réception des commandes, les déclarer prêtes, suivre les reliquats — mais pas
    de stock ») : le module Magasin complet (stock, inventaire, mouvements, catalogue) reste masqué ; l'onglet Magasin revient SANS STOCK (demandes.js : demandes,
    réceptions des bons de commande, reliquats) pour le référent magasin et l'administrateur — sauf si l'entreprise n'a pas pris le module */
-export const magLite=()=>moduleMasked('magasin')&&!MODOFF.has('magasin');
+export const magLite=()=>!MODOFF.has('magasin'); /* 23/12 : vaut pour qui n'a pas le magasin complet (option « magasin ») — masqué, ou en Labo */
 export const modulesOff=()=>[...MODOFF];
 export function setModulesLocal(v){MODOFF=new Set(v&&Array.isArray(v.off)?v.off.filter(x=>typeof x==='string'):[]);try{localStorage.setItem(MKEY,JSON.stringify({off:[...MODOFF],at:(v&&v.at)||null,by:(v&&v.by)||''}));}catch(e){}}
 export async function loadModules(){if(!A||!A.sync||!A.sync.getSetting||!A.state.cloudUser)return false;try{const v=await A.sync.getSetting('modules');if(v&&typeof v==='object'){setModulesLocal(v);return true;}}catch(e){console.warn(e);}return false;}
@@ -80,7 +89,8 @@ export function initPaliers(api){A=api;CFG=loadLocal();}
 function loadLocal(){try{const v=JSON.parse(localStorage.getItem(KEY)||'null');return norm(v);}catch(e){return norm(null);}}
 function norm(v){const o=v&&typeof v==='object'&&!Array.isArray(v)?v:{};const feat={};Object.entries(o.feat||{}).forEach(([k,p])=>{if(featDef(k)&&PALIERS[p])feat[k]=p;});
   const people={};Object.entries(o.people||{}).forEach(([id,p])=>{if(PALIERS[p]&&p!=='socle')people[String(id)]=p;});const extra={};Object.entries(o.extra||{}).forEach(([id,m])=>{if(!m||typeof m!=='object')return;const x={};Object.entries(m).forEach(([k,b])=>{if(featDef(k)&&typeof b==='boolean')x[k]=b;});if(Object.keys(x).length)extra[String(id)]=x;});
-  return {v:1,on:!!o.on,feat,people,extra,at:o.at||null,by:o.by||''};}
+  if(+o.v>=2)return {v:2,on:o.on!==false,feat,people,extra,at:o.at||null,by:o.by||''};
+  return {v:2,on:true,feat:{},people,extra:{},at:null,by:''};} /* 23/12 : avant la version 2, rien n'était appliqué → tout en Socle, testeurs gardés */
 export const paliersCfg=()=>CFG||(CFG=norm(null));
 export async function loadPaliers(){if(!A||!A.sync||!A.sync.getSetting||!A.state.cloudUser)return false;try{const v=await A.sync.getSetting('paliers');if(v&&typeof v==='object'){CFG=norm(v);try{localStorage.setItem(KEY,JSON.stringify(CFG));}catch(e){}return true;}}catch(e){console.warn(e);}return false;}
 export async function savePaliers(patch){const next=norm(Object.assign({},paliersCfg(),patch,{at:new Date().toISOString(),by:(A&&A.userName&&A.userName())||''}));let where='appareil';

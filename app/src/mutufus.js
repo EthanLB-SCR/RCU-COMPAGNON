@@ -197,15 +197,13 @@ export const MV_PARTS=[
   ['conv','Conversation','commun',true,'une seule équipe sur place : les messages et les notes servent à tout le monde (séparée : chaque affaire son fil ; les notes restent sur le plan)'],
   ['qse','QSE','commun',false,'mêmes personnes sur le même site : un seul accueil, mêmes émargements et quarts d\'heure sécurité'],
   ['admin','Dossier (accueil : PPSPS, DICT, plan de prévention…)','commun',false,'un seul accueil, un seul PPSPS et une seule DICT pour un même site (les PV d\'épreuve y gardent leur affaire)'],
-  ['stock','Stock','commun',false,'le stock physique, c\'est le même tas de tubes sur place ; commandes, BL et réceptions de chaque marché : dossier Fourniture'],
-  ['catalogue','Catalogue','commun',false,'les pièces du fournisseur : une référence, pas un dossier d\'affaire'],
+  ['stock','Fournitures et stock : le stock','commun',false,'le stock physique, c\'est le même tas de tubes sur place'],
   ['ts','Modifs (marché, TS, écarts)','separe',false,'c\'est le contrat de chaque affaire : un TS ne passe jamais d\'une affaire à l\'autre'],
-  ['fourniture','Fourniture (commandes, BL, réceptions)','separe',true,'chaque marché a sa commande et ses livraisons'],
+  ['fourniture','Fournitures et stock : commandes et camions à prévoir','separe',true,'chaque marché a sa commande et ses livraisons'],
   ['phasage','Phasage','separe',true,'les phases et le planning comparés au marché de chaque affaire'],
   ['hydro','Hydraulique (épreuves)','separe',true,'un procès-verbal d\'épreuve par marché'],
   ['bouclage','DH (contrôles)','separe',true,'les contrôles DH vont dans le dossier de chaque marché'],
-  ['liste','Liste des soudures','separe',true,'les soudures comptent pour l\'avancement et les situations de leur affaire'],
-  ['recap','Récap (quantités)','separe',true,'les quantités servent aux situations : jamais deux affaires dans un même total'],
+  ['recap','Récap (soudures, quantités)','separe',true,'l\'avancement et les quantités servent aux situations : jamais deux affaires dans un même total'], /* 23/12 : la liste des soudures est dans le Récap */
   ['export','Export / DOE','separe',false,'un DOE par marché : contractuellement, ce n\'est pas le même dossier']];
 const MVP=Object.fromEntries(MV_PARTS.map(p=>[p[0],p]));
 /* 'commun' | 'separe' pour un onglet d'un chantier (un onglet non listé : commun) */

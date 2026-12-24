@@ -10,7 +10,7 @@
 //  t6  PV : logos importés (client à gauche, terrassier à droite), SCR au centre ; contenu (titre, points, réserve levée, 4 signatures, plan de repérage, annexe photos) ; logos gardés
 //  t7  plan : bande verte (livrée) sous le réseau, case 👁 « Tranchées » ; 🗺 → plan cadré, étiquette « 🚧 T1 »
 //  t8  réception sans signature → « Réception à signer », pastille ; ⋯ → Supprimer (2 touches) ; registre (popup)
-//  t9  Karim (soudeur) : pas d'onglet, mode du ＋ grisé ; QSE : aucune tranchée parmi les documents à émarger
+//  t9  Karim (soudeur) : l'onglet et « ＋ Réceptionner » (23/12, Ethan : « autorise aux soudeurs »), pas la livraison ; QSE : aucune tranchée parmi les documents à émarger
 //  t10 téléphone 390 : onglet et formulaire sans débordement, boutons ≥ 44 px ; console propre
 import { chromium } from 'playwright';import fs from 'fs';
 const BASE=process.env.BASE||'http://localhost:8765';const SHOTS=process.env.SHOTS||'';
@@ -72,14 +72,14 @@ await page.click('#phOk');await wait(700);
 o.after=await page.evaluate(()=>{const m=document.getElementById('modal');return {tab:window.TRACE.state.tab,modal:m.classList.contains('show'),form:!!m.querySelector('.trn-form[data-ph="rec"]'),pts:[...m.querySelectorAll('.trn-pt .trn-pl b')].map(b=>b.textContent),pads:m.querySelectorAll('canvas.dr-pad').length,rep:(m.querySelector('.trn-fh .hint')||{}).textContent||'',num:(m.querySelector('.trn-num')||{}).textContent,date:(m.querySelector('#trn-at')||{}).value};});
 console.log('t2) pose + formulaire :',J(o));
 C.t2=o.bar.show!=='none'&&/🚧/.test(o.bar.msg)&&/Tranchée à réceptionner/.test(o.bar.msg)&&o.bar.tab==='plan'&&o.ok.txt==='Valider la tranchée'&&o.ok.vis!=='none'&&o.after.tab==='tranchees'&&o.after.modal&&o.after.form
-  &&J(o.after.pts)===J(['Tranchée sécurisée','Largeur conforme','Fond de fouille conforme','Tranchée conforme aux plans EXE'])&&o.after.pads===2&&/Feeder · PK/.test(o.after.rep)&&o.after.num==='T1'&&o.after.date===today;
+  &&J(o.after.pts)===J(['Tranchée sécurisée','Largeur conforme','Fond de fouille conforme','Tranchée conforme aux plans EXE'])&&o.after.pads===2&&/^\d+(,\d)? m/.test(o.after.rep)&&!/PK/.test(o.after.rep) /* 23/12 : plus de repères PK, un schéma */&&o.after.num==='T1'&&o.after.date===today;
 await shot('trn_3_form');
 
 /* ── t3 : contrôles, réserve, photo, signatures ── */
 await save();o={w1:await warnTxt(),saved1:(await docs()).length};
 await page.click('#modal #trn-all');await wait(150);await seg('Largeur conforme','NC');await save();o.w2=await warnTxt();
 await page.fill('#modal .trn-pt.nc .trn-r','largeur 0,60 m au lieu de 0,80 m sur 6 m');
-await page.fill('#modal #trn-tporg','TP Fictif');await page.fill('#modal #trn-adr','rue des Essais, du n° 2 au n° 40');await page.fill('#modal #trn-eq','Équipe 1 (fictive)');
+await page.fill('#modal #trn-tporg','TP Fictif');await page.fill('#modal #trn-adr','rue des Essais, du n° 2 au n° 40'); /* plan pas calé sur la carte : l'adresse s'écrit ; 23/12 : plus d'« équipe concernée » */o.eq=await page.evaluate(()=>!!document.querySelector('#modal #trn-eq'));
 await page.setInputFiles('#modal #trn-ph',{name:'tranchee.png',mimeType:'image/png',buffer:PNG});await waitFor(()=>document.querySelectorAll('#modal #trn-phs img').length===1,8000);
 o.phs=await page.evaluate(()=>document.querySelectorAll('#modal #trn-phs img').length);
 await page.fill('#modal #trn-tpname','Paul Testeur');await sign('trn-pad-tp');await sign('trn-pad-scr');await shot('trn_4_signe');
@@ -88,7 +88,7 @@ let D=await docs();const d1=D[0]||{};o.doc={n:D.length,num:d1.num,items:(d1.rec&
 o.etat=await page.evaluate(id=>window.TRACE.tranchees.etat(id),d1.id);o.cards=await cards();o.st=await stats();o.cfg=await page.evaluate(()=>{const c=window.TRACE.tranchees.cfg();return {tp:c.tp,noms:c.tpNoms};});
 console.log('t3) réception :',J({...o,cards:o.cards.map(c=>c.etat+' | '+c.txt.slice(0,150)+' | '+c.btns.join(','))}));
 C.t3=/Choisis/.test(o.w1)&&o.saved1===0&&/Écris la réserve/.test(o.w2)&&o.phs===1&&!o.modal&&o.doc.n===1&&o.doc.num===1&&J(o.doc.items)===J(['secu:C','larg:NC','fond:C','exe:C'])&&/0,60 m/.test(o.doc.r.r)&&o.doc.ph===1
-  &&o.doc.sigs.length===2&&o.doc.sigs.some(s=>/^rec\/tp\/Paul Testeur\/data:image\/png/.test(s))&&o.doc.sigs.some(s=>/^rec\/scr\//.test(s))&&o.doc.tp.org==='TP Fictif'&&/Essais/.test(o.doc.adr)&&/fictive/.test(o.doc.eq)
+  &&o.doc.sigs.length===2&&o.doc.sigs.some(s=>/^rec\/tp\/Paul Testeur\/data:image\/png/.test(s))&&o.doc.sigs.some(s=>/^rec\/scr\//.test(s))&&o.doc.tp.org==='TP Fictif'&&/Essais/.test(o.doc.adr)&&!o.eq
   &&o.etat.k==='reserves'&&o.cards.length===1&&o.cards[0].etat==='reserves'&&/1 réserve/.test(o.cards[0].txt)&&/Paul Testeur/.test(o.cards[0].txt)&&o.cards[0].btns.includes('lev')&&o.cards[0].btns.includes('liv')
   &&Math.abs(o.st.mRec-o.doc.len)<0.2&&o.st.mLiv===0&&Math.abs(o.st.mOpen-o.doc.len)<0.2&&o.st.res===1&&o.cfg.tp==='TP Fictif'&&J(o.cfg.noms)===J(['Paul Testeur'])&&o.doc.len>60&&o.doc.len<80;
 await shot('trn_5_liste');const ID=d1.id;
@@ -156,9 +156,9 @@ await tab('qse');o={qse:await page.evaluate(()=>/Tranchée n°|PV tranchée/.tes
 await asUser('karim');await page.evaluate(()=>{const T=window.TRACE;T.state.tab='plan';T.renderAll();});
 o.karim=await page.evaluate(()=>{const b=document.querySelector('#tabbar [data-tab="tranchees"]');return {tab:b?b.style.display:'?',can:window.TRACE.acces.can('ong.chantier.tranchees')};});
 await page.evaluate(()=>{const f=document.getElementById('planFab');if(f&&f.style.display!=='none')f.click();});await wait(400);o.pose=await page.evaluate(()=>{const b=document.querySelector('#modal [data-pose-mode="tranchee"]');return b?{dis:b.disabled}:null;});
-await page.evaluate(()=>{const m=document.querySelector('#modal [data-close]');if(m)m.click();});await asUser('ethan');
+await page.evaluate(()=>{const m=document.querySelector('#modal [data-close]');if(m)m.click();});await tab('tranchees');o.karimT=await page.evaluate(()=>({neuf:!!document.querySelector('#tranchees [data-trn="new"]'),liv:!!document.querySelector('#tranchees [data-trn="liv"]'),set:!!document.querySelector('#tranchees .trn-set input:not([disabled])')}));await asUser('ethan');
 console.log('t9) droits / QSE :',J(o));
-C.t9=!o.qse&&o.karim.tab==='none'&&o.karim.can===false&&(o.pose===null||o.pose.dis===true);
+C.t9=!o.qse&&o.karim.tab!=='none'&&o.karim.can===true&&(o.pose===null||o.pose.dis===false)&&o.karimT.neuf&&!o.karimT.liv&&!o.karimT.set;
 
 /* ── t10 : téléphone ── */
 await page.setViewportSize({width:390,height:800});await wait(400);await tab('tranchees');o={list:await noOverflow(),btn:await page.evaluate(()=>Math.min(...[...document.querySelectorAll('#tranchees .trn-btns .btn')].map(b=>b.getBoundingClientRect().height)))};await shot('trn_10_tel_liste');

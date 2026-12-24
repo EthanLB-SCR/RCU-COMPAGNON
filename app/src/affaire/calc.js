@@ -316,7 +316,8 @@
   C.normTiers = function (s) { s = String(s || ''); var r = NT.get(s); if (r !== undefined) { return r; } r = normTiers0(s); if (NT.size > 5000) { NT.clear(); } NT.set(s, r); return r; };
   var normTiers0 = function (s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\b(SAS|SARL|SA|SASU|EURL|SNC|ETS|ETABLISSEMENTS|STE|SOCIETE|GROUPE|FRANCE)\b/g, ' ').replace(/[^A-Z0-9]+/g, ' ').trim(); };
   C.memeTiers = function (a, b) { a = C.normTiers(a); b = C.normTiers(b); if (!a || !b) { return false; } if (a === b) { return true; } var c = a.length < b.length ? a : b, l = a.length < b.length ? b : a; return c.length >= 4 && (' ' + l + ' ').indexOf(' ' + c + ' ') >= 0; };
-  C.bcNum = function (txt) { var m = /\bBC[\s\-_]?(\d{2})(\d{2})[\s\-_]?(\d{1,3})\b/i.exec(String(txt || '')); return m ? 'BC-' + m[1] + m[2] + '-' + (m[3].length < 2 ? '0' + m[3] : m[3]) : null; };
+  /* 23/12 : numéros « ELB231226-01 » (initiales, jour, rang du jour) ; les anciens « BC-2612-07 » restent lus */
+  C.bcNum = function (txt) { var k = /\b([A-Z]{2,4})[\s\-_]?(\d{6})[\s\-_]?(\d{1,2})\b/i.exec(String(txt || '')); if (k) { return k[1].toUpperCase() + k[2] + '-' + (k[3].length < 2 ? '0' + k[3] : k[3]); } var m = /\bBC[\s\-_]?(\d{2})(\d{2})[\s\-_]?(\d{1,3})\b/i.exec(String(txt || '')); return m ? 'BC-' + m[1] + m[2] + '-' + (m[3].length < 2 ? '0' + m[3] : m[3]) : null; };
   /* bons de commande par numéro (facturé = factures de la compta rattachées, sinon montant saisi) */
   var BCI = { src: null, idx: {} };
   C.bc = function (num) { var L = D().bdc || []; if (BCI.src !== L) { BCI.src = L; BCI.idx = {}; L.forEach(function (b) { BCI.idx[b.num] = b; }); } return BCI.idx[num] || null; };

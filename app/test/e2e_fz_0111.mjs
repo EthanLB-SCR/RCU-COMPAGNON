@@ -27,14 +27,14 @@ await page.goto(BASE+'/traceur.html');await W(600);await T(()=>localStorage.clea
 await T(()=>{const S=window.MAQ.state;S.supplier='AXIOM';S.lines=[{id:'L1',name:'Feeder',dn:200,bar:12,pts:[[0,50],[120,50]],specials:[],parent:null},{id:'L2',name:'Antenne',dn:100,bar:12,pts:[[0,100],[84,100]],specials:[],parent:null}];S.seq=3;window.MAQ.setMode('select');window.MAQ.rebuild();});
 await page.click('#bSave');await W(200);await page.fill('#svName','Fourniture variations');await page.click('#svOk');await W(800);
 await page.click('#svGo');await W(1500);await page.selectOption('#roleSel','ethan');await W(300);await T(()=>{try{window.TRACE.tuto.close(null);}catch(e){}});
-await T(async()=>{document.querySelector('#facets [data-facet=tech]').click();await new Promise(r=>setTimeout(r,200));document.querySelector('#tabbar [data-tab="fourniture"]').click();await new Promise(r=>setTimeout(r,300));});
+await T(async()=>{document.querySelector('#facets [data-facet=tech]').click();await new Promise(r=>setTimeout(r,200));document.querySelector('#tabbar [data-tab="fourniture"]').click();await new Promise(r=>setTimeout(r,300));window.TRACE.matos.go('cmd');}); // 23/12 : un onglet « Fournitures et stock » en quatre parties
 const o={};
 // commande : Barre DN200 ×18, Barre DN100 84 ml (7 barres), manchons / mousse / kits, + 3 coudes DN200 dont le tracé n'a pas besoin
 const TSV=[TRAME_COLS.join('\t'),['Barre','200','','','12','18','u','','',''].join('\t'),['Barre','100','','','12','84','ml','','',''].join('\t'),['Manchon','200','','','','22','u','315','',''].join('\t'),['Mousse PU','200','','','','22','u','315','',''].join('\t'),['Kit fin de ligne','200','','','','2','u','','',''].join('\t'),['Coude','200','','90','','3','u','','',''].join('\t')].join('\n');
-await T(async P=>{const w=ms=>new Promise(r=>setTimeout(r,ms));document.querySelector('#fourniture [data-fa=cmd][data-v=""]').click();await w(250);document.querySelector('#modal [data-iqm="paste"]').click();await w(150);document.getElementById('iq-paste').value=P;document.getElementById('iq-read').click();await w(300);document.getElementById('fc-ok').click();await w(400);},TSV);
+await T(async P=>{const w=ms=>new Promise(r=>setTimeout(r,ms));window.TRACE.matos.go('cmd');document.querySelector('#fourniture [data-fa=cmd][data-v=""]').click();await w(250);document.querySelector('#modal [data-iqm="paste"]').click();await w(150);document.getElementById('iq-paste').value=P;document.getElementById('iq-read').click();await w(300);document.getElementById('fc-ok').click();await w(400);},TSV);
 const R=()=>T(()=>{const X=window.TRACE.fourniture.compute();const by={};X.rows.forEach(r=>{by[r.label]={k:r.k,aQual:r.aQual,aQualM:r.aQualM,mInfo:r.mInfo,moins:r.moins,inclus:r.inclus,compl:r.compl,aCmd:r.aCmd,cde:r.cde,besoin:r.besoin};});return {by,tot:{aQual:X.tot.aQual,aQualM:X.tot.aQualM,n:X.tot.nAQual+X.tot.nAQualM,compl:X.tot.compl}};});
-const card=()=>T(()=>{const c=document.querySelector('#fourniture details[data-fzui=ecarts]');if(!c)return null;return {open:c.open,todo:c.classList.contains('todo'),rows:[...c.querySelectorAll('.fz-var')].map(l=>{const cb=l.querySelector('input[data-fzv]');const qi=l.querySelector('input[data-fzvq]');return {t:(l.querySelector('.lb')||{}).textContent,key:cb&&cb.dataset.fzv,on:!!(cb&&cb.checked),neg:l.classList.contains('m'),qv:qi?+qi.value:null,n:(l.querySelector('.n')||{}).textContent.replace(/\s+/g,'')};}),
-  info:!!c.querySelector('[data-fa=decm][data-v=info]'),compl:!!c.querySelector('[data-fa=decm][data-v=compl]'),msg:!!c.querySelector('[data-fa=vmsg]'),dec:c.querySelectorAll('[data-fzdec] .eq-row').length,decOpen:!!(c.querySelector('details[data-fzdec]')||{}).open,sum:(c.querySelector('summary')||{}).textContent.replace(/\s+/g,' ').trim()};});
+const card=()=>T(()=>{const v=document.querySelector('#fourniture [data-fa=vtous]');if(v)v.click();const c=document.querySelector('#fourniture [data-fzui=ecarts]');if(!c)return null;return {open:c.tagName!=='DETAILS'||c.open,todo:c.classList.contains('todo'),rows:[...c.querySelectorAll('.fz-var')].map(l=>{const cb=l.querySelector('input[data-fzv]');const qi=l.querySelector('input[data-fzvq]');return {t:(l.querySelector('.lb')||{}).textContent,key:cb&&cb.dataset.fzv,on:!!(cb&&cb.checked),neg:l.classList.contains('m'),qv:qi?+qi.value:null,n:(l.querySelector('.n')||{}).textContent.replace(/\s+/g,'')};}),
+  info:!!c.querySelector('[data-fa=decm][data-v=info]'),compl:!!c.querySelector('[data-fa=decm][data-v=compl]'),msg:!!c.querySelector('[data-fa=vmsg]'),dec:c.querySelectorAll('[data-fzdec] .eq-row').length,decOpen:!!(c.querySelector('details[data-fzdec]')||{}).open,sum:((c.querySelector('.dhPas')||{}).textContent||'').replace(/\s+/g,' ').trim()};});
 const badge=async()=>{await W(1500);return T(()=>{const i=document.querySelector('#tabbar [data-tab="fourniture"] .fzBadge');return i?+i.textContent:0;});};
 // coche exactement ces lignes (libellé → quantité, null = toute la variation ; préfixe « − » = la variation en moins)
 const pick=m=>T(m=>{document.querySelectorAll('#fourniture .fz-var').forEach(l=>{const cb=l.querySelector('input[data-fzv]');const lab=(l.querySelector('.lb')||{}).textContent;const key=(l.classList.contains('m')?'−':'')+lab;const want=Object.prototype.hasOwnProperty.call(m,key);if(cb.checked!==want)cb.click();
@@ -42,17 +42,17 @@ const pick=m=>T(m=>{document.querySelectorAll('#fourniture .fz-var').forEach(l=>
 const act=async v=>{await T(v=>document.querySelector(`#fourniture [data-fa=decm][data-v="${v}"]`).click(),v);await W(350);};
 const toastTxt=()=>T(()=>(document.getElementById('toast')||{}).textContent||'');
 // ── v1
-o.r1=await R();o.v1={card:await card(),banner:await T(()=>(document.querySelector('#fourniture .err')||{}).textContent||''),badge:await badge()};
+o.r1=await R();o.v1={card:await card(),banner:await T(()=>(document.querySelector('#fourniture [data-fzui=ecarts] .dhPas')||{}).textContent||''),badge:await badge()};
 {const by=o.r1.by;const c=o.v1.card;const want=Object.values(by).filter(r=>r.aQual>0).length+Object.values(by).filter(r=>r.aQualM>0).length;
  C.v1=!!c&&c.open&&c.todo&&c.rows.length===want&&want>=3&&c.rows.every(r=>r.on)&&by['Barre DN200'].aQual===2&&by['Barre DN100'].aQual===7&&!!by['Coude 90° DN200']&&by['Coude 90° DN200'].aQualM===3
-  &&c.rows.some(r=>r.t==='Coude 90° DN200'&&r.neg&&/−/.test(r.n))&&c.rows.some(r=>r.t==='Barre DN200'&&!r.neg&&r.qv===2)&&c.info&&c.compl&&c.msg&&/Variations par rapport à la commande — à traiter/.test(o.v1.banner)&&o.v1.badge===want;}
+  &&c.rows.some(r=>r.t==='Coude 90° DN200'&&r.neg&&/−/.test(r.n))&&c.rows.some(r=>r.t==='Barre DN200'&&!r.neg&&r.qv===2)&&c.info&&c.compl&&c.msg&&/Ce qui a changé depuis.*à traiter/.test(o.v1.banner)&&o.v1.badge===want;}
 // ── v2 : 1 barre DN200 → fournisseur informé
 await pick({'Barre DN200':1});o.v2={sel:(await card()).rows.filter(r=>r.on).map(r=>r.t+':'+r.qv)};await act('info');o.v2.toast=await toastTxt();
 o.v2.r=await R();o.v2.dec=await T(()=>window.TRACE.net.fourniture.dec.filter(d=>!d.deleted).map(d=>d.etat+':'+d.qty+':'+d.label+(d.neg?':neg':'')));o.v2.card=await card();
 {const b2=o.v2.r.by['Barre DN200'];C.v2=J(o.v2.sel)==='["Barre DN200:1"]'&&J(o.v2.dec)==='["info:1:Barre DN200"]'&&b2.aQual===1&&b2.inclus===1&&b2.aCmd===1&&/fournisseur informé/.test(o.v2.toast)
   &&o.v2.card.rows.some(r=>r.t==='Barre DN200'&&r.qv===null&&/\+1/.test(r.n))&&o.v2.card.dec===1&&!o.v2.card.decOpen;} /* il reste 1 : plus de champ quantité ; décisions repliées */
 // ── v3 : la barre DN200 restante → commande complémentaire
-await pick({'Barre DN200':null});await act('compl');o.v3={r:await R(),compl:await T(()=>{const c=document.querySelector('#fourniture details[data-fzui=compl]');return c?[...c.querySelectorAll('table.fz-compl tr')].slice(1).map(tr=>tr.textContent.replace(/\s+/g,' ').trim()):null;}),card:await card()};
+await pick({'Barre DN200':null});await act('compl');o.v3={r:await R(),compl:await T(()=>{const c=document.querySelector('#fourniture [data-fzui=compl]');return c?[...c.querySelectorAll('table.fz-compl tr')].slice(1).map(tr=>tr.textContent.replace(/\s+/g,' ').trim()):null;}),card:await card()};
 {const b3=o.v3.r.by['Barre DN200'];C.v3=b3.aQual===0&&b3.compl===1&&b3.inclus===1&&J(o.v3.compl)==='["Barre DN2001"]'&&!o.v3.card.rows.some(r=>r.t==='Barre DN200');}
 // ── v4 : les coudes en moins
 await pick({'−Coude 90° DN200':null});await act('compl');o.v4={toast:await toastTxt(),n0:await T(()=>window.TRACE.net.fourniture.dec.filter(d=>!d.deleted).length)};
@@ -70,7 +70,7 @@ C.v6=o.v6.r.by['Coude 90° DN200'].aQualM===3&&o.v6.card.rows.some(r=>r.neg&&r.t
 // ── z1 : zone en deux parties depuis « Nouvelle zone »
 const tapAll=pts=>T(P=>{P.forEach(p=>window.TRACE.fourniture.tap(p[0],p[1]));},pts);
 const P1=[[-6,40],[60,40],[60,60],[-6,60]],P2=[[-6,92],[40,92],[40,108],[-6,108]],P3=[[80,42],[115,42],[115,58],[80,58]];
-await T(()=>document.querySelector('#fourniture [data-fa=lasso]').click());await W(250);await T(()=>window.TRACE.centerOn(40,75,3));await W(150);
+await T(()=>{window.TRACE.matos.go('liv');document.querySelector('#fourniture [data-fa=lasso]').click();});await W(250);await T(()=>window.TRACE.centerOn(40,75,3));await W(150);
 await tapAll(P1);await page.click('#fzOk');await W(300);o.z1={m1:await T(()=>({h:(document.querySelector('#modal h3')||{}).textContent,more:!!document.getElementById('fzn-more')}))};
 await T(()=>document.getElementById('fzn-more').click());await W(300);o.z1.pose=await T(()=>{const p=window.TRACE.state.fzPose;return {on:!!p,pend:(window.TRACE.state.fzNewParts||[]).length,msg:(document.getElementById('fzMsg')||{}).textContent,ov:document.querySelectorAll('#fzG polygon').length};});
 await tapAll(P2);await page.click('#fzOk');await W(300);o.z1.m2=await T(()=>({h:(document.querySelector('#modal h3')||{}).textContent,ok:(document.querySelector('#modal .okbox')||{}).textContent||''}));
@@ -99,7 +99,7 @@ C.z4=!!o.z4.pose&&o.z4.pose.part===1&&o.z4.pose.n===4&&o.z4.pose.edit&&/partie 2
 // ── z5 : plan + mini-plan
 await T(()=>{const x=document.querySelector('#modal.show [data-close]');if(x)x.click();const X=window.TRACE;X.state.tab='plan';X.renderAll();});await W(400);
 o.z5={plan:await T(()=>({poly:document.querySelectorAll('#fzG polygon').length,lab:[...document.querySelectorAll('#fzG text')].map(t=>t.textContent)}))};
-await T(()=>{const X=window.TRACE;X.state.tab='fourniture';X.renderAll();});await W(300);o.z5.mini=await T(()=>document.querySelectorAll('#fourniture svg.fz-mini polygon[data-fzz]').length);
+await T(()=>{const X=window.TRACE;X.state.tab='fourniture';X.renderAll();X.matos.go('liv');});await W(300);o.z5.mini=await T(()=>document.querySelectorAll('#fourniture svg.fz-mini polygon[data-fzz]').length);
 C.z5=o.z5.plan.poly===2&&o.z5.plan.lab.some(t=>/Zone AB/.test(t)&&/2 parties/.test(t))&&o.z5.mini===2;
 // ── z6 : rechargement
 const siteId=await T(()=>window.TRACE.state.siteId);await page.reload();await W(1500);

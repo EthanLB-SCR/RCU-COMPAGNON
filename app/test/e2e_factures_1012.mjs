@@ -148,20 +148,20 @@ const chercheBdc=async q=>{await T(q=>{const i=document.querySelector('#eq-app i
 g12.qFact=await chercheBdc('F-1002');g12.qMont=await chercheBdc('2 500');g12.qVide=await chercheBdc('zzz introuvable');
 g12.ligne=(await chercheBdc('BC-9912-01'),await T(()=>{const b=document.querySelector('#eq-app [data-act=cmd][data-v="open|BC-9912-01"]');return b?b.textContent.replace(/\s+/g,' ').trim():'';}));
 await T(()=>document.querySelector('#eq-app [data-act=cmd][data-v="open|BC-9912-01"]').click());await W(800);
-g12.et=await T(()=>[...document.querySelectorAll('#eq-app .bdc-et__s')].map(x=>x.textContent.trim()+(x.classList.contains('bdc-et__s--cur')?'*':'')));
+g12.et=await T(()=>[...document.querySelectorAll('#eq-app .bdc-pas span')].map(x=>x.textContent.trim()+(x.classList.contains('cur')?'*':'')));
 g12.dit=await T(()=>(document.querySelector('#eq-app .bdc-dit')||{textContent:''}).textContent.trim());
-g12.aff=await T(()=>({txt:(document.querySelector('#eq-app .bdc-aff')||{textContent:''}).textContent.trim(),select:!!document.querySelector('#eq-app select[data-cmdf=affaire]'),etatCache:!!document.querySelector('#eq-app details.bdc-etat select[data-cmdf=etat]')}));
+g12.aff=await T(()=>({txt:(document.querySelector('#eq-app .bdc-auto')||{textContent:''}).textContent.trim(),select:!!document.querySelector('#eq-app select[data-cmdf=affaire]'),etatCache:!!document.querySelector('#eq-app details.bdc-etat select[data-cmdf=etat]')}));
 const setF=async(k,v)=>{await T(([k,v])=>{const el=document.querySelector('#eq-app [data-cmdf="'+k+'"]');el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}));},[k,v]);await W(450);};
 await setF('debut','2026-12-01');await setF('dureeU','sem');await setF('duree','2');
 g12.per1=await T(()=>{const c=window.TRACE.reg.get('commande','BC-9912-01');return [c.debut,c.fin,c.duree,c.dureeU];});
 await setF('fin','2026-12-20');g12.per2=await T(()=>{const c=window.TRACE.reg.get('commande','BC-9912-01');return [c.fin,c.duree,c.dureeU];});
-g12.perTxt=await T(()=>(document.querySelector('#eq-app .bdc-per__dit')||{textContent:''}).textContent.trim());
-g12.fac=await T(()=>{const c=[...document.querySelectorAll('#eq-app .card')].find(x=>/Factures du fournisseur/.test(x.textContent));return c?c.textContent.replace(/\s+/g,' ').trim():'';});
+g12.perTxt=await T(()=>(document.querySelector('#eq-app .bdc-per')||{textContent:''}).textContent.trim());
+g12.fac=await T(()=>{const c=document.querySelector('#eq-app .bdc-fac');return c?c.textContent.replace(/\s+/g,' ').trim():'';});
 console.log('g12)',J(g12));
-C.g12=J(g12.qFact)===J(['BC-9912-02'])&&J(g12.qMont)===J(['BC-9912-01'])&&J(g12.qVide)===J([])&&/facturé 2\s380,00 €/.test(g12.ligne)&&J(g12.et)===J(['✓ Brouillon','✓ Envoyé','✓ Reçu','Facturé*'])
-  &&/^Facturée : le débours prend le montant facturé/.test(g12.dit)&&/^O9999-01 · Affaire test Démo \(celle du chantier\)/.test(g12.aff.txt)&&!g12.aff.select&&g12.aff.etatCache
+C.g12=J(g12.qFact)===J(['BC-9912-02'])&&J(g12.qMont)===J(['BC-9912-01'])&&J(g12.qVide)===J([])&&/facturé 2\s380,00 €/.test(g12.ligne)&&J(g12.et)===J(['✓Remplir','✓Valider','✓Envoyer','✓Reçu','✓Facturé'])
+  &&/^Facturé : le débours prend le montant facturé/.test(g12.dit)&&/Affaire O9999-01 Affaire test Démo/.test(g12.aff.txt)&&!g12.aff.select&&g12.aff.etatCache
   &&J(g12.per1)===J(['2026-12-01','2026-12-14',2,'sem'])&&J(g12.per2)===J(['2026-12-20',20,'j'])&&/20 jours calendaires, du 01\/12\/2026 au 20\/12\/2026/.test(g12.perTxt)
-  &&/F-1001/.test(g12.fac)&&/AV-1001/.test(g12.fac)&&/Facturé\s*2\s380,00 €/.test(g12.fac)&&/95 % du bon/.test(g12.fac)&&/Reste à facturer 120,00 € HT · bon soldé/.test(g12.fac);
+  &&/F-1001/.test(g12.fac)&&/AV-1001/.test(g12.fac)&&/2\s380,00 € HT sur 2\s500,00 €/.test(g12.fac)&&/dernière facture/.test(g12.fac)&&/Reste à facturer 120,00 € HT/.test(g12.fac);
 await T(()=>document.getElementById('htAff').click());await W(900);await navAff('Factures fournisseurs');await W(400);
 
 // ── g8 : annuler l'import

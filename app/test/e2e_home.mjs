@@ -26,7 +26,7 @@ out=await page.evaluate(()=>{const z0=+document.querySelector('#homeMap .hmTiles
 console.log('zoom + / clic pin:',JSON.stringify(out));
 // 4) vue liste : recherche + tri + cartes démo
 await page.click('#htList');await page.waitForTimeout(300);
-out=await page.evaluate(()=>({cards:document.querySelectorAll('#homeBody .siteCard').length,search:!!document.querySelector('#homeQ'),sorts:document.querySelectorAll('#homeBody [data-sort]').length,newBtn:!!document.querySelector('#homeNew')}));
+out=await page.evaluate(()=>({cards:document.querySelectorAll('#homeBody .siteCard').length,search:!!document.querySelector('#homeQ'),sorts:document.querySelectorAll('#homeBody [data-sort]').length,newBtn:!!document.querySelector('#homeBody [data-nc-new]')}));
 console.log('liste:',JSON.stringify(out));
 await page.fill('#homeQ','saint');await page.waitForTimeout(300);
 out=await page.evaluate(()=>({cards:document.querySelectorAll('#homeBody .siteCard').length,first:document.querySelector('#homeBody .siteCard .n span')?.textContent}));

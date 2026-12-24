@@ -74,7 +74,6 @@
     { titre: 'Achats' }, /* appli : les écrans existants de l'onglet Affaire restent accessibles d'ici (mêmes data-act / data-v que les lignes du hub d'avant : tutoriels et tests) */
     { id: 'app:cmd', nom: 'Bons de commande', i: 'commerce', ong: 'bdc' },
     { id: 'factures', nom: 'Factures fournisseurs', i: 'plan', ong: 'factures' }, /* 10/12 (lot F) */
-    { id: 'app:x:cc:', nom: 'Compte d\'un chantier (ancien calcul)', i: 'chantier', feat: 'comptechantier' },
     { titre: 'Agence' },
     { id: 'agence', nom: 'Compte d\'agence', i: 'chantier', ong: 'agence' },
     { titre: 'Paramètres' },

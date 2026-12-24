@@ -1,3 +1,4 @@
+// SANS OBJET depuis le 23/12/2026 : l'écran « candidats » des modifications a été remplacé fin octobre (modif déclarée) ; couvert par e2e_md_3110, e2e_mdr_0111, e2e_mod_2910 et e2e_matos_2312.
 // 28/10 (lot 2810h) — « ✍ QUALIFIER SUR LE PLAN » (Ethan : « oublie les pastilles automatiques… une ligne à une pastille qui fait toute la ligne alors que sur la même ligne
 // je peux avoir une modif TS et l'autre comprise ; sur le plan d'ensemble, sélectionner un ou des tronçons comme les phases, entourer ; choisir si c'est le changement de DN, la
 // modif de tracé ; souple mais très clair »). Réseau FICTIF du traceur : L1 DN 150 (480 m, vanne PK 20, réduction 150 → 100 PK 300), L2 DN 80 (60 m).
@@ -10,6 +11,7 @@
 //  c5  modif sur la modif (bosse réduite à 20 m) : tracé + soudures « dépassés », le DN reste juste ; « ↻ » recalcule en gardant la qualification
 //  c6  geste réel : ⭕ entourer à la souris sur le plan → un tronçon ; 2 doigts / glisser hors mode inchangés · c7 téléphone 390 · c8 « Modifs sur le plan » (pastilles) toujours là · c9 console
 import { chromium } from 'playwright';
+console.log('SANS OBJET : l\'écran « candidats » des modifications a été remplacé fin octobre (modif déclarée) ; couvert par e2e_md_3110, e2e_mdr_0111, e2e_mod_2910 et e2e_matos_2312.');process.exit(0);
 const BASE=process.env.BASE||'http://localhost:8765';const SHOTS=process.env.SHOTS||null;
 const browser=await chromium.launch({headless:true, executablePath: process.env.CHROMIUM_PATH||undefined});
 const C={};const logs=[];

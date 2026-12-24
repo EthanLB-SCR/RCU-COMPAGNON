@@ -163,7 +163,7 @@ await page.evaluate(()=>{window.TRACE.showScreen('home');window.TRACE.state.home
 out.list=await T(([c,e,e2])=>{const t=document.getElementById('homeBody').textContent;return {c:/Villefictive/.test(t),e:/Étude Villefictive 2026/.test(t),e2:/Étude Villefictive 2027/.test(t)};},[CID,EID,E27]);
 await page.evaluate(id=>window.TRACE.openSiteFromHome(id),CID);await page.waitForFunction(()=>window.TRACE.state.screen==='site',null,{timeout:15000}).catch(()=>{});await wait(1800);
 const plan=()=>T(()=>{const g=document.getElementById('net');const ids=new Set([...g.querySelectorAll('g.el[data-line]')].map(x=>x.getAttribute('data-line')));const dim=new Set([...g.querySelectorAll('g.el[data-line][opacity=".16"]')].map(x=>x.getAttribute('data-line')));
-  const chips=[...document.querySelectorAll('#muChips button')].map(b=>({t:b.textContent.trim(),h:Math.round(b.getBoundingClientRect().height),on:b.classList.contains('on')}));
+  const chips=[...document.querySelectorAll('#muChips [data-muchip]')].map(b=>({t:b.textContent.trim(),h:Math.round(b.getBoundingClientRect().height),on:b.classList.contains('on')}));
   return {ids:[...ids],dim:[...dim],halo:g.querySelectorAll('g.mu-halo path').length,chips,leg:document.getElementById('legend').textContent,name:document.getElementById('shName').textContent};});
 out.p0=await plan();await shot(page,'pc_4_chantier_toutes');
 const net=await T(()=>window.TRACE.net.lines.map(l=>({id:l.id,aff:l.aff||''})));const ids26=net.filter(l=>l.aff===A26).map(l=>l.id),ids25=net.filter(l=>!l.aff).map(l=>l.id);
@@ -211,7 +211,7 @@ out=await T(([A26,L26])=>{const T=window.TRACE;const r={};const chip=i=>{const b
   chip(-1);r.mAll={id:(T.ts.marche()||{}).aff||'origine',lines:(T.ts.marche()||{lines:[]}).lines.length,changed:T.ts.diff().changed.length,cands:T.ts.candidates().length};
   chip(1);r.m26={aff:(T.ts.marche()||{}).aff,lines:(T.ts.marche()||{lines:[]}).lines.length,changed:T.ts.diff().changed.length,cands:T.ts.candidates().length};
   const Mo=T.mod.of()||(T.net.modifs={v:1,seq:1,items:[],seen:{},vers:[]});Mo.items.push({id:'tsmu1',n:1,nom:'Coude supplémentaire fictif',devis:'DEV-FICTIF-26',els:[],q:{},by:'test',at:new Date().toISOString(),aff:A26}); /* 29/10 (lot 2910b) : une modif de l'affaire 2026 */
-  T.state.tab='ts';T.renderAll();r.ts26=/Coude supplémentaire fictif/.test(document.getElementById('tsview').textContent);r.ban26=(document.getElementById('muTsBanner')||{}).textContent||'';
+  T.mod.api().tsGo('suivi');T.state.tab='ts';T.renderAll();r.ts26=/Coude supplémentaire fictif/.test(document.getElementById('tsview').textContent);r.ban26=(document.getElementById('muTsBanner')||{}).textContent||'';
   chip(0);r.ts25=/Coude supplémentaire fictif/.test(document.getElementById('tsview').textContent);r.ban25=(document.getElementById('muTsBanner')||{}).textContent||'';
   chip(-1);r.tsAll=/Coude supplémentaire fictif/.test(document.getElementById('tsview').textContent);Mo.items=Mo.items.filter(x=>x.id!=='tsmu1');T.state.tab='plan';T.renderAll();return r;},[A26,L26id]);
 await page.evaluate(()=>{const T=window.TRACE;T.state.tab='ts';T.renderAll();});await wait(300);await shot(page,'pc_7_modifs_bandeau');await page.evaluate(()=>{const T=window.TRACE;T.state.tab='plan';T.renderAll();});
@@ -261,7 +261,7 @@ const ctxM=await browser.newContext({viewport:{width:390,height:844},isMobile:tr
 await login(pm);await pm.waitForTimeout(1200);
 const ovf=pg=>pg.evaluate(()=>{const W=innerWidth;const bad=[...document.querySelectorAll('#siteHead,#siteHead *,.mu-row,.mu-row *,.mu-fact,#muTsBanner,#modal .box,#modal .box *,.lz-row,.lz-row *')].filter(e=>{const s=getComputedStyle(e);if(s.display==='none'||s.visibility==='hidden')return false;const r=e.getBoundingClientRect();return r.width>0&&r.right>W+1&&!e.closest('.mu-chips');}).slice(0,5).map(e=>(e.id||e.className||e.tagName)+':'+Math.round(e.getBoundingClientRect().right));return {sw:document.documentElement.scrollWidth,W,bad};});
 await pm.evaluate(id=>window.TRACE.openSiteFromHome(id),CID);await pm.waitForFunction(()=>window.TRACE.state.screen==='site',null,{timeout:20000}).catch(()=>{});await pm.waitForTimeout(1800);
-out={site:await ovf(pm),chips:await pm.evaluate(()=>[...document.querySelectorAll('#muChips button')].map(b=>{const r=b.getBoundingClientRect();return {h:Math.round(r.height),r:Math.round(r.right)};}))};
+out={site:await ovf(pm),chips:await pm.evaluate(()=>[...document.querySelectorAll('#muChips [data-muchip]')].map(b=>{const r=b.getBoundingClientRect();return {h:Math.round(r.height),r:Math.round(r.right)};}))};
 await shot(pm,'tel_1_chantier_puces');
 await pm.evaluate(()=>{const b=[...document.querySelectorAll('#muChips button')].find(x=>x.textContent.trim().endsWith('2026'));if(b)b.click();});await pm.waitForTimeout(600);await shot(pm,'tel_2_chantier_2026');
 await openAff(pm,A26,'sites');await pm.waitForTimeout(1500);await pm.evaluate(()=>{const r=document.querySelector('#eq-app .mu-row');if(r)r.scrollIntoView({block:'center'});});await pm.waitForTimeout(300);out.aff=await ovf(pm);out.btns=await pm.evaluate(()=>[...document.querySelectorAll('#eq-app .mu-row button')].map(b=>Math.round(b.getBoundingClientRect().height)));await shot(pm,'tel_3_affaire_2026');

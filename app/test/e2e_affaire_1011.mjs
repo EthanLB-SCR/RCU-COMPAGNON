@@ -37,7 +37,7 @@ const asUser=async id=>{await T(i=>{const Tr=window.TRACE;Tr.state.userId=i;Tr.r
 await asUser('ethan');await T(()=>document.getElementById('htAff').click());await W(page,1200);
 // a5 (avant le jeu de test) : données réelles de l'appli
 const a5={nav:await T(()=>[...document.querySelectorAll('#eq-app .af-nav button')].map(b=>b.textContent.trim())),h1:await T(()=>(document.querySelector('#eq-app .af-page h1')||{}).textContent||''),alerte:await T(()=>/Aucune grille de taux/.test(document.getElementById('eq-app').textContent))};
-await T(()=>{const b=[...document.querySelectorAll('#eq-app .af-nav button')].find(x=>/Bons de commande/.test(x.textContent));b.click();});await W(page,700);a5.cmd=await T(()=>({back:(document.querySelector('#eq-app .ac-back')||{}).textContent||'',tabs:[...document.querySelectorAll('#eq-app .chip')].map(x=>x.textContent.trim()).slice(0,4)}));
+await T(()=>{const b=[...document.querySelectorAll('#eq-app .af-nav button')].find(x=>/Bons de commande/.test(x.textContent));b.click();});await W(page,700);a5.cmd=await T(()=>({h:(document.querySelector('#eq-app h2.vt')||{}).textContent||'',back:(document.querySelector('#eq-app .ac-back')||{}).textContent||'',tabs:[...document.querySelectorAll('#eq-app .chip')].map(x=>x.textContent.trim()).slice(0,4)}));
 await T(()=>{const b=[...document.querySelectorAll('#eq-app .chip')].find(x=>/Comptes chantier/.test(x.textContent));if(b)b.click();});await W(page,500);a5.comptes=await T(()=>/maintenant dans Tracé Affaire/.test(document.getElementById('eq-app').textContent));
 await T(()=>{const b=document.querySelector('#eq-app .ac-back');if(b)b.click();});await W(page,600);a5.retour=await T(()=>(document.querySelector('#eq-app .af-page h1')||{}).textContent||'');
 // l'ancien « compte d'un chantier » (x:cc:<site>, tuile du Bureau du chantier) renvoie à la fiche de l'affaire du chantier, ou dit que le chantier n'a pas d'affaire
@@ -46,7 +46,7 @@ a5.cc=await T(()=>{const t=document.getElementById('eq-app').textContent;return 
 await T(()=>{const b=document.querySelector('#eq-app [data-act="x"][data-v^="af|"]');b.click();});await W(page,800);a5.ccGo=await T(()=>!!document.querySelector('#eq-app .af-page'));
 await T(()=>document.getElementById('htAff').click());await W(page,700);
 console.log('a5)',J(a5));
-C.a5=a5.nav.includes('Reporting des chantiers')&&a5.nav.includes('Bons de commande')&&a5.nav.includes('Réglages')&&a5.h1==='Reporting des chantiers'&&a5.alerte&&/Affaire/.test(a5.cmd.back)&&a5.cmd.tabs.some(t=>/Bons de commande/.test(t))&&a5.comptes&&a5.retour==='Reporting des chantiers'&&a5.cc.fiche&&a5.cc.btn&&a5.ccGo;
+C.a5=a5.nav.includes('Reporting des chantiers')&&a5.nav.includes('Bons de commande')&&a5.nav.includes('Réglages')&&a5.h1==='Reporting des chantiers'&&a5.alerte&&/Affaire/.test(a5.cmd.back)&&/Bons de commande/.test(a5.cmd.h)&& /* 23/12 : l'écran des bons n'a plus d'onglets (« Comptes chantier » est dans le reporting) */a5.retour==='Reporting des chantiers'&&a5.cc.fiche&&a5.cc.btn&&a5.ccGo;
 // le jeu de test de la maquette dans l'appli ; pour les captures, l'accueil de l'appli ne défile plus (il est haut comme la page, comme la maquette)
 await page.addStyleTag({content:'#app,#homeView,#homeBody{overflow:visible!important;height:auto!important;max-height:none!important;position:static!important}'});
 await T(src=>{const w={};new Function('window',src)(w);window.TRACE.affaire.demo(w.AFD);},FIX);await W(page,800);

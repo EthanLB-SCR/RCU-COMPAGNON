@@ -84,7 +84,7 @@ const PA=await open(ADM,{width:1366,height:900},false,{wide:true});const pa=PA.p
 await demander(pa,"J'ai fait une soudure mais elle n'est pas sur le plan");
 const f1=FN.filter(x=>x.who==='Ana');const b1=(f1[0]||{}).body||{};const man1=String(b1.manuel||'');
 const m1={n:f1.length,mode:b1.mode,profil:b1.profil,ctx:b1.contexte,len:man1.length,
-  has:['# TRACÉ — CE QUE TU DOIS SAVOIR','# TUTORIELS DE L\'APPLI','## Tracé Chantier · Plan d\'ensemble','« ⏳ Préfabrication (en attente) »','« ＋ Pointer une soudure en attente »','« ➕ Soudure supplémentaire »','# SITUATIONS DE TERRAIN','Compagnon → 🧰 Outils','« 🚐 trajet inter-chantier ? »','# CETTE PERSONNE','# PLAN DE L\'APPLI','# GLOSSAIRE','# QUI PEUT QUOI DANS L\'ENTREPRISE','## Tracé Pilotage · Pointages à valider'].filter(t=>!man1.includes(t)),
+  has:['# TRACÉ — CE QUE TU DOIS SAVOIR','# TUTORIELS DE L\'APPLI','## Tracé Chantier · Plan d\'ensemble','« ⏳ Préfabrication (en attente) »','« ＋ Pointer une soudure en attente »','« ➕ Soudure supplémentaire »','# SITUATIONS DE TERRAIN','Compagnon → 🧰 Outils','« Oui, je la déclare »' /* 23/12 : la route entre deux chantiers */,'# CETTE PERSONNE','# PLAN DE L\'APPLI','# GLOSSAIRE','# QUI PEUT QUOI DANS L\'ENTREPRISE','## Tracé Pilotage · Pointages à valider'].filter(t=>!man1.includes(t)),
   msgs:await msgs(pa)};
 console.log('m1)',JSON.stringify({...m1,ctx:String(m1.ctx).slice(0,80)}));
 C.m1=m1.n===1&&m1.mode==='chat'&&/administrateur/.test(m1.profil||'')&&/accueil|chantier/.test(m1.ctx||'')&&m1.has.length===0&&m1.len>20000&&m1.msgs.some(m=>/^assistant:1\. Ouvre le chantier → ☰ Menu → « ⏳ Préfabrication/.test(m));

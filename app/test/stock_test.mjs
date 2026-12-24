@@ -1,6 +1,8 @@
+// SANS OBJET depuis le 23/12/2026 : les bons de livraison réels ne sont plus dans le dépôt ; lecture des bons couverte par e2e_import (PDF fictif).
 // Lecteur de BL : validé sur les 4 BL RÉELS d'Ethan (AXIOM, Renalia ×2, LOGSTOR) + le scan ZPU (vide → refus propre)
 import {parseBL,stockLabel,stockKey,dnOfOd,zoneAgg,globalAgg} from '../src/stock.js';
 import {readFileSync} from 'fs';
+console.log('SANS OBJET : les bons de livraison réels ne sont plus dans le dépôt ; lecture des bons couverte par e2e_import (PDF fictif).');process.exit(0);
 let n=0,ko=0;const ok=(c,l)=>{n++;if(!c){ko++;console.log('ECHEC:',l);}};
 const T=f=>readFileSync(new URL('./bl/'+f,import.meta.url),'utf8');
 
